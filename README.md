@@ -15,7 +15,7 @@ Sistema por fases para una óptica de una sola tienda: **CRM de clientes (Fase 1
 - **Visitas**: recepción → examen → venta → lentes listos → entregado, con la pantalla *Hoy*. De cada examen se guarda **solo la fecha**: ni graduaciones ni diagnósticos.
 - **Agenda**: citas por semana, con confirmación al agendar y recordatorio 24 h antes.
 - **Seguimiento automático**: revisión anual (con segundo aviso), «lentes listos», bienvenida y cumpleaños. Si se corrige la fecha del examen, el aviso se recalcula. Las bajas se respetan siempre. Los clientes sin SMS ni correo con permiso pasan a la lista *Por llamar*.
-- **Importación desde Excel/CSV** con un informe previo, y **exportación** a CSV.
+- **Importación desde Excel/CSV** con un informe previo, y **exportación** a Excel (.xlsx) o CSV.
 - **Campañas** por SMS o correo a un grupo de clientes (etiquetas, vendedora, cumpleaños del mes, sin venir desde hace N meses, revisión vencida). Incluyen vista previa de cuántos las recibirán, contador de SMS, envío de prueba, confirmación y resultados (enviados, entregados, en cola, fallidos y bajas). Solo reciben quienes dieron su consentimiento y no se dieron de baja.
 - **Panel del dueño**: clientes, visitas, entregas, revisiones vencidas, citas, inasistencia, mensajes, vendedoras y etiquetas.
 - **Nada se borra del todo**: borrado lógico y registro de cambios (`AuditLog`).
@@ -44,7 +44,7 @@ Los dos webhooks comprueban la firma `X-Twilio-Signature` con `TWILIO_AUTH_TOKEN
 
 En Resend, un webhook a `POST {PUBLIC_API_URL}/v1/public/resend/webhook` (eventos `email.delivered`, `email.bounced` y `email.complained`) con su secreto en `RESEND_WEBHOOK_SECRET` marca los correos como entregados o fallidos y da de baja a quien los marca como spam.
 
-La puesta en producción paso a paso está en [DESPLIEGUE.md](DESPLIEGUE.md).
+La puesta en producción paso a paso está en [DESPLIEGUE.md](DESPLIEGUE.md); las copias de seguridad y cómo restaurarlas, en [COPIAS.md](COPIAS.md); el manejo diario para el dueño, en [GUIA-ADMINISTRACION.md](GUIA-ADMINISTRACION.md).
 
 Los SMS de marketing terminan con «Resp. STOP para darse de baja.», que no lleva tildes a propósito: una sola tilde hace que el SMS pase de 160 a 70 caracteres por tramo.
 

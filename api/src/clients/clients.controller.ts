@@ -14,7 +14,6 @@ import {
 import type { Response } from 'express';
 import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
 import { type AuthUser, Can, CurrentUser } from '../common/decorators.js';
-import { csvRow } from '../common/csv.js';
 import { langOf, localize } from '../common/error-i18n.js';
 import { shopDate } from '../common/tz.js';
 import {
@@ -28,6 +27,7 @@ import {
   UpdateClientDto,
 } from './clients.dto.js';
 import { ClientsService, toClientJson } from './clients.service.js';
+import { clientsCsv, clientsXlsx } from './export.js';
 import { ImportService } from './import.service.js';
 
 @ApiTags('clients')
@@ -54,29 +54,20 @@ export class ClientsController {
 
   @Can('clients.export')
   @Get('export.csv')
-  async export(@CurrentUser() me: AuthUser, @Res() res: Response) {
+  async exportCsv(@CurrentUser() me: AuthUser, @Res() res: Response) {
     const rows = await this.clients.exportRows(me);
-    const head = csvRow([
-      'Nombre', 'Apellido', 'Teléfono', 'Correo', 'Nacimiento', 'Dirección',
-      'Vendedora', 'Último examen', 'Próxima revisión', 'Etiquetas',
-      'Acepta SMS', 'Acepta correo', 'Baja', 'Cómo nos conoció', 'Alta',
-    ]);
-    const body = rows
-      .map((c) =>
-        csvRow([
-          c.firstName, c.lastName, c.phone ? `+${c.phone}` : '', c.email, c.birthDate,
-          c.address, c.seller?.fullName, c.lastExamAt, c.nextExamDue,
-          c.tags.map((t) => t.name).join(', '),
-          c.smsConsentAt ? 'Sí' : 'No', c.emailConsentAt ? 'Sí' : 'No',
-          c.unsubscribedAt ? 'Sí' : 'No', c.source, c.createdAt.toISOString().slice(0, 10),
-        ]),
-      )
-      .join('');
-    // BOM para que Excel abra bien los acentos.
+    res.type('text/csv; charset=utf-8').attachment(`clientes-${shopDate()}.csv`).send(clientsCsv(rows));
+  }
+
+  /** La misma exportación como libro de Excel (Anexo A, fase 1). */
+  @Can('clients.export')
+  @Get('export.xlsx')
+  async exportXlsx(@CurrentUser() me: AuthUser, @Res() res: Response) {
+    const rows = await this.clients.exportRows(me);
     res
-      .type('text/csv; charset=utf-8')
-      .attachment(`clientes-${shopDate()}.csv`)
-      .send(`\uFEFF${head}${body}`);
+      .type('application/vnd.openxmlformats-officedocument.spreadsheetml.sheet')
+      .attachment(`clientes-${shopDate()}.xlsx`)
+      .send(await clientsXlsx(rows));
   }
 
   /** Importación desde Excel: primero con dryRun para ver el informe. */

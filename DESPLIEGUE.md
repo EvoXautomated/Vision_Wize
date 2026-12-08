@@ -18,7 +18,7 @@ Los apartados siguientes describen cada pieza, para Render o para cualquier otro
 
 ## 1. Base de datos
 
-- PostgreSQL 17 con copias de seguridad diarias activadas.
+- PostgreSQL 17 de pago (las gratuitas no tienen copias). Copias y restauración: [COPIAS.md](COPIAS.md).
 - Una sola base y un usuario propio. La API aplica las migraciones al arrancar (`prisma migrate deploy`).
 
 ## 2. API

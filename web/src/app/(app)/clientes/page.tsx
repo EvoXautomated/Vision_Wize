@@ -80,7 +80,7 @@ export default function ClientsPage() {
         <h1 className="text-2xl font-semibold">{t.title}</h1>
         <div className="flex gap-2">
           {can("clients.export") && (
-            <Button variant="outline" size="lg" onClick={() => download("/clients/export.csv", t.exportFile).catch((e) => toast.error(e.message))}>
+            <Button variant="outline" size="lg" onClick={() => download("/clients/export.xlsx", t.exportFile).catch((e) => toast.error(e.message))}>
               <DownloadIcon /> {t.export}
             </Button>
           )}

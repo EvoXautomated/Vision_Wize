@@ -148,8 +148,9 @@ export const es = {
     importNew: (n: number) => `Importar ${n} clientes nuevos`,
     imported: (n: number) => `${n} clientes importados`,
     exportTitle: "Exportar",
-    exportDescription: "Toda la lista de clientes en un archivo que abre Excel.",
-    download: "Descargar clientes",
+    exportDescription: "Toda la lista de clientes. El archivo de Excel se puede volver a importar.",
+    download: "Descargar en Excel",
+    downloadCsv: "Descargar en CSV",
   },
 }
 
@@ -298,7 +299,8 @@ export const en: typeof es = {
     importNew: (n) => `Import ${n} new ${n === 1 ? "client" : "clients"}`,
     imported: (n) => `${n} ${n === 1 ? "client" : "clients"} imported`,
     exportTitle: "Export",
-    exportDescription: "The full client list in a file that opens in Excel.",
-    download: "Download clients",
+    exportDescription: "The full client list. The Excel file can be imported again.",
+    download: "Download as Excel",
+    downloadCsv: "Download as CSV",
   },
 }

@@ -164,9 +164,12 @@ export function DataTab() {
       </Card>
       <Card>
         <CardHeader><CardTitle>{t.exportTitle}</CardTitle><CardDescription>{t.exportDescription}</CardDescription></CardHeader>
-        <CardContent>
-          <Button size="lg" variant="outline" onClick={() => download("/clients/export.csv", "clientes.csv").catch((e) => toast.error(e.message))}>
+        <CardContent className="flex flex-wrap gap-2">
+          <Button size="lg" variant="outline" onClick={() => download("/clients/export.xlsx", "clientes.xlsx").catch((e) => toast.error(e.message))}>
             <DownloadIcon /> {t.download}
+          </Button>
+          <Button size="lg" variant="ghost" onClick={() => download("/clients/export.csv", "clientes.csv").catch((e) => toast.error(e.message))}>
+            {t.downloadCsv}
           </Button>
         </CardContent>
       </Card>

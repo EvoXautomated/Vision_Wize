@@ -6,7 +6,7 @@ export const es = {
     loadLabel: "los clientes",
     export: "Exportar a Excel",
     /** Nombre del archivo que se descarga. */
-    exportFile: "clientes.csv",
+    exportFile: "clientes.xlsx",
     newClient: "Nuevo cliente",
     searchLabel: "Buscar clientes",
     searchPlaceholder: "Buscar por nombre, teléfono, correo o etiqueta…",
@@ -157,7 +157,7 @@ export const en: typeof es = {
     title: "Clients",
     loadLabel: "the clients",
     export: "Export to Excel",
-    exportFile: "clients.csv",
+    exportFile: "clients.xlsx",
     newClient: "New client",
     searchLabel: "Search clients",
     searchPlaceholder: "Search by name, phone, email, or tag…",

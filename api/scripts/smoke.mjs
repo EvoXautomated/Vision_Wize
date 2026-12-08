@@ -34,6 +34,8 @@ r = await rec(`/clients/${pedro.id}`, 'PATCH', { smsConsent: true }); ok(r.b.sms
 r = await doc('/clients', 'POST', { firstName: 'X', lastName: 'Y' }); ok(r.s === 403, 'médico no puede crear clientes');
 r = await rec('/clients/export.csv'); ok(r.s === 403, 'recepción no puede exportar');
 r = await owner('/clients/export.csv'); ok(r.s === 200 && r.b.includes('Pedro'), 'dueño exporta CSV');
+r = await owner('/clients/export.xlsx'); ok(r.s === 200 && r.b.startsWith('PK'), 'dueño exporta Excel (.xlsx)');
+r = await rec('/clients/export.xlsx'); ok(r.s === 403, 'recepción no puede exportar a Excel');
 // visita completa
 r = await rec('/visits', 'POST', { clientId: pedro.id }); ok(r.s === 201, 'recepción abre visita'); const v = r.b;
 r = await rec(`/visits/${v.id}/status`, 'POST', { status: 'exam' }); ok(r.b.status === 'exam', 'recepción → examen');
