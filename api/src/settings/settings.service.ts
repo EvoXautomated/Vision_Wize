@@ -34,6 +34,7 @@ export const DEFAULT_SETTINGS = {
       ready: true,
       welcome: true,
       birthday: true,
+      review: true,
     } as Record<string, boolean>,
     /** Ventana de envío en hora local de la tienda (los avisos fuera de ella esperan). */
     sendFromHour: 9,
@@ -50,6 +51,7 @@ export const DEFAULT_SETTINGS = {
       ready: 'Hola {nombre}, ¡sus lentes ya están listos! Puede pasar a recogerlos en {optica}.',
       welcome: 'Hola {nombre}, gracias por visitarnos en {optica}. Para lo que necesite, estamos al {telefono}.',
       birthday: '¡Feliz cumpleaños, {nombre}! Todo el equipo de {optica} le desea un gran día.',
+      review: 'Hola {nombre}, gracias por confiar en {optica}. ¿Nos deja su opinión en Google? {resena}',
     } as Record<string, string>,
   },
   /** Sobrescribe DEFAULT_PERMISSIONS: { 'clients.export': ['reception'] } */

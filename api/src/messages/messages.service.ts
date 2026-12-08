@@ -11,6 +11,7 @@ import {
   MessageKind,
   MessageStatus,
   Prisma,
+  VisitStatus,
 } from '../generated/prisma/client.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { SettingsService } from '../settings/settings.service.js';
@@ -23,6 +24,7 @@ const MARKETING: MessageKind[] = [
   MessageKind.exam_reminder_2,
   MessageKind.welcome,
   MessageKind.birthday,
+  MessageKind.review,
   MessageKind.campaign,
 ];
 
@@ -41,7 +43,11 @@ const SUBJECTS: Partial<Record<MessageKind, string>> = {
   ready: 'Sus lentes están listos',
   welcome: 'Gracias por su visita',
   birthday: '¡Feliz cumpleaños!',
+  review: '¿Qué tal sus lentes nuevos?',
 };
+
+/** Una petición de reseña como mucho cada tanto, aunque recoja varios pedidos. */
+const REVIEW_EVERY_DAYS = 365;
 
 const fmtDate = (d: Date) =>
   d.toLocaleDateString('es-US', { timeZone: SHOP_TZ, weekday: 'long', day: 'numeric', month: 'long' });
@@ -205,7 +211,7 @@ export class MessagesService {
 
   /** Revisión anual (y segundo aviso), bienvenida y cumpleaños. Idempotente. */
   async dailyFollowUps() {
-    const { messages, secondReminderDays } = await this.settings.all();
+    const { messages, secondReminderDays, business } = await this.settings.all();
     const todayYmd = shopDate();
     const today = toDate(todayYmd)!;
     const alive = { deletedAt: null, mergedIntoId: null };
@@ -252,6 +258,10 @@ export class MessagesService {
       }
     }
 
+    if (this.isEnabled('review', messages.enabled) && business.googleReviewUrl.trim()) {
+      count += await this.reviewRequests();
+    }
+
     if (this.isEnabled('birthday', messages.enabled)) {
       const [, mm, dd] = todayYmd.split('-').map(Number);
       const ids = await this.prisma.$queryRaw<{ id: string }[]>`
@@ -262,6 +272,39 @@ export class MessagesService {
       for (const c of people) {
         if (await this.enqueue({ client: c, kind: MessageKind.birthday, dedupeKey: `bday:${c.id}:${todayYmd.slice(0, 4)}` })) count++;
       }
+    }
+    return count;
+  }
+
+  /**
+   * Petición de reseña en Google al día siguiente de entregar los lentes
+   * (entregas de hace entre 18 horas y 7 días). Una por entrega, y no si ya
+   * se le pidió en el último año.
+   */
+  async reviewRequests() {
+    const now = Date.now();
+    const visits = await this.prisma.visit.findMany({
+      where: {
+        status: VisitStatus.delivered,
+        deliveredAt: { gte: new Date(now - 7 * 86_400_000), lte: new Date(now - 18 * 3_600_000) },
+        client: { deletedAt: null, mergedIntoId: null },
+      },
+      include: { client: true },
+      orderBy: { deliveredAt: 'asc' },
+    });
+    let count = 0;
+    for (const v of visits) {
+      const asked = await this.prisma.message.count({
+        where: {
+          clientId: v.clientId,
+          kind: MessageKind.review,
+          dedupeKey: { not: `review:${v.id}` },
+          status: { not: MessageStatus.skipped },
+          createdAt: { gte: new Date(now - REVIEW_EVERY_DAYS * 86_400_000) },
+        },
+      });
+      if (asked) continue;
+      if (await this.enqueue({ client: v.client, kind: MessageKind.review, dedupeKey: `review:${v.id}` })) count++;
     }
     return count;
   }

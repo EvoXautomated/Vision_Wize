@@ -618,6 +618,7 @@ const MESSAGE_LABEL: Record<string, string> = {
   ready: 'Lentes listos',
   welcome: 'Bienvenida',
   birthday: 'Felicitación de cumpleaños',
+  review: 'Petición de reseña',
   campaign: 'Campaña',
   test: 'Prueba',
 };

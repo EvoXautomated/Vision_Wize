@@ -3,6 +3,8 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
 import { useState } from "react"
 import { toast } from "sonner"
+import { AlertTriangleIcon } from "lucide-react"
+import { Alert, AlertDescription } from "@/components/ui/alert"
 import { Badge } from "@/components/ui/badge"
 import { FormField } from "@/components/form-field"
 import { Button } from "@/components/ui/button"
@@ -17,8 +19,8 @@ import { cn } from "@/lib/utils"
 import type { Settings } from "@/lib/types"
 import { useSettings } from "./use-settings"
 
-const AUTO_KINDS = ["exam_reminder", "appt_confirmation", "appt_reminder", "ready", "welcome", "birthday"]
-const TEMPLATE_KINDS = ["exam_reminder", "exam_reminder_2", "appt_confirmation", "appt_reminder", "ready", "welcome", "birthday"]
+const AUTO_KINDS = ["exam_reminder", "appt_confirmation", "appt_reminder", "ready", "welcome", "birthday", "review"]
+const TEMPLATE_KINDS = ["exam_reminder", "exam_reminder_2", "appt_confirmation", "appt_reminder", "ready", "welcome", "birthday", "review"]
 
 export function MessagesTab() {
   const { settings, save } = useSettings()
@@ -60,6 +62,9 @@ function MessagesForm({ settings, save }: { settings: Settings; save: ReturnType
               </label>
             ))}
           </div>
+          {m.enabled.review !== false && !draft.business.googleReviewUrl.trim() && (
+            <Alert><AlertTriangleIcon aria-hidden /><AlertDescription>{t.reviewNoUrl}</AlertDescription></Alert>
+          )}
           <div className="grid gap-3 sm:grid-cols-4">
             <NumberField label={t.examMonths} value={draft.examReminderMonths} onChange={(v) => setDraft({ ...draft, examReminderMonths: v })} />
             <NumberField label={t.secondReminderDays} value={draft.secondReminderDays} onChange={(v) => setDraft({ ...draft, secondReminderDays: v })} />
@@ -118,7 +123,7 @@ function MessagesForm({ settings, save }: { settings: Settings; save: ReturnType
   )
 }
 
-const MARKETING_KINDS = ["exam_reminder", "exam_reminder_2", "welcome", "birthday"]
+const MARKETING_KINDS = ["exam_reminder", "exam_reminder_2", "welcome", "birthday", "review"]
 
 /** Cuántos SMS cuesta un texto automático, con valores de ejemplo en las variables. */
 function SmsCount({ text, kind, plain, signature, phone }: { text: string; kind: string; plain: boolean; signature: string; phone: string }) {

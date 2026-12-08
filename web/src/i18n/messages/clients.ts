@@ -108,7 +108,7 @@ export const es = {
       email: "Acepta recibir correos con novedades",
       dateSaved: "Se guarda la fecha en que lo acepta",
       /** Encima del texto legal: se lo lee o se lo muestra al cliente. */
-      shownLabel: "Muéstrele o léale este texto:",
+      shownLabel: "Muéstraselo o léeselo:",
       optional: "No es obligatorio para registrarse.",
       givenOn: (date: string) => `Dado el ${date}`,
     },

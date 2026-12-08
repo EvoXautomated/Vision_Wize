@@ -65,7 +65,8 @@ export const es = {
   messages: {
     title: "Seguimiento automático",
     description:
-      "Los avisos salen solos dentro del horario de envío. Quien se dio de baja no recibe recordatorios, bienvenida ni cumpleaños. Si un cliente no tiene SMS ni correo con permiso, el recordatorio va a la lista «Por llamar».",
+      "Los avisos salen solos dentro del horario de envío. Quien se dio de baja no recibe recordatorios, bienvenida, cumpleaños ni petición de reseña. Si un cliente no tiene SMS ni correo con permiso, el recordatorio va a la lista «Por llamar».",
+    reviewNoUrl: "La petición de reseña no sale hasta que pongas el enlace de Google en Ajustes → La óptica.",
     examMonths: "Revisión a los (meses)",
     secondReminderDays: "Segundo aviso tras (días, 0 = no)",
     sendFrom: "Enviar desde (hora)",
@@ -207,7 +208,8 @@ export const en: typeof es = {
   messages: {
     title: "Automatic follow-up",
     description:
-      "Notifications go out on their own during sending hours. Anyone who unsubscribed gets no reminders, welcome, or birthday messages. If a client has no text or email permission, the reminder goes to the “To call” list.",
+      "Notifications go out on their own during sending hours. Anyone who unsubscribed gets no reminders, welcome, birthday, or review requests. If a client has no text or email permission, the reminder goes to the “To call” list.",
+    reviewNoUrl: "Review requests won’t go out until you add the Google link in Settings → Business.",
     examMonths: "Exam reminder after (months)",
     secondReminderDays: "Second reminder after (days, 0 = off)",
     sendFrom: "Send from (hour)",
