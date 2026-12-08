@@ -67,6 +67,15 @@ export const es = {
     description:
       "Los avisos salen solos dentro del horario de envío. Quien se dio de baja no recibe recordatorios, bienvenida, cumpleaños ni petición de reseña. Si un cliente no tiene SMS ni correo con permiso, el recordatorio va a la lista «Por llamar».",
     reviewNoUrl: "La petición de reseña no sale hasta que pongas el enlace de Google en Ajustes → La óptica.",
+    weekly: {
+      title: "Resumen semanal",
+      description: (emails: string) => `Cada lunes sale un correo con los números de la semana anterior a ${emails}.`,
+      noRecipients: "Ningún dueño tiene correo, así que no sale. Añádelo en Ajustes → Equipo.",
+      preview: "Ver el de la semana pasada",
+      hide: "Ocultar",
+      sendNow: "Enviármelo ahora",
+      sent: "Resumen enviado",
+    },
     examMonths: "Revisión a los (meses)",
     secondReminderDays: "Segundo aviso tras (días, 0 = no)",
     sendFrom: "Enviar desde (hora)",
@@ -210,6 +219,15 @@ export const en: typeof es = {
     description:
       "Notifications go out on their own during sending hours. Anyone who unsubscribed gets no reminders, welcome, birthday, or review requests. If a client has no text or email permission, the reminder goes to the “To call” list.",
     reviewNoUrl: "Review requests won’t go out until you add the Google link in Settings → Business.",
+    weekly: {
+      title: "Weekly summary",
+      description: (emails) => `Every Monday, an email with last week’s numbers goes to ${emails}.`,
+      noRecipients: "No owner has an email, so it doesn’t go out. Add one in Settings → Team.",
+      preview: "See last week’s",
+      hide: "Hide",
+      sendNow: "Send it to me now",
+      sent: "Summary sent",
+    },
     examMonths: "Exam reminder after (months)",
     secondReminderDays: "Second reminder after (days, 0 = off)",
     sendFrom: "Send from (hour)",

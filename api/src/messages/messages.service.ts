@@ -17,6 +17,7 @@ import { PrismaService } from '../prisma/prisma.service.js';
 import { SettingsService } from '../settings/settings.service.js';
 import { toGsm } from '../common/gsm.js';
 import { sendEmail, sendSms } from './transports.js';
+import { WeeklySummaryService } from './weekly-summary.service.js';
 
 /** Mensajes de seguimiento/marketing: se respeta la baja. */
 const MARKETING: MessageKind[] = [
@@ -77,6 +78,7 @@ export class MessagesService {
   constructor(
     private readonly prisma: PrismaService,
     private readonly settings: SettingsService,
+    private readonly weekly: WeeklySummaryService,
   ) {}
 
   // ───────────── Canal y texto ─────────────
@@ -414,7 +416,7 @@ export class MessagesService {
     }
   }
 
-  /** Cada 10 minutos: seguimiento diario (idempotente), recordatorios de cita y envío. */
+  /** Cada 10 minutos: seguimiento diario y resumen semanal (idempotentes), recordatorios de cita y envío. */
   @Cron(CronExpression.EVERY_10_MINUTES, { disabled: process.env.DISABLE_CRON === 'true' })
   async tick() {
     if (this.running) return;
@@ -422,6 +424,8 @@ export class MessagesService {
     try {
       const { messages } = await this.settings.all();
       if (shopHour() >= messages.sendFromHour) await this.dailyFollowUps();
+      // El de la semana pasada, una vez por semana: el lunes en cuanto abre el horario de envío.
+      if (shopHour() >= messages.sendFromHour) await this.weekly.enqueue();
       await this.appointmentReminders();
       for (let i = 0; i < 50; i++) {
         if (!(await this.flush())) break;

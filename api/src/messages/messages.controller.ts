@@ -3,11 +3,15 @@ import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
 import type { Response } from 'express';
 import { Can, Public } from '../common/decorators.js';
 import { MessagesService } from './messages.service.js';
+import { WeeklySummaryService } from './weekly-summary.service.js';
 
 @ApiTags('messages')
 @Controller()
 export class MessagesController {
-  constructor(private readonly messages: MessagesService) {}
+  constructor(
+    private readonly messages: MessagesService,
+    private readonly weekly: WeeklySummaryService,
+  ) {}
 
   @ApiBearerAuth()
   @Can('settings.manage')
@@ -25,6 +29,25 @@ export class MessagesController {
     const reminders = await this.messages.appointmentReminders();
     const sent = await this.messages.flush(true);
     return { created, reminders, sent };
+  }
+
+  /** Resumen semanal de la semana pasada (vista previa) y a qué correos se envía. */
+  @ApiBearerAuth()
+  @Can('settings.manage')
+  @Get('messages/weekly-summary')
+  async weeklySummary() {
+    const [summary, owners] = await Promise.all([this.weekly.build(), this.weekly.recipients()]);
+    return { ...summary, recipients: owners.map((o) => o.email) };
+  }
+
+  /** Envía ahora el resumen de la semana pasada a los dueños (aunque ya se enviara). */
+  @ApiBearerAuth()
+  @Can('settings.manage')
+  @Post('messages/weekly-summary')
+  async sendWeeklySummary() {
+    const queued = await this.weekly.enqueue(new Date(), true);
+    const sent = await this.messages.flush(true);
+    return { queued, sent };
   }
 
   /**

@@ -100,6 +100,7 @@ function MessagesForm({ settings, save }: { settings: Settings; save: ReturnType
           </div>
         </CardContent>
       </Card>
+      <WeeklySummaryCard />
       <Card>
         <CardHeader><CardTitle>{t.recent}</CardTitle></CardHeader>
         <CardContent>
@@ -120,6 +121,45 @@ function MessagesForm({ settings, save }: { settings: Settings; save: ReturnType
         </CardContent>
       </Card>
     </div>
+  )
+}
+
+/** Resumen semanal al dueño: a quién llega, vista previa y envío al momento. */
+function WeeklySummaryCard() {
+  const qc = useQueryClient()
+  const t = useT().settings.messages.weekly
+  const [open, setOpen] = useState(false)
+  const summary = useQuery({
+    queryKey: ["weekly-summary"],
+    queryFn: () => api<{ subject: string; body: string; recipients: string[] }>("/messages/weekly-summary"),
+  })
+  const send = useMutation({
+    mutationFn: () => api("/messages/weekly-summary", "POST"),
+    onSuccess: () => { qc.invalidateQueries({ queryKey: ["messages"] }); toast.success(t.sent) },
+    onError: (e) => toast.error(e.message),
+  })
+  const recipients = summary.data?.recipients ?? []
+  return (
+    <Card>
+      <CardHeader>
+        <CardTitle>{t.title}</CardTitle>
+        {summary.data && (
+          <CardDescription>{recipients.length ? t.description(recipients.join(", ")) : t.noRecipients}</CardDescription>
+        )}
+      </CardHeader>
+      <CardContent className="grid gap-3">
+        {open && summary.data && (
+          <div className="rounded-lg border bg-muted/40 p-3 text-sm">
+            <p className="font-medium">{summary.data.subject}</p>
+            <p className="mt-2 whitespace-pre-wrap text-muted-foreground">{summary.data.body}</p>
+          </div>
+        )}
+        <div className="flex flex-wrap gap-2">
+          <Button size="lg" variant="outline" disabled={!summary.data} onClick={() => setOpen(!open)}>{open ? t.hide : t.preview}</Button>
+          <Button size="lg" variant="outline" disabled={!recipients.length || send.isPending} onClick={() => send.mutate()}>{t.sendNow}</Button>
+        </div>
+      </CardContent>
+    </Card>
   )
 }
 

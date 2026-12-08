@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import type { Client } from '../generated/prisma/client.js';
 import { MessagesService } from './messages.service.js';
 
-const service = new MessagesService(null as never, null as never);
+const service = new MessagesService(null as never, null as never, null as never);
 const now = new Date();
 const client = (patch: Partial<Client>) =>
   ({ phone: '13055550101', email: 'a@example.com', contactPref: 'sms', smsConsentAt: now, emailConsentAt: now, unsubscribedAt: null, ...patch }) as Client;
