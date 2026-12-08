@@ -22,6 +22,7 @@ import {
   DuplicatesQuery,
   ImportDto,
   ListClientsQuery,
+  FamilyDto,
   MergeDto,
   NoteDto,
   UpdateClientDto,
@@ -143,6 +144,25 @@ export class ClientsController {
   @Post(':id/notes')
   note(@Param('id') id: string, @Body() dto: NoteDto, @CurrentUser() me: AuthUser) {
     return this.clients.addNote(id, dto.body, me);
+  }
+
+  /** Familiares que este usuario puede ver (y cuántos más hay que no). */
+  @Can('clients.read')
+  @Get(':id/family')
+  family(@Param('id') id: string, @CurrentUser() me: AuthUser) {
+    return this.clients.family(id, me);
+  }
+
+  @Can('clients.write')
+  @Post(':id/family')
+  linkFamily(@Param('id') id: string, @Body() dto: FamilyDto, @CurrentUser() me: AuthUser) {
+    return this.clients.linkFamily(id, dto.memberId, me);
+  }
+
+  @Can('clients.write')
+  @Delete(':id/family')
+  unlinkFamily(@Param('id') id: string, @CurrentUser() me: AuthUser) {
+    return this.clients.unlinkFamily(id, me);
   }
 
   @Can('clients.merge')

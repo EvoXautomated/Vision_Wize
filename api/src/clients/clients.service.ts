@@ -481,6 +481,10 @@ export class ClientsService {
         fill.unsubscribedAt = source.unsubscribedAt; // la baja se respeta siempre
       }
       fill.extra = { ...(source.extra as object), ...(target.extra as object) };
+      // La familia de la ficha unida pasa a la que queda.
+      if (source.familyId && source.familyId !== target.familyId) {
+        fill.familyId = await this.joinFamilies(tx, target.familyId, source.familyId);
+      }
       await tx.client.update({ where: { id: targetId }, data: fill });
       for (const model of ['note', 'visit', 'appointment', 'message'] as const) {
         await (tx[model] as unknown as Prisma.NoteDelegate).updateMany({
@@ -510,6 +514,73 @@ export class ClientsService {
       await this.audit.log(user.id, 'client', sourceId, 'merged_into', { targetId }, tx);
     });
     return toClientJson(await this.findVisible(targetId, user));
+  }
+
+  // ───────────── Familia ─────────────
+
+  /** Familiares visibles para el usuario; de los demás solo se dice cuántos hay. */
+  async family(clientId: string, user: AuthUser) {
+    const c = await this.findVisible(clientId, user);
+    if (!c.familyId) return { members: [], hidden: 0 };
+    const alive = { familyId: c.familyId, id: { not: c.id }, deletedAt: null, mergedIntoId: null };
+    const [members, total] = await Promise.all([
+      this.prisma.client.findMany({
+        where: { ...alive, ...(await this.visibleWhere(user)) },
+        select: { id: true, firstName: true, lastName: true, phone: true, nextExamDue: true },
+        orderBy: [{ lastName: 'asc' }, { firstName: 'asc' }],
+      }),
+      this.prisma.client.count({ where: alive }),
+    ]);
+    return {
+      members: members.map((m) => ({
+        id: m.id,
+        fullName: `${m.firstName} ${m.lastName}`.trim(),
+        phone: m.phone,
+        nextExamDue: ymd(m.nextExamDue),
+      })),
+      hidden: total - members.length,
+    };
+  }
+
+  /** Vincula `memberId` a la familia de `clientId`; si los dos tenían familia, se juntan. */
+  async linkFamily(clientId: string, memberId: string, user: AuthUser) {
+    if (clientId === memberId) throw new BadRequestException('Elige dos fichas distintas');
+    const a = await this.findVisible(clientId, user);
+    const b = await this.findVisible(memberId, user);
+    if (a.familyId && a.familyId === b.familyId) throw new ConflictException('Ya son de la misma familia');
+    await this.prisma.$transaction(async (tx) => {
+      const familyId = await this.joinFamilies(tx, a.familyId, b.familyId);
+      await tx.client.updateMany({ where: { id: { in: [a.id, b.id] } }, data: { familyId } });
+      await this.audit.log(user.id, 'client', a.id, 'family_link', { memberId: b.id, memberName: `${b.firstName} ${b.lastName}` }, tx);
+      await this.audit.log(user.id, 'client', b.id, 'family_link', { memberId: a.id, memberName: `${a.firstName} ${a.lastName}` }, tx);
+    });
+    return this.family(clientId, user);
+  }
+
+  /**
+   * Familia en la que quedan los dos: la de uno, la del otro o una nueva. Si
+   * cada uno tenía la suya, todos pasan a la primera (la otra queda vacía).
+   */
+  private async joinFamilies(tx: Tx, a: string | null, b: string | null) {
+    if (a && b && a !== b) {
+      await tx.client.updateMany({ where: { familyId: b }, data: { familyId: a } });
+      return a;
+    }
+    return a ?? b ?? (await tx.family.create({ data: {} })).id;
+  }
+
+  /** Saca al cliente de su familia; si solo queda uno, la familia se deshace. */
+  async unlinkFamily(clientId: string, user: AuthUser) {
+    const c = await this.findVisible(clientId, user);
+    if (!c.familyId) throw new BadRequestException('Este cliente no tiene familia vinculada');
+    const familyId = c.familyId;
+    await this.prisma.$transaction(async (tx) => {
+      await tx.client.update({ where: { id: c.id }, data: { familyId: null } });
+      const left = await tx.client.findMany({ where: { familyId, deletedAt: null, mergedIntoId: null }, select: { id: true } });
+      if (left.length === 1) await tx.client.update({ where: { id: left[0].id }, data: { familyId: null } });
+      await this.audit.log(user.id, 'client', c.id, 'family_unlink', {}, tx);
+    });
+    return this.family(clientId, user);
   }
 
   // ───────────── Notas y línea de tiempo ─────────────
@@ -674,6 +745,8 @@ function auditTitle(
     if (action === 'create') return 'Ficha creada';
     if (action === 'delete') return 'Ficha eliminada';
     if (action === 'merge') return `Se unió la ficha de ${String(changes.sourceName ?? 'otro cliente')}`;
+    if (action === 'family_link') return `Vinculado en familia con ${String(changes.memberName ?? 'otro cliente')}`;
+    if (action === 'family_unlink') return 'Salió de su familia';
     if (action === 'update') {
       const fields = Object.keys(changes)
         .filter((k) => !/Consent(Text|Source)$/.test(k)) // van con su fecha

@@ -18,6 +18,7 @@ import { AppointmentDialog } from "@/components/appointment-dialog"
 import { Avatar, nameInitials } from "@/components/avatar"
 import { ExamBadge, TagBadge } from "@/components/badges"
 import { EditClientDialog } from "@/components/client-form"
+import { FamilyCard } from "@/components/family-card"
 import { ClientPicker } from "@/components/client-picker"
 import { QueryStatus } from "@/components/query-status"
 import { VisitDialog } from "@/components/visit-dialog"
@@ -155,6 +156,7 @@ export default function ClientPage() {
               <p className="text-xs text-muted-foreground">{t.exam.hint}</p>
             </CardContent>
           </Card>
+          <FamilyCard client={c} />
         </div>
 
         <Tabs defaultValue="timeline">

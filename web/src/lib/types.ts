@@ -59,6 +59,12 @@ export interface Client {
   restricted?: boolean
 }
 
+/** Familia vinculada: los miembros que este usuario ve y cuántos más hay. */
+export interface Family {
+  members: { id: string; fullName: string; phone: string | null; nextExamDue: string | null }[]
+  hidden: number
+}
+
 export interface Visit {
   id: string
   status: VisitStatus

@@ -35,6 +35,8 @@ const EN: Record<string, string> = {
   'No puedes poner la fecha del examen': 'You can’t set the exam date',
   'No puedes cambiar la fecha del examen': 'You can’t change the exam date',
   'Elige dos fichas distintas': 'Choose two different records',
+  'Ya son de la misma familia': 'They’re already in the same family',
+  'Este cliente no tiene familia vinculada': 'This client isn’t linked to a family',
   'Llamada no encontrada': 'Call not found',
   // Importación
   'Falta el nombre': 'Name is missing',

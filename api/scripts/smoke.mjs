@@ -27,6 +27,10 @@ r = await rec('/clients', 'POST', { firstName: 'Maria', lastName: 'Gonzalez', ph
 ok(r.s === 409 && r.b.duplicates?.length, 'aviso de duplicado al registrar');
 r = await rec('/clients', 'POST', { firstName: 'Pedro', lastName: 'Ruiz', phone: '305-555-0199', smsConsent: true, tags: ['Niño'] });
 ok(r.s === 201, 'alta de cliente'); const pedro = r.b;
+ok(pedro.smsConsentSource === 'checkin' && pedro.smsConsentText?.includes('STOP') && !pedro.emailConsentAt, 'consentimiento SMS con fecha, texto mostrado y origen; el correo no es obligatorio');
+r = await rec('/clients/consent-texts'); ok(r.b.sms === pedro.smsConsentText, 'el texto guardado es el que muestra la app');
+r = await rec(`/clients/${pedro.id}`, 'PATCH', { smsConsent: false }); ok(!r.b.smsConsentAt && !r.b.smsConsentText && !r.b.smsConsentSource, 'retirar el consentimiento vacía fecha, texto y origen');
+r = await rec(`/clients/${pedro.id}`, 'PATCH', { smsConsent: true }); ok(r.b.smsConsentSource === 'edit', 'consentimiento dado al editar la ficha');
 r = await doc('/clients', 'POST', { firstName: 'X', lastName: 'Y' }); ok(r.s === 403, 'médico no puede crear clientes');
 r = await rec('/clients/export.csv'); ok(r.s === 403, 'recepción no puede exportar');
 r = await owner('/clients/export.csv'); ok(r.s === 200 && r.b.includes('Pedro'), 'dueño exporta CSV');
@@ -59,9 +63,21 @@ r = await owner('/messages'); console.log('     mensajes:', r.b.map((m) => `${m.
 r = await rec('/calls'); ok(Array.isArray(r.b), `lista por llamar: ${r.b.map((c) => c.client.firstName).join(', ')}`);
 // unir duplicados
 r = await rec('/clients', 'POST', { firstName: 'Pedro', lastName: 'Ruiz', email: 'pedro@example.com', force: true }); const dup = r.b;
+// familias
+r = await rec('/clients', 'POST', { firstName: 'Lucía', lastName: 'Ruiz', force: true }); const lucia = r.b;
+r = await rec('/clients', 'POST', { firstName: 'Tomás', lastName: 'Ruiz', force: true }); const tomas = r.b;
+r = await doc(`/clients/${pedro.id}/family`, 'POST', { memberId: lucia.id }); ok(r.s === 403, 'médico no vincula familias');
+r = await rec(`/clients/${pedro.id}/family`, 'POST', { memberId: lucia.id }); ok(r.b.members?.length === 1 && r.b.members[0].id === lucia.id, 'recepción vincula una familia');
+r = await rec(`/clients/${lucia.id}/family`); ok(r.b.members?.[0]?.id === pedro.id, 'la familia se ve desde las dos fichas');
+r = await rec(`/clients/${lucia.id}/family`, 'POST', { memberId: pedro.id }); ok(r.s === 409, 'no se vincula dos veces');
+r = await ana(`/clients/${pedro.id}/family`); ok(r.b.members?.length === 0 && r.b.hidden === 1, 'la vendedora no ve familiares que no son suyos');
+r = await rec(`/clients/${dup.id}/family`, 'POST', { memberId: tomas.id }); ok(r.s === 201, 'otra familia en la ficha duplicada');
 r = await rec(`/clients/${pedro.id}/merge`, 'POST', { sourceId: dup.id }); ok(r.s === 403, 'recepción no une fichas');
 r = await owner(`/clients/${pedro.id}/merge`, 'POST', { sourceId: dup.id }); ok(r.b.email === 'pedro@example.com', 'dueño une fichas y completa datos');
 r = await owner(`/clients/${dup.id}`); ok(r.s === 409 && r.b.mergedIntoId === pedro.id, 'ficha unida redirige');
+r = await rec(`/clients/${pedro.id}/family`); ok(r.b.members?.map((m) => m.fullName).sort().join() === 'Lucía Ruiz,Tomás Ruiz', `al unir fichas se juntan las familias (${r.b.members?.map((m) => m.fullName)})`);
+r = await rec(`/clients/${lucia.id}/family`, 'DELETE'); ok(r.s === 200 && r.b.members.length === 0, 'quitar a un familiar');
+r = await rec(`/clients/${tomas.id}/family`); ok(r.b.members?.length === 1 && r.b.members[0].id === pedro.id, 'la familia sigue con los demás');
 r = await rec(`/clients/${pedro.id}/timeline`); console.log('     línea de tiempo:', r.b.map((i) => i.title).join(' | '));
 // importación
 r = await owner('/clients/import', 'POST', { dryRun: true, rows: [
@@ -130,6 +146,13 @@ r = await rec(`/clients/${pedro.id}`); ok(r.b.nextExamDue === '2027-11-20', 'y v
 // duplicados: de la ficha de otra vendedora solo se ve el nombre
 r = await ana('/clients/duplicates?phone=3055550102'); ok(r.b[0]?.restricted === true && r.b[0].phone === null && r.b[0].fullName === 'José Pérez', 'duplicado de otra vendedora sin sus datos');
 r = await rec('/clients/duplicates?phone=3055550102'); ok(r.b[0]?.phone === '13055550102' && !r.b[0].restricted, 'recepción ve el duplicado completo');
+// resumen semanal y reseña
+r = await rec('/messages/weekly-summary'); ok(r.s === 403, 'recepción no ve el resumen semanal');
+r = await owner('/messages/weekly-summary'); ok(r.b.subject?.startsWith('Resumen semanal') && r.b.body.includes('Clientes nuevos'), 'vista previa del resumen semanal');
+r = await owner(`/users/${id('owner')}`, 'PATCH', { email: 'dueno@example.com' });
+r = await owner('/messages/weekly-summary', 'POST'); ok(r.s === 201 && r.b.queued === 1, `resumen semanal enviado al dueño (${JSON.stringify(r.b)})`);
+r = await owner('/messages'); ok(r.b.some((m) => m.kind === 'weekly_summary' && m.status === 'sent'), 'el resumen aparece en los mensajes enviados');
+r = await owner('/settings'); ok(r.b.messages?.enabled?.review === true && r.b.messages.templates.review.includes('{resena}'), 'petición de reseña activa con su plantilla');
 // validaciones
 r = await rec('/clients', 'POST', { firstName: 'Tel', lastName: 'Corto', phone: '12345' }); ok(r.s === 400, 'teléfono no válido rechazado');
 r = await owner(`/clients/${pedro.id}`, 'PATCH', { sellerId: '00000000-0000-0000-0000-000000000000' }); ok(r.s === 400, 'vendedora inexistente → 400');

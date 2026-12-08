@@ -72,6 +72,11 @@ export class MergeDto {
   @ApiProperty() @IsString() sourceId: string;
 }
 
+export class FamilyDto {
+  /** Cliente que se vincula a la familia de la ficha de la URL. */
+  @ApiProperty() @IsString() memberId: string;
+}
+
 export class NoteDto {
   @ApiProperty() @IsString() @MinLength(1) @MaxLength(2000) body: string;
 }
