@@ -30,9 +30,13 @@ export function FamilyCard({ client }: { client: Client }) {
     onSuccess: () => { refresh(); qc.invalidateQueries({ queryKey: ["client", client.id, "timeline"] }); toast.success(t.linked) },
     onError: (e) => toast.error(e.message),
   })
+  // Quitar no pide confirmación: se puede deshacer desde el aviso.
   const unlink = useMutation({
     mutationFn: (memberId: string) => api<Family>(`/clients/${memberId}/family`, "DELETE"),
-    onSuccess: () => { refresh(); toast.success(t.unlinked) },
+    onSuccess: (_, memberId) => {
+      refresh()
+      toast.success(t.unlinked, { action: { label: t.undo, onClick: () => link.mutate(memberId) } })
+    },
     onError: (e) => toast.error(e.message),
   })
 
