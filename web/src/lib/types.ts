@@ -1,6 +1,7 @@
 export type Role = "owner" | "reception" | "doctor" | "seller"
 export type VisitStatus = "reception" | "exam" | "sale" | "ready" | "delivered" | "cancelled"
 export type ContactPref = "sms" | "email" | "call" | "none"
+export type ConsentSource = "checkin" | "edit" | "import" | "web"
 export type AppointmentStatus = "scheduled" | "confirmed" | "arrived" | "no_show" | "cancelled"
 
 export interface User {
@@ -38,7 +39,11 @@ export interface Client {
   address: string | null
   contactPref: ContactPref
   smsConsentAt: string | null
+  smsConsentText?: string | null
+  smsConsentSource?: ConsentSource | null
   emailConsentAt: string | null
+  emailConsentText?: string | null
+  emailConsentSource?: ConsentSource | null
   unsubscribedAt: string | null
   seller: PersonRef | null
   priorExamAt: string | null

@@ -11,7 +11,7 @@ import { Button } from "@/components/ui/button"
 import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog"
 import { Input } from "@/components/ui/input"
 import { Switch } from "@/components/ui/switch"
-import { useFormat, useT } from "@/i18n"
+import { useFormat, useLocale, useT } from "@/i18n"
 import type { Messages } from "@/i18n/dict"
 import { api, ApiError } from "@/lib/api"
 import { formatPhone } from "@/lib/format"
@@ -132,10 +132,25 @@ function useClientSaved() {
 const duplicatesOf = (e: Error) =>
   e instanceof ApiError && e.status === 409 && Array.isArray(e.body.duplicates) ? (e.body.duplicates as Client[]) : null
 
-function ClientFields({ f, set, errors, smsHint, emailHint }: Pick<Draft, "f" | "set" | "errors"> & { smsHint?: string; emailHint?: string }) {
+interface ClientFieldsProps extends Pick<Draft, "f" | "set" | "errors"> {
+  smsHint?: string
+  emailHint?: string
+  /** Texto que vio el cliente cuando dio su consentimiento (en la edición). */
+  given?: { sms?: string | null; email?: string | null }
+}
+
+function ClientFields({ f, set, errors, smsHint, emailHint, given }: ClientFieldsProps) {
   const { can } = useSession()
   const all = useT()
   const t = all.clients.form
+  const { locale } = useLocale()
+  // El texto legal lo da la API: el mismo que se guarda con el consentimiento.
+  const texts = useQuery({
+    queryKey: ["consent-texts", locale],
+    queryFn: () => api<{ sms: string; email: string }>("/clients/consent-texts"),
+    staleTime: Infinity,
+  })
+  const legal = (kind: "sms" | "email", checked: boolean) => (checked && given?.[kind]) || texts.data?.[kind]
   const users = useQuery({ queryKey: ["users"], queryFn: () => api<User[]>("/users") })
   const sellers = users.data?.filter((u) => u.active && (u.role === "seller" || u.role === "owner")) ?? []
   return (
@@ -164,9 +179,12 @@ function ClientFields({ f, set, errors, smsHint, emailHint }: Pick<Draft, "f" | 
       )}
 
       <div className="grid gap-3 rounded-lg border p-3 sm:col-span-2">
-        <p className="text-sm font-medium">{t.consent.title}</p>
-        <Consent checked={f.smsConsent} onChange={(v) => set("smsConsent", v)} label={t.consent.sms} hint={smsHint} />
-        <Consent checked={f.emailConsent} onChange={(v) => set("emailConsent", v)} label={t.consent.email} hint={emailHint} />
+        <div>
+          <p className="text-sm font-medium">{t.consent.title}</p>
+          <p className="text-xs text-muted-foreground">{t.consent.optional}</p>
+        </div>
+        <Consent checked={f.smsConsent} onChange={(v) => set("smsConsent", v)} label={t.consent.sms} hint={smsHint} legal={legal("sms", f.smsConsent)} />
+        <Consent checked={f.emailConsent} onChange={(v) => set("emailConsent", v)} label={t.consent.email} hint={emailHint} legal={legal("email", f.emailConsent)} />
       </div>
     </>
   )
@@ -300,7 +318,14 @@ function EditClientForm({ client, onClose, onSaved }: ClientFormProps & { client
     <DialogContent className="max-h-[92dvh] overflow-y-auto sm:max-w-2xl">
       <DialogHeader><DialogTitle>{t.editTitle}</DialogTitle></DialogHeader>
       <form ref={form} noValidate className="grid gap-4 sm:grid-cols-2" onSubmit={(e) => { e.preventDefault(); if (check()) save.mutate() }}>
-        <ClientFields f={f} set={set} errors={errors} smsHint={consentDate(client.smsConsentAt) ?? t.consent.dateSaved} emailHint={consentDate(client.emailConsentAt)} />
+        <ClientFields
+          f={f}
+          set={set}
+          errors={errors}
+          smsHint={consentDate(client.smsConsentAt) ?? t.consent.dateSaved}
+          emailHint={consentDate(client.emailConsentAt)}
+          given={{ sms: client.smsConsentText, email: client.emailConsentText }}
+        />
         <DuplicatesNotice dups={dups} onOpenFile={onClose} />
         <DialogFooter className="sm:col-span-2">
           <Button type="button" variant="outline" size="lg" onClick={onClose}>{all.common.cancel}</Button>
@@ -323,14 +348,31 @@ function validate(f: FormState, messages: Messages["clients"]["form"]["errors"])
   return errors
 }
 
-function Consent({ checked, onChange, label, hint }: { checked: boolean; onChange: (v: boolean) => void; label: string; hint?: string }) {
+interface ConsentProps {
+  checked: boolean
+  onChange: (v: boolean) => void
+  label: string
+  hint?: string
+  /** Aviso legal que se muestra al cliente y se guarda con su consentimiento. */
+  legal?: string
+}
+
+function Consent({ checked, onChange, label, hint, legal }: ConsentProps) {
+  const t = useT().clients.form.consent
   return (
-    <label className="flex items-center justify-between gap-3">
-      <span>
-        <span className="block text-sm">{label}</span>
-        {hint && <span className="block text-xs text-muted-foreground">{hint}</span>}
-      </span>
-      <Switch checked={checked} onCheckedChange={onChange} />
-    </label>
+    <div className="grid gap-2">
+      <label className="flex items-center justify-between gap-3">
+        <span>
+          <span className="block text-sm">{label}</span>
+          {hint && <span className="block text-xs text-muted-foreground">{hint}</span>}
+        </span>
+        <Switch checked={checked} onCheckedChange={onChange} />
+      </label>
+      {legal && (
+        <p className="rounded-md bg-muted/60 p-2.5 text-xs leading-relaxed text-pretty text-muted-foreground">
+          <span className="font-medium text-foreground">{t.shownLabel}</span> {legal}
+        </p>
+      )}
+    </div>
   )
 }

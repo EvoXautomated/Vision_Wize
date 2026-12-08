@@ -94,6 +94,14 @@ enum ContactPref {
   none
 }
 
+/// Dónde se dio el consentimiento.
+enum ConsentSource {
+  checkin // al registrar al cliente en la tienda
+  edit // al editar su ficha
+  import // en una importación
+  web // en el sitio web (Fase 3)
+}
+
 model Client {
   id          String      @id @default(uuid())
   firstName   String
@@ -105,9 +113,14 @@ model Client {
   address     String?
   contactPref ContactPref @default(sms)
 
-  // Consentimiento (TCPA): se guarda cuándo se dio y cuándo se retiró.
-  smsConsentAt   DateTime?
-  emailConsentAt DateTime?
+  // Consentimiento (TCPA): cuándo se dio, el texto que se le mostró y dónde.
+  // Al retirarlo se vacían los tres; el cambio queda en AuditLog.
+  smsConsentAt       DateTime?
+  smsConsentText     String?
+  smsConsentSource   ConsentSource?
+  emailConsentAt     DateTime?
+  emailConsentText   String?
+  emailConsentSource ConsentSource?
   unsubscribedAt DateTime? // baja de todos los mensajes de marketing
   sellerId       String?
   seller         User?     @relation("ClientSeller", fields: [sellerId], references: [id])
@@ -118,6 +131,8 @@ model Client {
   source         String? // cómo nos conoció
   extra          Json      @default("{}") // campos propios de la óptica
   mergedIntoId   String? // ficha unida a otra: se oculta y redirige
+  familyId       String? // grupo familiar
+  family         Family?   @relation(fields: [familyId], references: [id])
   deletedAt      DateTime?
   createdAt      DateTime  @default(now())
   updatedAt      DateTime  @updatedAt
@@ -133,6 +148,14 @@ model Client {
   @@index([lastName, firstName])
   @@index([searchKey])
   @@index([nextExamDue])
+  @@index([familyId])
+}
+
+/// Familia: clientes vinculados entre sí (padres, hijos, pareja…). Sin parentesco.
+model Family {
+  id        String   @id @default(uuid())
+  createdAt DateTime @default(now())
+  clients   Client[]
 }
 
 model Tag {
@@ -246,8 +269,10 @@ enum MessageKind {
   ready
   welcome
   birthday
+  review // petición de reseña en Google tras la entrega
   campaign
   test
+  weekly_summary // resumen semanal al dueño (sin cliente)
 }
 
 enum MessageStatus {

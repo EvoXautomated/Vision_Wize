@@ -40,7 +40,7 @@ import { useFormat, useT } from "@/i18n"
 import { api, ApiError } from "@/lib/api"
 import { formatPhone } from "@/lib/format"
 import { useSession } from "@/lib/session"
-import type { Appointment, Client, TimelineItem, Visit } from "@/lib/types"
+import type { Appointment, Client, ConsentSource, TimelineItem, Visit } from "@/lib/types"
 
 export default function ClientPage() {
   const { id } = useParams<{ id: string }>()
@@ -100,6 +100,8 @@ export default function ClientPage() {
   }
   const c = client.data
   if (!c) return <QueryStatus query={client} label={t.loadLabel} />
+  const consent = (at: string | null, source?: ConsentSource | null) =>
+    at ? t.contact.consentOn(fmt.day(at.slice(0, 10)), source ? t.contact.consentSource[source] : undefined) : t.contact.noConsent
 
   return (
     <div className="grid gap-4">
@@ -135,8 +137,8 @@ export default function ClientPage() {
               <Row label={t.contact.birthday} value={fmt.day(c.birthDate, "dayLongYear")} />
               <Row label={t.contact.address} value={c.address} />
               <Row label={t.contact.contactPref} value={all.common.contact[c.contactPref]} />
-              <Row label={t.contact.sms} value={c.smsConsentAt ? t.contact.consentOn(fmt.day(c.smsConsentAt.slice(0, 10))) : t.contact.noConsent} />
-              <Row label={t.contact.email} value={c.emailConsentAt ? t.contact.consentOn(fmt.day(c.emailConsentAt.slice(0, 10))) : t.contact.noConsent} />
+              <Row label={t.contact.sms} value={consent(c.smsConsentAt, c.smsConsentSource)} />
+              <Row label={t.contact.email} value={consent(c.emailConsentAt, c.emailConsentSource)} />
               <Row label={t.contact.seller} value={c.seller?.fullName ?? t.contact.unassigned} />
               <Row label={t.contact.source} value={c.source} />
               <Row label={t.contact.since} value={fmt.day(c.createdAt.slice(0, 10))} />

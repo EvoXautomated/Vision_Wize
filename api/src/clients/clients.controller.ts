@@ -99,6 +99,13 @@ export class ClientsController {
     };
   }
 
+  /** Textos que se muestran junto a las casillas de consentimiento (se guardan con él). */
+  @Can('clients.read')
+  @Get('consent-texts')
+  consentTexts(@Headers('accept-language') acceptLanguage: string | undefined) {
+    return this.clients.consentTexts(langOf(acceptLanguage));
+  }
+
   @Can('clients.read')
   @Get(':id')
   async get(@Param('id') id: string, @CurrentUser() me: AuthUser) {
@@ -113,14 +120,23 @@ export class ClientsController {
 
   @Can('clients.write')
   @Post()
-  create(@Body() dto: CreateClientDto, @CurrentUser() me: AuthUser) {
-    return this.clients.create(dto, me);
+  create(
+    @Body() dto: CreateClientDto,
+    @CurrentUser() me: AuthUser,
+    @Headers('accept-language') acceptLanguage: string | undefined,
+  ) {
+    return this.clients.create(dto, me, langOf(acceptLanguage));
   }
 
   @Can('clients.write')
   @Patch(':id')
-  update(@Param('id') id: string, @Body() dto: UpdateClientDto, @CurrentUser() me: AuthUser) {
-    return this.clients.update(id, dto, me);
+  update(
+    @Param('id') id: string,
+    @Body() dto: UpdateClientDto,
+    @CurrentUser() me: AuthUser,
+    @Headers('accept-language') acceptLanguage: string | undefined,
+  ) {
+    return this.clients.update(id, dto, me, langOf(acceptLanguage));
   }
 
   @Can('clients.read')

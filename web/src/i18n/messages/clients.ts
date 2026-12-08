@@ -47,7 +47,9 @@ export const es = {
       contactPref: "Prefiere aviso por",
       sms: "SMS",
       email: "Correo",
-      consentOn: (date: string) => `Aceptó el ${date}`,
+      consentOn: (date: string, source?: string) => `Aceptó el ${date}${source ? ` ${source}` : ""}`,
+      /** Dónde se dio el consentimiento: va detrás de la fecha. */
+      consentSource: { checkin: "al registrarse", edit: "al editar la ficha", import: "en una importación", web: "en la web" },
       noConsent: "Sin consentimiento",
       seller: "Vendedora",
       unassigned: "Sin asignar",
@@ -105,6 +107,9 @@ export const es = {
       sms: "Acepta recibir SMS de la óptica",
       email: "Acepta recibir correos con novedades",
       dateSaved: "Se guarda la fecha en que lo acepta",
+      /** Encima del texto legal: se lo lee o se lo muestra al cliente. */
+      shownLabel: "Muéstrele o léale este texto:",
+      optional: "No es obligatorio para registrarse.",
       givenOn: (date: string) => `Dado el ${date}`,
     },
     duplicates: {
@@ -180,7 +185,8 @@ export const en: typeof es = {
       contactPref: "Prefers to be notified by",
       sms: "Texts",
       email: "Email",
-      consentOn: (date) => `Agreed on ${date}`,
+      consentOn: (date, source) => `Agreed on ${date}${source ? ` ${source}` : ""}`,
+      consentSource: { checkin: "at sign-up", edit: "when the record was edited", import: "in an import", web: "on the website" },
       noConsent: "No consent",
       seller: "Salesperson",
       unassigned: "Unassigned",
@@ -237,6 +243,8 @@ export const en: typeof es = {
       sms: "Agrees to receive texts from the store",
       email: "Agrees to receive emails with news",
       dateSaved: "The date they agree is saved",
+      shownLabel: "Show or read this text to them:",
+      optional: "Not required to sign up.",
       givenOn: (date) => `Given on ${date}`,
     },
     duplicates: {

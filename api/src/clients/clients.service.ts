@@ -6,7 +6,9 @@ import {
   NotFoundException,
 } from '@nestjs/common';
 import { AuditService, diff } from '../audit/audit.service.js';
+import { consentTexts } from '../common/consent.js';
 import type { AuthUser } from '../common/decorators.js';
+import type { Lang } from '../common/error-i18n.js';
 import {
   addMonths,
   fold,
@@ -17,6 +19,7 @@ import {
 } from '../common/normalize.js';
 import { shopDate } from '../common/tz.js';
 import {
+  ConsentSource,
   ContactPref,
   Prisma,
   Role,
@@ -53,7 +56,11 @@ export const toClientJson = (c: ClientRow) => ({
   address: c.address,
   contactPref: c.contactPref,
   smsConsentAt: c.smsConsentAt,
+  smsConsentText: c.smsConsentText,
+  smsConsentSource: c.smsConsentSource,
   emailConsentAt: c.emailConsentAt,
+  emailConsentText: c.emailConsentText,
+  emailConsentSource: c.emailConsentSource,
   unsubscribedAt: c.unsubscribedAt,
   seller: c.seller,
   priorExamAt: ymd(c.priorExamAt),
@@ -75,7 +82,11 @@ const restrictedJson = (c: ClientRow) => ({
   birthDate: null,
   address: null,
   smsConsentAt: null,
+  smsConsentText: null,
+  smsConsentSource: null,
   emailConsentAt: null,
+  emailConsentText: null,
+  emailConsentSource: null,
   unsubscribedAt: null,
   priorExamAt: null,
   lastExamAt: null,
@@ -95,10 +106,48 @@ const FILLABLE = [
   'address',
   'sellerId',
   'source',
-  'smsConsentAt',
-  'emailConsentAt',
   'firstVisitAt',
 ] as const;
+
+/** El consentimiento se copia entero (fecha, texto y origen) o no se copia. */
+const CONSENT_GROUPS = [
+  ['smsConsentAt', 'smsConsentText', 'smsConsentSource'],
+  ['emailConsentAt', 'emailConsentText', 'emailConsentSource'],
+] as const;
+
+interface ConsentFields {
+  smsConsentAt?: Date | null;
+  smsConsentText?: string | null;
+  smsConsentSource?: ConsentSource | null;
+  emailConsentAt?: Date | null;
+  emailConsentText?: string | null;
+  emailConsentSource?: ConsentSource | null;
+}
+
+/**
+ * Campos de consentimiento a guardar. Al darlo se guardan la fecha, el texto
+ * mostrado y el origen; al retirarlo se vacían. Si ya estaba dado, no cambia.
+ */
+export function consentData(
+  given: { sms?: boolean; email?: boolean },
+  before: { smsConsentAt: Date | null; emailConsentAt: Date | null } | null,
+  texts: { sms: string; email: string },
+  source: ConsentSource,
+  now = new Date(),
+): ConsentFields {
+  const data: ConsentFields = {};
+  if (given.sms !== undefined && given.sms !== !!before?.smsConsentAt) {
+    Object.assign(data, given.sms
+      ? { smsConsentAt: now, smsConsentText: texts.sms, smsConsentSource: source }
+      : { smsConsentAt: null, smsConsentText: null, smsConsentSource: null });
+  }
+  if (given.email !== undefined && given.email !== !!before?.emailConsentAt) {
+    Object.assign(data, given.email
+      ? { emailConsentAt: now, emailConsentText: texts.email, emailConsentSource: source }
+      : { emailConsentAt: null, emailConsentText: null, emailConsentSource: null });
+  }
+  return data;
+}
 
 @Injectable()
 export class ClientsService {
@@ -234,13 +283,19 @@ export class ClientsService {
 
   // ───────────── Alta y edición ─────────────
 
+  /** Textos de consentimiento que se muestran junto a las casillas. */
+  async consentTexts(lang: Lang) {
+    const { business, messages } = await this.settings.all();
+    return consentTexts(messages.signature || business.name, lang);
+  }
+
   private phoneOf(raw: string | null | undefined) {
     const phone = normalizePhone(raw);
     if (phone && (phone.length < 11 || phone.length > 15)) throw new BadRequestException('Teléfono no válido');
     return phone;
   }
 
-  async create(dto: CreateClientDto, user: AuthUser) {
+  async create(dto: CreateClientDto, user: AuthUser, lang: Lang = 'es') {
     if (!dto.force) {
       const dups = await this.duplicates(dto, user);
       if (dups.length) {
@@ -253,7 +308,12 @@ export class ClientsService {
     if (dto.priorExamAt && !(await this.settings.can(user.role, 'exam.write'))) {
       throw new ForbiddenException('No puedes poner la fecha del examen');
     }
-    const now = new Date();
+    const consent = consentData(
+      { sms: dto.smsConsent, email: dto.emailConsent },
+      null,
+      await this.consentTexts(lang),
+      ConsentSource.checkin,
+    );
     const client = await this.prisma.$transaction(async (tx) => {
       const c = await tx.client.create({
         data: {
@@ -265,8 +325,7 @@ export class ClientsService {
           birthDate: toDate(dto.birthDate),
           address: dto.address?.trim() || null,
           contactPref: dto.contactPref ?? ContactPref.sms,
-          smsConsentAt: dto.smsConsent ? now : null,
-          emailConsentAt: dto.emailConsent ? now : null,
+          ...consent,
           sellerId: dto.sellerId ?? (user.role === Role.seller ? user.id : null),
           source: dto.source?.trim() || null,
           extra: (dto.extra ?? {}) as Prisma.InputJsonValue,
@@ -284,7 +343,7 @@ export class ClientsService {
     return toClientJson(await this.findVisible(client.id, user));
   }
 
-  async update(id: string, dto: UpdateClientDto, user: AuthUser) {
+  async update(id: string, dto: UpdateClientDto, user: AuthUser, lang: Lang = 'es') {
     const before = await this.findVisible(id, user);
     if (dto.priorExamAt !== undefined && !(await this.settings.can(user.role, 'exam.write'))) {
       throw new ForbiddenException('No puedes cambiar la fecha del examen');
@@ -307,12 +366,15 @@ export class ClientsService {
           : undefined,
       priorExamAt: dto.priorExamAt === undefined ? undefined : toDate(dto.priorExamAt),
     };
-    // Consentimiento: se guarda la fecha en que se da; retirarlo la borra.
-    if (dto.smsConsent !== undefined) {
-      data.smsConsentAt = dto.smsConsent ? (before.smsConsentAt ?? now) : null;
-    }
-    if (dto.emailConsent !== undefined) {
-      data.emailConsentAt = dto.emailConsent ? (before.emailConsentAt ?? now) : null;
+    // Consentimiento: fecha, texto mostrado y origen al darlo; retirarlo lo borra.
+    if (dto.smsConsent !== undefined || dto.emailConsent !== undefined) {
+      Object.assign(data, consentData(
+        { sms: dto.smsConsent, email: dto.emailConsent },
+        before,
+        await this.consentTexts(lang),
+        ConsentSource.edit,
+        now,
+      ));
     }
     if (dto.unsubscribed !== undefined) {
       data.unsubscribedAt = dto.unsubscribed ? (before.unsubscribedAt ?? now) : null;
@@ -411,6 +473,9 @@ export class ClientsService {
       const fill: Record<string, unknown> = {};
       for (const k of FILLABLE) {
         if (target[k] == null && source[k] != null) fill[k] = source[k];
+      }
+      for (const [at, ...rest] of CONSENT_GROUPS) {
+        if (!target[at] && source[at]) for (const k of [at, ...rest]) fill[k] = source[k];
       }
       if (source.unsubscribedAt && !target.unsubscribedAt) {
         fill.unsubscribedAt = source.unsubscribedAt; // la baja se respeta siempre
@@ -609,7 +674,9 @@ function auditTitle(
     if (action === 'delete') return 'Ficha eliminada';
     if (action === 'merge') return `Se unió la ficha de ${String(changes.sourceName ?? 'otro cliente')}`;
     if (action === 'update') {
-      const fields = Object.keys(changes).map((k) => FIELD_LABEL[k] ?? k);
+      const fields = Object.keys(changes)
+        .filter((k) => !/Consent(Text|Source)$/.test(k)) // van con su fecha
+        .map((k) => FIELD_LABEL[k] ?? k);
       return fields.length ? `Cambió ${fields.join(', ')}` : null;
     }
   }
