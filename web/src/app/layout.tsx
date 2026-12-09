@@ -8,10 +8,10 @@ import { Providers } from "./providers"
 const inter = Inter({ subsets: ["latin"], variable: "--font-sans" })
 
 export const metadata: Metadata = {
-  title: "Óptica · Clientes",
+  title: "Vision Wize · Clientes",
   description: "Clientes, visitas y agenda de la óptica",
-  appleWebApp: { capable: true, title: "Óptica", statusBarStyle: "default" },
-  icons: { icon: "/icon.svg", apple: "/apple-touch-icon.png" },
+  appleWebApp: { capable: true, title: "Vision Wize", statusBarStyle: "default" },
+  icons: { icon: "/icon.png", apple: "/apple-touch-icon.png" },
 }
 
 export const viewport: Viewport = {
@@ -22,8 +22,8 @@ export const viewport: Viewport = {
   maximumScale: 1,
   // La barra del navegador acompaña al tema (mismos tonos que --background).
   themeColor: [
-    { media: "(prefers-color-scheme: light)", color: "#fbfaf8" },
-    { media: "(prefers-color-scheme: dark)", color: "#0b1113" },
+    { media: "(prefers-color-scheme: light)", color: "#f3f1e8" },
+    { media: "(prefers-color-scheme: dark)", color: "#14140e" },
   ],
   colorScheme: "light dark",
 }

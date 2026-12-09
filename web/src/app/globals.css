@@ -7,6 +7,10 @@
 
 /* Map theme tokens to Tailwind utilities (bg-primary, text-success, ...) */
 @theme inline {
+  --color-brand-olive: var(--brand-olive);
+  --color-brand-gold: var(--brand-gold);
+  --color-brand-champagne: var(--brand-champagne);
+  --color-brand-logo: var(--brand-logo);
   --color-background: var(--background);
   --color-foreground: var(--foreground);
   --font-sans: var(--font-sans);
@@ -102,9 +106,9 @@
   /* Subtle brand glow used on auth pages / hero surfaces */
   .bg-brand-mesh {
     background-image:
-      radial-gradient(at 20% 20%, color-mix(in oklch, var(--primary) 18%, transparent) 0, transparent 50%),
-      radial-gradient(at 80% 0%, color-mix(in oklch, var(--sidebar-primary) 14%, transparent) 0, transparent 45%),
-      radial-gradient(at 60% 90%, color-mix(in oklch, var(--info) 10%, transparent) 0, transparent 50%);
+      radial-gradient(at 20% 20%, color-mix(in oklch, var(--brand-olive) 20%, transparent) 0, transparent 50%),
+      radial-gradient(at 80% 0%, color-mix(in oklch, var(--brand-champagne) 26%, transparent) 0, transparent 45%),
+      radial-gradient(at 60% 90%, color-mix(in oklch, var(--brand-gold) 12%, transparent) 0, transparent 50%);
   }
   .scrollbar-none {
     scrollbar-width: none;

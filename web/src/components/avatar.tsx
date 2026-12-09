@@ -15,7 +15,7 @@ export function Avatar({ initials, soft, className }: { initials: string; soft?:
         "flex size-8 shrink-0 items-center justify-center rounded-full text-xs font-semibold",
         soft
           ? "bg-primary/10 text-primary dark:bg-primary/15"
-          : "bg-linear-to-br from-primary to-[color-mix(in_oklch,var(--primary),var(--info)_45%)] text-primary-foreground",
+          : "bg-linear-to-br from-primary to-[color-mix(in_oklch,var(--primary),var(--brand-gold)_45%)] text-primary-foreground",
         className,
       )}
     >

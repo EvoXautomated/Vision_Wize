@@ -1,10 +1,11 @@
 "use client"
 
 import { useMutation, useQuery } from "@tanstack/react-query"
-import { ArrowLeftIcon, GlassesIcon } from "lucide-react"
+import { ArrowLeftIcon } from "lucide-react"
 import { useRouter } from "next/navigation"
 import { useEffect, useState } from "react"
 import { Avatar } from "@/components/avatar"
+import { BrandLogo } from "@/components/brand"
 import { LanguageSwitch, ThemeSwitch } from "@/components/appearance"
 import { FormField } from "@/components/form-field"
 import { PinPad } from "@/components/pin-pad"
@@ -48,12 +49,7 @@ export default function LoginPage() {
   return (
     <main className="bg-brand-mesh flex min-h-dvh flex-col items-center gap-8 p-6">
       <div className="flex flex-1 flex-col items-center justify-center gap-8 self-stretch">
-        <div className="flex items-center gap-3">
-          <span className="flex size-12 items-center justify-center rounded-2xl bg-primary text-primary-foreground shadow-md">
-            <GlassesIcon className="size-6" aria-hidden />
-          </span>
-          <span className="text-2xl font-semibold tracking-tight">{t.common.appName}</span>
-        </div>
+        <BrandLogo className="w-72 max-w-full" />
 
         {untrusted ? (
           <EnrollDevice onDone={() => team.refetch()} />

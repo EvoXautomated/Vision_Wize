@@ -1,7 +1,7 @@
 "use client"
 
 import { useQuery } from "@tanstack/react-query"
-import { BarChart3Icon, CalendarDaysIcon, ChevronDownIcon, GlassesIcon, LogOutIcon, MegaphoneIcon, PhoneIcon, SettingsIcon, SunIcon, UsersIcon, WifiOffIcon } from "lucide-react"
+import { BarChart3Icon, CalendarDaysIcon, ChevronDownIcon, LogOutIcon, MegaphoneIcon, PhoneIcon, SettingsIcon, SunIcon, UsersIcon, WifiOffIcon } from "lucide-react"
 import Link from "next/link"
 import { usePathname, useRouter } from "next/navigation"
 import { useEffect } from "react"
@@ -13,6 +13,7 @@ import { useT } from "@/i18n"
 import { api } from "@/lib/api"
 import { useSession } from "@/lib/session"
 import type { CallItem } from "@/lib/types"
+import { BrandMark, BrandWordmark } from "@/components/brand"
 import { cn } from "@/lib/utils"
 
 export function AppShell({ children }: { children: React.ReactNode }) {
@@ -67,11 +68,9 @@ export function AppShell({ children }: { children: React.ReactNode }) {
       <div aria-hidden className="bg-brand-mesh pointer-events-none absolute inset-x-0 top-0 -z-10 h-96 opacity-60 [mask-image:linear-gradient(black,transparent)]" />
       <header className="sticky top-0 z-30 border-b border-border/70 bg-background/80 backdrop-blur-xl">
         <div className="mx-auto flex h-16 max-w-6xl items-center gap-3 px-4 sm:px-6">
-          <Link href="/" className="flex items-center gap-2.5 rounded-lg outline-none focus-visible:ring-3 focus-visible:ring-ring/50">
-            <span className="flex size-9 items-center justify-center rounded-xl bg-primary text-primary-foreground shadow-sm">
-              <GlassesIcon className="size-5" aria-hidden />
-            </span>
-            <span className="hidden font-semibold tracking-tight xl:inline">{t.common.appName}</span>
+          <Link href="/" className="flex shrink-0 items-center rounded-lg outline-none focus-visible:ring-3 focus-visible:ring-ring/50">
+            <BrandMark className="xl:hidden" />
+            <BrandWordmark className="hidden h-5 xl:block" />
           </Link>
           <nav aria-label={t.shell.mainNav} className="scrollbar-none flex flex-1 gap-1 overflow-x-auto py-1">
             {nav.map(({ href, label, icon: Icon, count }) => (
