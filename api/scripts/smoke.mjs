@@ -154,6 +154,8 @@ r = await owner('/messages/weekly-summary'); ok(r.b.subject?.startsWith('Resumen
 r = await owner(`/users/${id('owner')}`, 'PATCH', { email: 'dueno@example.com' });
 r = await owner('/messages/weekly-summary', 'POST'); ok(r.s === 201 && r.b.queued === 1, `resumen semanal enviado al dueño (${JSON.stringify(r.b)})`);
 r = await owner('/messages'); ok(r.b.some((m) => m.kind === 'weekly_summary' && m.status === 'sent'), 'el resumen aparece en los mensajes enviados');
+// salud profunda (la que consulta el monitor externo)
+r = await fetch(new URL('/health/deep', B)); { const b = await r.json(); ok(r.status === 200 && b.status === 'ok' && b.checks.sending === 'ok' && b.checks.clock === 'ok', `salud profunda en orden (${JSON.stringify(b.checks)})`); }
 r = await owner('/settings'); ok(r.b.messages?.enabled?.review === true && r.b.messages.templates.review.includes('{resena}'), 'petición de reseña activa con su plantilla');
 // validaciones
 r = await rec('/clients', 'POST', { firstName: 'Tel', lastName: 'Corto', phone: '12345' }); ok(r.s === 400, 'teléfono no válido rechazado');

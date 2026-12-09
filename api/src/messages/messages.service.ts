@@ -1,5 +1,6 @@
 import { Injectable, Logger, NotFoundException } from '@nestjs/common';
 import { Cron, CronExpression } from '@nestjs/schedule';
+import { AlertsService, errorLine } from '../alerts/alerts.service.js';
 import { createHmac, timingSafeEqual } from 'node:crypto';
 import { toDate, ymd } from '../common/normalize.js';
 import { SHOP_TZ, shopDate } from '../common/tz.js';
@@ -16,7 +17,7 @@ import {
 import { PrismaService } from '../prisma/prisma.service.js';
 import { SettingsService } from '../settings/settings.service.js';
 import { toGsm } from '../common/gsm.js';
-import { sendEmail, sendSms } from './transports.js';
+import { type SendResult, sendEmail, sendSms } from './transports.js';
 import { WeeklySummaryService } from './weekly-summary.service.js';
 
 /** Mensajes de seguimiento/marketing: se respeta la baja. */
@@ -58,6 +59,9 @@ const fmtTime = (d: Date) =>
 const shopHour = (d = new Date()) =>
   Number(new Intl.DateTimeFormat('en-US', { timeZone: SHOP_TZ, hour: 'numeric', hourCycle: 'h23' }).format(d));
 
+/** Causa de un fallo sin el texto del proveedor, que puede traer el teléfono o el correo. */
+export const failureCause = (error?: string) => (error ?? 'Error desconocido').split(':')[0].slice(0, 60);
+
 export interface EnqueueInput {
   client: Client;
   kind: MessageKind;
@@ -79,6 +83,7 @@ export class MessagesService {
     private readonly prisma: PrismaService,
     private readonly settings: SettingsService,
     private readonly weekly: WeeklySummaryService,
+    private readonly alerts: AlertsService,
   ) {}
 
   // ───────────── Canal y texto ─────────────
@@ -324,6 +329,7 @@ export class MessagesService {
       take: 100,
       orderBy: { createdAt: 'asc' },
     });
+    const failures: string[] = [];
     for (const m of queued) {
       // Reserva atómica: si otro envío ya lo tomó, se salta (sin SMS duplicados).
       const claimed = await this.prisma.message.updateMany({
@@ -341,16 +347,18 @@ export class MessagesService {
       }
       const smsText = MARKETING.includes(m.kind) ? `${m.body} Resp. STOP para darse de baja.` : m.body;
       const smsBody = messages.smsPlainText ? toGsm(smsText) : smsText;
-      const res =
-        m.channel === Channel.sms
-          ? await sendSms(m.to!, smsBody)
-          : await sendEmail(
-              m.to!,
-              m.subject ?? business.name,
-              m.body,
-              this.emailFooter(m.clientId, business.name),
-              m.clientId && MARKETING.includes(m.kind) ? this.unsubscribeUrl(m.clientId) : undefined,
-            );
+      // Un corte de red no debe dejar el mensaje como enviado ni parar la tanda.
+      const res: SendResult = await (m.channel === Channel.sms
+        ? sendSms(m.to!, smsBody)
+        : sendEmail(
+            m.to!,
+            m.subject ?? business.name,
+            m.body,
+            this.emailFooter(m.clientId, business.name),
+            m.clientId && MARKETING.includes(m.kind) ? this.unsubscribeUrl(m.clientId) : undefined,
+          )
+      ).catch((e) => ({ ok: false, error: `Sin conexión con el proveedor: ${errorLine(e)}` }));
+      if (!res.ok) failures.push(`${m.channel === Channel.sms ? 'SMS' : 'Correo'}: ${failureCause(res.error)}`);
       await this.prisma.message.update({
         where: { id: m.id },
         data: res.ok
@@ -364,6 +372,14 @@ export class MessagesService {
             }
           : { status: MessageStatus.failed, error: res.error?.slice(0, 500) },
       });
+    }
+    if (failures.length) {
+      const causes = [...new Set(failures)].slice(0, 5).join('\n');
+      void this.alerts.notify(
+        'sending',
+        `${failures.length === 1 ? 'Falló 1 envío' : `Fallaron ${failures.length} envíos`} de mensajes`,
+        `De ${queued.length} en esta tanda. Causas:\n${causes}\n\nEl detalle está en Mensajes, dentro de la aplicación.`,
+      );
     }
     return queued.length;
   }
@@ -430,8 +446,10 @@ export class MessagesService {
       for (let i = 0; i < 50; i++) {
         if (!(await this.flush())) break;
       }
+      this.alerts.clockBeat();
     } catch (e) {
       this.log.error(e);
+      void this.alerts.notify('clock', 'El reloj de los mensajes falló', errorLine(e));
     } finally {
       this.running = false;
     }

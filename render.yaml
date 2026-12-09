@@ -35,6 +35,10 @@ services:
         value: America/New_York
       - key: SESSION_TTL_HOURS
         value: "12"
+      # Avisos técnicos (errores internos, envíos que fallan, reloj parado):
+      # se escribe en el panel de Render; sin ella solo quedan en el registro.
+      - key: ALERT_EMAIL
+        sync: false
       # PUBLIC_API_URL no hace falta: la API usa la dirección que le da Render.
       # Las claves de correo y SMS se ponen después en el panel de Render
       # (Environment); sin ellas los mensajes quedan en modo prueba:

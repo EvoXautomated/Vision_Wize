@@ -7,6 +7,7 @@ import {
   Logger,
 } from '@nestjs/common';
 import type { Request, Response } from 'express';
+import type { AlertsService } from '../alerts/alerts.service.js';
 import { Prisma } from '../generated/prisma/client.js';
 import { langOf, localize } from './error-i18n.js';
 
@@ -18,13 +19,20 @@ import { langOf, localize } from './error-i18n.js';
 export class ApiExceptionFilter implements ExceptionFilter {
   private readonly logger = new Logger(ApiExceptionFilter.name);
 
+  constructor(private readonly alerts?: AlertsService) {}
+
   catch(err: unknown, host: ArgumentsHost) {
     const http = host.switchToHttp();
     const res = http.getResponse<Response>();
-    const lang = langOf(http.getRequest<Request>().headers['accept-language']);
+    const req = http.getRequest<Request>();
+    const lang = langOf(req.headers['accept-language']);
     const [status, raw] = this.resolve(err);
     const message = localize(raw, lang);
-    if (status >= 500) this.logger.error(err);
+    if (status >= 500) {
+      this.logger.error(err);
+      // Solo los fallos inesperados: un 5xx lanzado a propósito no es una avería.
+      if (!(err instanceof HttpException)) this.alerts?.serverError(req.method, req.path, err);
+    }
     // Datos extra del error (p. ej. `duplicates`, `mergedIntoId`) para la app.
     const body = err instanceof HttpException ? err.getResponse() : null;
     const extra =

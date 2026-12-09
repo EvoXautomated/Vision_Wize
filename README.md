@@ -44,7 +44,7 @@ Los dos webhooks comprueban la firma `X-Twilio-Signature` con `TWILIO_AUTH_TOKEN
 
 En Resend, un webhook a `POST {PUBLIC_API_URL}/v1/public/resend/webhook` (eventos `email.delivered`, `email.bounced` y `email.complained`) con su secreto en `RESEND_WEBHOOK_SECRET` marca los correos como entregados o fallidos y da de baja a quien los marca como spam.
 
-La puesta en producción paso a paso está en [DESPLIEGUE.md](DESPLIEGUE.md); las copias de seguridad y cómo restaurarlas, en [COPIAS.md](COPIAS.md); el manejo diario para el dueño, en [GUIA-ADMINISTRACION.md](GUIA-ADMINISTRACION.md).
+La puesta en producción paso a paso está en [DESPLIEGUE.md](DESPLIEGUE.md); las copias de seguridad y cómo restaurarlas, en [COPIAS.md](COPIAS.md); los avisos y el monitor de producción, en la sección 7 de DESPLIEGUE.md; el manejo diario para el dueño, en [GUIA-ADMINISTRACION.md](GUIA-ADMINISTRACION.md).
 
 Los SMS de marketing terminan con «Resp. STOP para darse de baja.», que no lleva tildes a propósito: una sola tilde hace que el SMS pase de 160 a 70 caracteres por tramo.
 

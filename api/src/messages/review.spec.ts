@@ -9,7 +9,7 @@ function setup(visits: { id: string; clientId: string }[], askedBefore: string[]
   const findMany = vi.fn().mockResolvedValue(visits.map((v) => ({ ...v, client: client(v.clientId) })));
   const count = vi.fn(({ where }: { where: { clientId: string } }) =>
     Promise.resolve(askedBefore.includes(where.clientId) ? 1 : 0));
-  const service = new MessagesService({ visit: { findMany }, message: { count } } as never, null as never, null as never);
+  const service = new MessagesService({ visit: { findMany }, message: { count } } as never, null as never, null as never, null as never);
   const enqueue = vi.spyOn(service, 'enqueue').mockResolvedValue({} as never);
   return { service, findMany, enqueue };
 }
@@ -33,7 +33,7 @@ describe('reviewRequests', () => {
   });
 
   it('respeta la baja como cualquier mensaje de marketing', () => {
-    const service = new MessagesService(null as never, null as never, null as never);
+    const service = new MessagesService(null as never, null as never, null as never, null as never);
     const unsubscribed = { phone: '13055550101', smsConsentAt: new Date(), contactPref: 'sms', unsubscribedAt: new Date() } as Client;
     expect(service.channelFor(unsubscribed, 'review')).toHaveProperty('skip');
   });

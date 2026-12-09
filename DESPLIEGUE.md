@@ -84,3 +84,13 @@ Debe servirse por `https` para que el iPad la instale como app («Añadir a pant
 
 - Importar los clientes desde *Ajustes → Importar y exportar*. La columna «Notas» no se importa salvo que se active, y nunca las notas con graduaciones, diagnósticos o seguros (cláusula 10.4).
 - Los importados no reciben marketing hasta que den su consentimiento.
+
+## 7. Avisos y vigilancia
+
+Tres piezas, de la más rápida a la más independiente:
+
+- **Avisos por correo de la propia API.** Poner en `ALERT_EMAIL` (panel de Render, servicio de la API) la dirección de quien mantiene el sistema; admite varias separadas por comas. Llega un correo cuando hay un error interno, cuando fallan envíos de SMS o correo (con la causa: «Twilio 401», «Resend 422», sin conexión…) y cuando falla el reloj de los mensajes. Como mucho uno por causa y hora. Salen por Resend, así que necesitan `RESEND_API_KEY` y `EMAIL_FROM`; sin ellas solo quedan en el registro de Render. No llevan datos de clientes.
+- **Monitor externo** ([monitor.yml](.github/workflows/monitor.yml)). Cada 15 minutos GitHub comprueba que la web responde y que `GET /health/deep` de la API da 200. Esa ruta responde 503 si falla la base de datos, si el reloj de los mensajes lleva 25 minutos sin correr, si hay mensajes en cola desde hace más de un día, si en la última hora fallaron tres envíos o más (y no salieron más de los que fallaron) o si hubo cinco errores internos en 15 minutos. Cuando falla, GitHub avisa por correo: en GitHub, *Settings → Notifications → Actions*, activar el correo para ejecuciones fallidas. No depende de Resend, así que también detecta que el correo esté caído. Solo corre desde `main`, y GitHub lo pausa tras 60 días sin actividad en el repositorio.
+- **Render.** En *Workspace Settings → Notifications*, activar los avisos de despliegue fallido y de servicio caído.
+
+Para probar el monitor a mano: pestaña *Actions → Monitor → Run workflow*. Las direcciones se pueden cambiar con las variables `WEB_URL` y `API_URL` del repositorio.
