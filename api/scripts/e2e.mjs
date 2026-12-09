@@ -1,6 +1,9 @@
 // Prueba de extremo a extremo: crea una base desechable, aplica las
 // migraciones y la semilla, arranca la API compilada y pasa la prueba de humo.
 // Uso: npm run test:e2e (necesita el Postgres de docker-compose en marcha).
+//
+// Con --serve no pasa la prueba de humo: deja la API en marcha sobre esa base
+// hasta que le llegue una señal. Lo usan las pruebas de navegador de `web/`.
 import 'dotenv/config';
 import { execFileSync, spawn } from 'node:child_process';
 import pg from 'pg';
@@ -9,12 +12,15 @@ const base = process.env.DATABASE_URL_TEST ?? process.env.DATABASE_URL;
 if (!base) throw new Error('Falta DATABASE_URL_TEST (o DATABASE_URL) en api/.env');
 // Siempre una base propia, con sufijo: nunca se toca la de desarrollo.
 const url = new URL(base);
-const name = `${url.pathname.slice(1).replace(/_e2e$/, '')}_e2e`;
+const serve = process.argv.includes('--serve');
+// Cada modo tiene su base, para que puedan correr a la vez.
+const suffix = serve ? '_web_e2e' : '_e2e';
+const name = `${url.pathname.slice(1).replace(/(_web)?_e2e$/, '')}${suffix}`;
 url.pathname = `/${name}`;
 const admin = new URL(base);
 admin.pathname = '/postgres';
 
-const port = process.env.E2E_PORT ?? '4011';
+const port = process.env.E2E_PORT ?? (serve ? '4012' : '4011');
 const env = {
   ...process.env,
   DATABASE_URL: url.toString(),
@@ -55,7 +61,15 @@ try {
     if (i > 60 || api.exitCode !== null) throw new Error('La API no arrancó');
     await new Promise((r) => setTimeout(r, 500));
   }
-  run('node', ['scripts/smoke.mjs']);
+  if (serve) {
+    console.log(`API de pruebas en http://localhost:${port} (base ${name})`);
+    await new Promise((stop) => {
+      for (const signal of ['SIGINT', 'SIGTERM', 'SIGHUP']) process.once(signal, stop);
+      api.once('exit', stop);
+    });
+  } else {
+    run('node', ['scripts/smoke.mjs']);
+  }
   code = 0;
 } catch (e) {
   console.error(e.message);

@@ -20,7 +20,8 @@
     "db:deploy": "prisma migrate deploy",
     "db:seed": "prisma db seed",
     "test:restore": "node scripts/restore-drill.mjs",
-    "reset-owner-pin": "node scripts/reset-owner-pin.mjs"
+    "reset-owner-pin": "node scripts/reset-owner-pin.mjs",
+    "test:e2e:serve": "node scripts/e2e.mjs --serve"
   },
   "engines": {
     "node": ">=24"

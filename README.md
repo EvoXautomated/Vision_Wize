@@ -52,6 +52,7 @@ Los SMS de marketing terminan con «Resp. STOP para darse de baja.», que no lle
 
 ```bash
 npm --prefix api run test:e2e
+npm --prefix web run test:e2e   # pruebas de navegador (Playwright) sobre el build de producción
 ```
 
 **En producción** (`NODE_ENV=production`) la API no arranca sin `APP_SECRET` (32 caracteres o más), `PUBLIC_API_URL` con `https://` y `CORS_ORIGIN` con la dirección de la web; la semilla exige `SEED_OWNER_PIN`.
