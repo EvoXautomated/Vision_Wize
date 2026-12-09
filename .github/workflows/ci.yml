@@ -2,8 +2,9 @@
 name: CI
 
 on:
+  # Las ramas de trabajo se comprueban por su pull request; así no corre dos veces.
   push:
-    branches: [main, "fase-1/**"]
+    branches: [main]
   pull_request:
 
 concurrency:
