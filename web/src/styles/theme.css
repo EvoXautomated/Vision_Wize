@@ -1,0 +1,139 @@
+/*
+ * =====================================================================
+ *  THEME TOKENS — the single place to re-brand this template.
+ *  ---------------------------------------------------------------------
+ *  Every color in the UI resolves to one of these variables. To adapt the
+ *  template to another client, change the values here (and the fonts in
+ *  src/app/layout.tsx). Component code never hardcodes colors.
+ *
+ *  Values use OKLCH so hue/lightness can be tuned independently.
+ *
+ *  Paleta de Vision Wize (manual de marca):
+ *    Muted Olive Green  #777B60  oklch(0.572 0.040 115)  color principal
+ *    Antique Gold       #AD8749  oklch(0.647 0.093 78)   logo
+ *    Champagne Gold     #D1B17A  oklch(0.776 0.081 81)   eslogan y adornos
+ *    Warm Beige         #E5D6BA  oklch(0.881 0.041 83)   fondo secundario
+ *    Ivory White        #F3F1E8  oklch(0.957 0.012 96)   fondo
+ *
+ *  --primary es el oliva de la marca un paso más oscuro: con el tono exacto el
+ *  texto claro de los botones se queda en 3.9:1 y no llega a AA (4.5:1). Los
+ *  tonos exactos viven en --brand-* para el logo y los adornos.
+ * =====================================================================
+ */
+
+:root {
+  /* Marca: tonos exactos del manual (logo y adornos, no texto pequeño) */
+  --brand-olive: oklch(0.572 0.04 115);
+  --brand-gold: oklch(0.647 0.093 78);
+  --brand-champagne: oklch(0.776 0.081 81);
+  /* El logo sobre el fondo de cada modo */
+  --brand-logo: var(--brand-gold);
+
+  /* Surfaces */
+  --background: oklch(0.957 0.012 96);
+  --foreground: oklch(0.24 0.02 113);
+  --card: oklch(0.995 0.004 100);
+  --card-foreground: oklch(0.24 0.02 113);
+  --popover: oklch(0.995 0.004 100);
+  --popover-foreground: oklch(0.24 0.02 113);
+
+  /* Brand */
+  --primary: oklch(0.5 0.045 114);
+  --primary-foreground: oklch(0.985 0.008 96);
+  --secondary: oklch(0.881 0.041 83);
+  --secondary-foreground: oklch(0.3 0.04 85);
+  --accent: oklch(0.92 0.028 88);
+  --accent-foreground: oklch(0.3 0.04 100);
+
+  /* Neutral */
+  --muted: oklch(0.925 0.016 92);
+  --muted-foreground: oklch(0.46 0.025 113);
+  --border: oklch(0.875 0.02 92);
+  --input: oklch(0.84 0.022 92);
+  --ring: oklch(0.572 0.04 115);
+
+  /* Semantic status */
+  --destructive: oklch(0.55 0.2 27);
+  --destructive-foreground: oklch(0.985 0 0);
+  --success: oklch(0.55 0.15 150);
+  --success-foreground: oklch(0.985 0 0);
+  --warning: oklch(0.72 0.16 70);
+  --warning-foreground: oklch(0.22 0.05 70);
+  --info: oklch(0.58 0.14 240);
+  --info-foreground: oklch(0.985 0 0);
+
+  /*
+   * Charts (categorical). Fixed slot order — assign by entity, never by rank,
+   * and never cycle past slot 5. Verified with the dataviz palette validator
+   * (lightness band, chroma floor, colour-vision-deficiency separation,
+   * contrast); re-run it after changing any value. Adjacent CVD separation
+   * sits in the 6–8 band, so charts using these must carry direct labels.
+   */
+  --chart-1: oklch(0.52 0.12 205);
+  --chart-2: oklch(0.72 0.16 70);
+  --chart-3: oklch(0.58 0.14 355);
+  --chart-4: oklch(0.5 0.15 250);
+  --chart-5: oklch(0.62 0.17 300);
+
+  /* Sidebar (deep brand surface in both modes) */
+  --sidebar: oklch(0.36 0.035 114);
+  --sidebar-foreground: oklch(0.93 0.02 90);
+  --sidebar-primary: oklch(0.776 0.081 81);
+  --sidebar-primary-foreground: oklch(0.24 0.04 81);
+  --sidebar-accent: oklch(0.43 0.04 114);
+  --sidebar-accent-foreground: oklch(0.985 0.008 96);
+  --sidebar-border: oklch(0.45 0.035 114);
+  --sidebar-ring: oklch(0.776 0.081 81);
+
+  /* Shape */
+  --radius: 0.625rem;
+}
+
+.dark {
+  --brand-logo: var(--brand-champagne);
+
+  --background: oklch(0.19 0.012 113);
+  --foreground: oklch(0.94 0.012 100);
+  --card: oklch(0.235 0.015 113);
+  --card-foreground: oklch(0.94 0.012 100);
+  --popover: oklch(0.245 0.015 113);
+  --popover-foreground: oklch(0.94 0.012 100);
+
+  --primary: oklch(0.74 0.05 113);
+  --primary-foreground: oklch(0.2 0.02 113);
+  --secondary: oklch(0.31 0.025 90);
+  --secondary-foreground: oklch(0.92 0.02 88);
+  --accent: oklch(0.31 0.025 105);
+  --accent-foreground: oklch(0.95 0.012 100);
+
+  --muted: oklch(0.28 0.014 110);
+  --muted-foreground: oklch(0.72 0.02 105);
+  --border: oklch(1 0 0 / 10%);
+  --input: oklch(1 0 0 / 14%);
+  --ring: oklch(0.66 0.05 113);
+
+  --destructive: oklch(0.68 0.18 25);
+  --destructive-foreground: oklch(0.985 0 0);
+  --success: oklch(0.72 0.15 150);
+  --success-foreground: oklch(0.15 0.03 150);
+  --warning: oklch(0.8 0.15 75);
+  --warning-foreground: oklch(0.2 0.05 75);
+  --info: oklch(0.72 0.12 240);
+  --info-foreground: oklch(0.15 0.03 240);
+
+  /* Dark steps are chosen against the dark surface, not flipped from light. */
+  --chart-1: oklch(0.62 0.12 205);
+  --chart-2: oklch(0.66 0.16 70);
+  --chart-3: oklch(0.55 0.14 355);
+  --chart-4: oklch(0.6 0.15 250);
+  --chart-5: oklch(0.5 0.17 300);
+
+  --sidebar: oklch(0.15 0.012 113);
+  --sidebar-foreground: oklch(0.9 0.015 95);
+  --sidebar-primary: oklch(0.776 0.081 81);
+  --sidebar-primary-foreground: oklch(0.24 0.04 81);
+  --sidebar-accent: oklch(0.25 0.02 113);
+  --sidebar-accent-foreground: oklch(0.985 0.008 96);
+  --sidebar-border: oklch(1 0 0 / 8%);
+  --sidebar-ring: oklch(0.776 0.081 81);
+}
