@@ -14,7 +14,7 @@ Después de crearlo:
 
 El blueprint apunta a `main`. **Despliega el CI de GitHub**: cuando una subida a `main` pasa todas las comprobaciones, el trabajo «Desplegar en Render» de [ci.yml](.github/workflows/ci.yml) pide el despliegue del servicio cuya carpeta cambió (`api/` o `web/`). Si algo falla, no se despliega. Render no despliega por su cuenta (`autoDeployTrigger: off`), y los cambios de `render.yaml` se aplican desde el panel del blueprint (*Manual sync*).
 
-Para que funcione hacen falta dos secretos en el repositorio (*Settings → Secrets and variables → Actions*), con la dirección que da cada servicio de Render en *Settings → Deploy Hook*: `RENDER_DEPLOY_HOOK_API` y `RENDER_DEPLOY_HOOK_WEB`. Sin ellos el trabajo avisa y hay que desplegar a mano (*Manual Deploy* en Render). Si un hook se filtra, se regenera en esa misma pantalla.
+Para que funcione hacen falta dos secretos en el repositorio (*Settings → Secrets and variables → Actions*), con la dirección que da cada servicio de Render en *Settings → Deploy Hook*: `RENDER_DEPLOY_HOOK_API` y `RENDER_DEPLOY_HOOK_WEB`. Sin ellos el trabajo avisa y hay que desplegar a mano (*Manual Deploy* en Render). Si un hook se filtra, se regenera en esa misma pantalla. Para volver a desplegar los dos servicios sin subir nada: en GitHub, *Actions → CI → Run workflow* sobre `main`.
 
 Los apartados siguientes describen cada pieza, para Render o para cualquier otro proveedor.
 

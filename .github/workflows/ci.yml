@@ -7,6 +7,8 @@ on:
   push:
     branches: [main]
   pull_request:
+  # «Run workflow» sobre main: comprueba y vuelve a desplegar los dos servicios.
+  workflow_dispatch:
 
 concurrency:
   # En main cada subida corre entera (de ella depende el despliegue); en las
@@ -134,7 +136,7 @@ jobs:
   desplegar:
     name: Desplegar en Render
     # Solo desde main y solo con todo lo anterior en verde.
-    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
     needs: [api, web, navegador]
     runs-on: ubuntu-latest
     timeout-minutes: 5
@@ -150,7 +152,7 @@ jobs:
           fetch-depth: 0
       - name: Desplegar lo que cambió
         run: |
-          # Sin el commit anterior a mano (primera subida, historia reescrita) se despliega todo.
+          # Sin el commit anterior a mano (ejecución manual, primera subida, historia reescrita) se despliega todo.
           if git cat-file -e "$BEFORE^{commit}" 2>/dev/null; then
             changed=$(git diff --name-only "$BEFORE" "$GITHUB_SHA")
           else
