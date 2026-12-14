@@ -59,7 +59,7 @@ export default function PanelPage() {
                 <div key={w.week} className="flex h-full flex-1 flex-col items-center gap-1">
                   <div className="flex w-full flex-1 flex-col justify-end">
                     <span className="text-center text-xs tabular-nums text-muted-foreground">{w.visits || ""}</span>
-                    <div className="w-full rounded-t-md bg-primary/80" style={{ height: `${(w.visits / maxWeek) * 85}%`, minHeight: w.visits ? 4 : 1 }} />
+                    <div className="w-full rounded-t-md bg-brand-olive" style={{ height: `${(w.visits / maxWeek) * 85}%`, minHeight: w.visits ? 4 : 1 }} />
                   </div>
                   <span className="text-[10px] text-muted-foreground">{fmt.day(w.week, "dayMonth")}</span>
                 </div>
@@ -79,7 +79,7 @@ export default function PanelPage() {
                   <span className="text-muted-foreground">{t.deliveries(s.deliveredThisMonth)} · {t.newClients(s.newClientsThisMonth)}</span>
                 </div>
                 <div className="h-2 rounded-full bg-muted">
-                  <div className="h-2 rounded-full bg-primary" style={{ width: `${(s.deliveredThisMonth / maxSeller) * 100}%` }} />
+                  <div className="h-2 rounded-full bg-brand-gold" style={{ width: `${(s.deliveredThisMonth / maxSeller) * 100}%` }} />
                 </div>
               </div>
             ))}

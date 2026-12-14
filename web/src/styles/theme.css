@@ -63,17 +63,19 @@
   --info-foreground: oklch(0.985 0 0);
 
   /*
-   * Charts (categorical). Fixed slot order — assign by entity, never by rank,
-   * and never cycle past slot 5. Verified with the dataviz palette validator
-   * (lightness band, chroma floor, colour-vision-deficiency separation,
-   * contrast); re-run it after changing any value. Adjacent CVD separation
-   * sits in the 6–8 band, so charts using these must carry direct labels.
+   * Charts (categorical): the brand's olive and gold, pushed to a chroma that
+   * still reads as a colour in a small mark, plus three hues that sit well
+   * beside them. Fixed slot order — assign by entity, never by rank, and never
+   * cycle past slot 5. Verified with the dataviz palette validator against the
+   * card surface of each mode (lightness band, chroma floor, colour-vision-
+   * deficiency separation, contrast); re-run it after changing any value.
+   * A chart with a single series uses --brand-olive or --brand-gold instead.
    */
-  --chart-1: oklch(0.52 0.12 205);
-  --chart-2: oklch(0.72 0.16 70);
-  --chart-3: oklch(0.58 0.14 355);
-  --chart-4: oklch(0.5 0.15 250);
-  --chart-5: oklch(0.62 0.17 300);
+  --chart-1: oklch(0.55 0.105 118); /* olive */
+  --chart-2: oklch(0.5 0.105 245); /* blue */
+  --chart-3: oklch(0.655 0.115 78); /* gold */
+  --chart-4: oklch(0.5 0.13 330); /* plum */
+  --chart-5: oklch(0.6 0.14 35); /* terracotta */
 
   /* Sidebar (deep brand surface in both modes) */
   --sidebar: oklch(0.36 0.035 114);
@@ -122,11 +124,11 @@
   --info-foreground: oklch(0.15 0.03 240);
 
   /* Dark steps are chosen against the dark surface, not flipped from light. */
-  --chart-1: oklch(0.62 0.12 205);
-  --chart-2: oklch(0.66 0.16 70);
-  --chart-3: oklch(0.55 0.14 355);
-  --chart-4: oklch(0.6 0.15 250);
-  --chart-5: oklch(0.5 0.17 300);
+  --chart-1: oklch(0.68 0.11 118);
+  --chart-2: oklch(0.6 0.11 245);
+  --chart-3: oklch(0.7 0.12 80);
+  --chart-4: oklch(0.58 0.13 330);
+  --chart-5: oklch(0.64 0.14 35);
 
   --sidebar: oklch(0.15 0.012 113);
   --sidebar-foreground: oklch(0.9 0.015 95);
