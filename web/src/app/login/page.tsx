@@ -47,7 +47,7 @@ export default function LoginPage() {
   }
 
   return (
-    <main className="bg-brand-mesh flex min-h-dvh flex-col items-center gap-8 p-6">
+    <main className="flex min-h-dvh flex-col items-center gap-8 p-6">
       <div className="flex flex-1 flex-col items-center justify-center gap-8 self-stretch">
         <BrandLogo className="w-72 max-w-full" />
 

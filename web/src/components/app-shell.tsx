@@ -65,7 +65,6 @@ export function AppShell({ children }: { children: React.ReactNode }) {
 
   return (
     <div className="relative flex min-h-dvh flex-col">
-      <div aria-hidden className="bg-brand-mesh pointer-events-none absolute inset-x-0 top-0 -z-10 h-96 opacity-60 [mask-image:linear-gradient(black,transparent)]" />
       <header className="sticky top-0 z-30 border-b border-border/70 bg-background/80 backdrop-blur-xl">
         <div className="mx-auto flex h-16 max-w-6xl items-center gap-3 px-4 sm:px-6">
           <Link href="/" className="flex shrink-0 items-center rounded-lg outline-none focus-visible:ring-3 focus-visible:ring-ring/50">

@@ -18,7 +18,7 @@ const TAG_COLORS: Record<string, string> = {
 export const TAG_COLOR_NAMES = Object.keys(TAG_COLORS)
 
 export function TagBadge({ tag }: { tag: Pick<Tag, "name" | "color"> }) {
-  return <span className={cn("rounded-full px-2 py-0.5 text-xs font-medium", TAG_COLORS[tag.color] ?? TAG_COLORS.slate)}>{tag.name}</span>
+  return <span className={cn("inline-block max-w-full truncate rounded-full px-2 py-0.5 align-middle text-xs font-medium", TAG_COLORS[tag.color] ?? TAG_COLORS.slate)}>{tag.name}</span>
 }
 
 export function ExamBadge({ nextExamDue }: { nextExamDue: string | null }) {

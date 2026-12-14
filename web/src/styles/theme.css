@@ -3,8 +3,7 @@
  *  THEME TOKENS — the single place to re-brand this template.
  *  ---------------------------------------------------------------------
  *  Every color in the UI resolves to one of these variables. To adapt the
- *  template to another client, change the values here (and the fonts in
- *  src/app/layout.tsx). Component code never hardcodes colors.
+ *  template to another client, change the values here (colors and fonts). Component code never hardcodes colors.
  *
  *  Values use OKLCH so hue/lightness can be tuned independently.
  *
@@ -22,6 +21,13 @@
  */
 
 :root {
+  /*
+   * Fuente del sistema: en el iPad es San Francisco, la misma del resto del
+   * dispositivo, y no hay que descargar nada. El resto de la lista es para
+   * abrir la app en otros equipos.
+   */
+  --font-sans: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+
   /* Marca: tonos exactos del manual (logo y adornos, no texto pequeño) */
   --brand-olive: oklch(0.572 0.04 115);
   --brand-gold: oklch(0.647 0.093 78);
