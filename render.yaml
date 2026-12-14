@@ -20,7 +20,7 @@ services:
     dockerfilePath: ./Dockerfile
     dockerContext: .
     healthCheckPath: /health
-    autoDeployTrigger: checksPass # cada subida a main se despliega sola cuando pasa el CI
+    autoDeployTrigger: commit # cada subida a main se despliega sola
     numInstances: 1 # el reloj de los mensajes no admite más de una
     envVars:
       - key: DATABASE_URL
@@ -55,7 +55,7 @@ services:
     dockerfilePath: ./Dockerfile
     dockerContext: .
     healthCheckPath: /login
-    autoDeployTrigger: checksPass
+    autoDeployTrigger: commit
     envVars:
       - key: NEXT_PUBLIC_API_URL
         value: /api/v1

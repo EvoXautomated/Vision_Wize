@@ -12,7 +12,7 @@ Después de crearlo:
 2. Seguir desde el punto 4 (primer acceso). La dirección pública de la API, para los webhooks de Twilio y Resend, es la del servicio `visionwize-api`.
 3. Añadir las claves de Resend y Twilio en *Environment* del servicio `visionwize-api`.
 
-El blueprint apunta a `main` y los despliegues son automáticos (`autoDeployTrigger: checksPass`): cada subida a `main` que toque `api/` o `web/` se despliega sola cuando el CI pasa. Si el CI falla, no se despliega.
+El blueprint apunta a `main` y los despliegues son automáticos (`autoDeployTrigger: commit`): cada subida a `main` que toque `api/` o `web/` se despliega sola, sin esperar al CI. Por eso a `main` solo se llega por pull request con el CI en verde. (Con `checksPass` Render no llegó a desplegar: no leía las comprobaciones de GitHub Actions.)
 
 Los apartados siguientes describen cada pieza, para Render o para cualquier otro proveedor.
 
