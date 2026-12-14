@@ -20,7 +20,7 @@ services:
     dockerfilePath: ./Dockerfile
     dockerContext: .
     healthCheckPath: /health
-    autoDeployTrigger: commit # cada subida a main se despliega sola
+    autoDeployTrigger: "off" # despliega el CI de GitHub cuando pasa en main (deploy hook)
     numInstances: 1 # el reloj de los mensajes no admite más de una
     envVars:
       - key: DATABASE_URL
@@ -55,7 +55,7 @@ services:
     dockerfilePath: ./Dockerfile
     dockerContext: .
     healthCheckPath: /login
-    autoDeployTrigger: commit
+    autoDeployTrigger: "off"
     envVars:
       - key: NEXT_PUBLIC_API_URL
         value: /api/v1

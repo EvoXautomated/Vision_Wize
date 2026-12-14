@@ -1,4 +1,5 @@
 # Comprobaciones de la fase 1 en cada subida: API, web y pruebas de navegador.
+# En main, si todo pasa, despliega en Render lo que haya cambiado.
 name: CI
 
 on:
@@ -8,7 +9,9 @@ on:
   pull_request:
 
 concurrency:
-  group: ci-${{ github.ref }}
+  # En main cada subida corre entera (de ella depende el despliegue); en las
+  # demás ramas una subida nueva cancela la anterior.
+  group: ci-${{ github.ref == 'refs/heads/main' && github.sha || github.ref }}
   cancel-in-progress: true
 
 permissions:
@@ -127,3 +130,42 @@ jobs:
             web/playwright-report
             web/test-results
           retention-days: 7
+
+  desplegar:
+    name: Desplegar en Render
+    # Solo desde main y solo con todo lo anterior en verde.
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    needs: [api, web, navegador]
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    env:
+      # «Deploy hooks» de Render (Settings de cada servicio). Son secretos:
+      # quien tenga la dirección puede desplegar.
+      HOOK_API: ${{ secrets.RENDER_DEPLOY_HOOK_API }}
+      HOOK_WEB: ${{ secrets.RENDER_DEPLOY_HOOK_WEB }}
+      BEFORE: ${{ github.event.before }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Desplegar lo que cambió
+        run: |
+          # Sin el commit anterior a mano (primera subida, historia reescrita) se despliega todo.
+          if git cat-file -e "$BEFORE^{commit}" 2>/dev/null; then
+            changed=$(git diff --name-only "$BEFORE" "$GITHUB_SHA")
+          else
+            changed=$(printf 'api/\nweb/\n')
+          fi
+          deploy() { # nombre, carpeta, hook
+            if ! grep -q "^$2/" <<<"$changed"; then
+              echo "$1: sin cambios en $2/, no se despliega."
+            elif [ -z "$3" ]; then
+              echo "::warning::$1 cambió pero falta su secreto de despliegue: hay que desplegar a mano."
+            else
+              # El hook despliega la cabeza de main; la salida se calla porque lleva la clave.
+              curl --silent --show-error --fail --output /dev/null --max-time 30 --retry 3 --retry-delay 10 --request POST "$3"
+              echo "$1: despliegue pedido a Render."
+            fi
+          }
+          deploy API api "$HOOK_API"
+          deploy Web web "$HOOK_WEB"
