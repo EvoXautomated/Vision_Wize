@@ -1,0 +1,34 @@
+# Monitor de producción: cada 15 minutos comprueba desde fuera que la web
+# responde y que la API está sana (/health/deep: base de datos, reloj de los
+# mensajes, cola, envíos y errores internos). Si algo falla, la ejecución queda
+# en rojo y GitHub avisa por correo a quien tenga activadas las notificaciones
+# de Actions. Solo corre desde la rama principal.
+name: Monitor
+
+on:
+  schedule:
+    - cron: "*/15 * * * *"
+  workflow_dispatch:
+
+permissions: {}
+
+concurrency:
+  group: monitor
+  cancel-in-progress: true
+
+env:
+  WEB_URL: ${{ vars.WEB_URL || 'https://visionwize-web-83rm.onrender.com' }}
+  API_URL: ${{ vars.API_URL || 'https://visionwize-api-83rm.onrender.com' }}
+
+jobs:
+  produccion:
+    name: Producción
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      # Tres reintentos separados: un despliegue o un corte breve no es una avería.
+      - name: La web responde
+        run: curl --silent --show-error --fail --output /dev/null --max-time 20 --retry 3 --retry-delay 20 --retry-all-errors "$WEB_URL/login"
+      - name: La API está sana
+        if: always()
+        run: curl --silent --show-error --fail-with-body --max-time 20 --retry 3 --retry-delay 20 --retry-all-errors "$API_URL/health/deep"

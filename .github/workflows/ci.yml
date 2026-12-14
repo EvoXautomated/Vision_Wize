@@ -1,0 +1,129 @@
+# Comprobaciones de la fase 1 en cada subida: API, web y pruebas de navegador.
+name: CI
+
+on:
+  # Las ramas de trabajo se comprueban por su pull request; así no corre dos veces.
+  push:
+    branches: [main]
+  pull_request:
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+env:
+  # Base desechable del propio trabajo (servicio `postgres`); no es ningún secreto.
+  DATABASE_URL: postgresql://optica:optica@localhost:5432/optica
+  APP_SECRET: ci-secret-solo-para-pruebas
+  PUBLIC_API_URL: http://localhost:4000
+  CORS_ORIGIN: http://localhost:3010
+  SHOP_TZ: America/New_York
+
+jobs:
+  api:
+    name: API
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_USER: optica
+          POSTGRES_PASSWORD: optica
+          POSTGRES_DB: optica
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U optica" --health-interval 5s
+          --health-timeout 5s --health-retries 10
+    defaults:
+      run:
+        working-directory: api
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: api/package-lock.json
+      - run: npm ci
+      - name: Tipos
+        run: npm run typecheck
+      - name: Lint
+        run: npm run lint
+      - name: Pruebas unitarias
+        run: npm test
+      - name: Prueba de humo contra una base nueva
+        run: npm run test:e2e
+      - name: Vulnerabilidades en dependencias de producción
+        run: npm audit --omit=dev --audit-level=high
+
+  web:
+    name: Web
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: web
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: web/package-lock.json
+      - run: npm ci
+      - name: Tipos
+        run: npm run typecheck
+      - name: Lint
+        run: npx eslint src e2e playwright.config.ts
+      - name: Build
+        run: npm run build
+      - name: Vulnerabilidades en dependencias de producción
+        run: npm audit --omit=dev --audit-level=high
+
+  navegador:
+    name: Pruebas de navegador
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_USER: optica
+          POSTGRES_PASSWORD: optica
+          POSTGRES_DB: optica
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U optica" --health-interval 5s
+          --health-timeout 5s --health-retries 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: |
+            api/package-lock.json
+            web/package-lock.json
+      - run: npm ci
+        working-directory: api
+      - run: npm ci
+        working-directory: web
+      - name: Instalar Chromium
+        run: npx playwright install --with-deps chromium
+        working-directory: web
+      - name: Pruebas de navegador (build de producción)
+        run: npm run test:e2e
+        working-directory: web
+      - name: Guardar el informe si fallan
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: playwright-report
+          path: |
+            web/playwright-report
+            web/test-results
+          retention-days: 7
