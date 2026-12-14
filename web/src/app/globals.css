@@ -103,13 +103,6 @@
 }
 
 @layer utilities {
-  /* Subtle brand glow used on auth pages / hero surfaces */
-  .bg-brand-mesh {
-    background-image:
-      radial-gradient(at 20% 20%, color-mix(in oklch, var(--brand-olive) 20%, transparent) 0, transparent 50%),
-      radial-gradient(at 80% 0%, color-mix(in oklch, var(--brand-champagne) 26%, transparent) 0, transparent 45%),
-      radial-gradient(at 60% 90%, color-mix(in oklch, var(--brand-gold) 12%, transparent) 0, transparent 50%);
-  }
   .scrollbar-none {
     scrollbar-width: none;
   }

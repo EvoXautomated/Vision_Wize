@@ -1,13 +1,16 @@
 "use client"
 
 import { useQuery } from "@tanstack/react-query"
+import { ChevronRightIcon, CircleAlertIcon, TriangleAlertIcon } from "lucide-react"
 import Link from "next/link"
 import { TagBadge } from "@/components/badges"
 import { QueryStatus } from "@/components/query-status"
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
+import { Card, CardContent, CardDescription, CardFooter, CardHeader } from "@/components/ui/card"
+import { Skeleton } from "@/components/ui/skeleton"
 import { useFormat, useT } from "@/i18n"
 import { api } from "@/lib/api"
 import { useSession } from "@/lib/session"
+import { cn } from "@/lib/utils"
 
 interface Dashboard {
   date: string
@@ -20,6 +23,8 @@ interface Dashboard {
   tags: { name: string; color: string; clients: number }[]
 }
 
+const focusRing = "outline-none focus-visible:ring-3 focus-visible:ring-ring/50"
+
 export default function PanelPage() {
   const t = useT().panel
   const fmt = useFormat()
@@ -27,87 +32,154 @@ export default function PanelPage() {
   const d = useQuery({ queryKey: ["dashboard"], queryFn: () => api<Dashboard>("/dashboard"), enabled: can("settings.manage"), refetchInterval: 60_000 })
   if (!can("settings.manage")) return <p className="p-8 text-center text-muted-foreground">{t.ownerOnly}</p>
   const data = d.data
-  if (!data) return <QueryStatus query={d} label={t.queryLabel} />
-  const maxWeek = Math.max(1, ...data.visits.weekly.map((w) => w.visits))
-  const maxSeller = Math.max(1, ...data.sellers.map((s) => s.deliveredThisMonth))
+  if (!data) return d.isError ? <QueryStatus query={d} label={t.queryLabel} /> : <PanelSkeleton label={t.loading} />
+
+  const weekly = data.visits.weekly
+  const maxWeek = Math.max(1, ...weekly.map((w) => w.visits))
+  const totalWeeks = weekly.reduce((sum, w) => sum + w.visits, 0)
+  const maxSeller = Math.max(0, ...data.sellers.map((s) => s.deliveredThisMonth))
+  const m = data.messages
 
   return (
-    <div className="grid gap-4">
-      <div>
-        <h1 className="text-2xl font-semibold">{t.title}</h1>
-        <p className="text-muted-foreground first-letter:uppercase">{fmt.day(data.date, "month")}</p>
-      </div>
+    <div className="grid gap-5">
+      <header className="flex flex-wrap items-end justify-between gap-x-4 gap-y-1">
+        <div>
+          <h1 className="text-2xl font-semibold tracking-tight">{t.title}</h1>
+          <p className="text-muted-foreground first-letter:uppercase">{fmt.day(data.date, "month")}</p>
+        </div>
+        <p className="text-sm text-muted-foreground tabular-nums">{t.updatedAt(fmt.time(new Date(d.dataUpdatedAt).toISOString()))}</p>
+      </header>
 
-      <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-        <Stat label={t.clients} value={data.clients.total} hint={t.newThisMonth(data.clients.newThisMonth)} />
-        <Stat label={t.visitsThisMonth} value={data.visits.thisMonth} hint={t.glassesDelivered(data.visits.deliveredThisMonth)} />
-        <Stat label={t.overdueExams} value={data.exams.overdue} hint={t.dueNextMonth(data.exams.dueNextMonth)} href="/clientes" tone={data.exams.overdue ? "warn" : undefined} />
-        <Stat
-          label={t.upcomingAppointments}
-          value={data.appointments.next7Days}
-          hint={data.appointments.noShowRate30 == null ? t.noNoShowData : t.noShowRate(Math.round(data.appointments.noShowRate30 * 100))}
-          href="/agenda"
-        />
-      </div>
+      {/* Las cuatro cifras del mes en una sola superficie: las separa una línea, no cuatro tarjetas. */}
+      <Card className="gap-0 py-0">
+        <dl className="grid grid-cols-2 gap-px bg-border lg:grid-cols-4">
+          <Stat label={t.clients} value={fmt.number(data.clients.total)} hint={t.newThisMonth(data.clients.newThisMonth)} />
+          <Stat label={t.visitsThisMonth} value={fmt.number(data.visits.thisMonth)} hint={t.glassesDelivered(data.visits.deliveredThisMonth)} />
+          <Stat
+            label={t.overdueExams}
+            value={fmt.number(data.exams.overdue)}
+            hint={t.dueNextMonth(data.exams.dueNextMonth)}
+            href="/clientes?revision=overdue"
+            warn={data.exams.overdue > 0}
+          />
+          <Stat
+            label={t.upcomingAppointments}
+            value={fmt.number(data.appointments.next7Days)}
+            hint={data.appointments.noShowRate30 == null ? t.noNoShowData : t.noShowRate(Math.round(data.appointments.noShowRate30 * 100))}
+            href="/agenda"
+          />
+        </dl>
+      </Card>
 
-      <div className="grid gap-4 lg:grid-cols-2">
+      <div className="grid gap-5 lg:grid-cols-2">
         <Card>
-          <CardHeader><CardTitle>{t.weeklyVisits}</CardTitle></CardHeader>
-          <CardContent>
-            <div className="flex h-40 items-end gap-2" role="img" aria-label={t.weeklyVisitsAria(data.visits.weekly.map((w) => w.visits).join(", "))}>
-              {data.visits.weekly.map((w) => (
-                <div key={w.week} className="flex h-full flex-1 flex-col items-center gap-1">
-                  <div className="flex w-full flex-1 flex-col justify-end">
-                    <span className="text-center text-xs tabular-nums text-muted-foreground">{w.visits || ""}</span>
-                    <div className="w-full rounded-t-md bg-brand-olive" style={{ height: `${(w.visits / maxWeek) * 85}%`, minHeight: w.visits ? 4 : 1 }} />
+          <CardHeader>
+            <Title>{t.weeklyVisits}</Title>
+            <CardDescription>{t.weeklyVisitsTotal(totalWeeks, weekly.length)}</CardDescription>
+          </CardHeader>
+          <CardContent className="flex flex-1 flex-col">
+            <div className="flex flex-1 flex-col" role="img" aria-label={t.weeklyVisitsAria(weekly.map((w) => w.visits).join(", "))}>
+              <div className="relative flex min-h-36 flex-1 items-end gap-2 border-b border-border">
+                {totalWeeks === 0 && <p className="absolute inset-0 flex items-center justify-center text-sm text-muted-foreground">{t.noVisits}</p>}
+                {weekly.map((w) => (
+                  <div key={w.week} className="flex flex-1 flex-col justify-end self-stretch" title={t.weekOf(fmt.day(w.week, "dayMonth"), w.visits)}>
+                    {w.visits > 0 && <span className="pb-1 text-center text-xs font-medium tabular-nums">{fmt.number(w.visits)}</span>}
+                    {w.visits > 0 && <div className="mx-auto w-full max-w-10 rounded-t-[4px] bg-brand-olive" style={{ height: `${(w.visits / maxWeek) * 82}%`, minHeight: 4 }} />}
                   </div>
-                  <span className="text-[10px] text-muted-foreground">{fmt.day(w.week, "dayMonth")}</span>
-                </div>
-              ))}
+                ))}
+              </div>
+              <div className="mt-1.5 flex gap-2">
+                {weekly.map((w, i) => (
+                  <span key={w.week} className={cn("flex-1 text-center text-xs whitespace-nowrap text-muted-foreground", i === weekly.length - 1 && "font-medium text-foreground")}>
+                    {fmt.day(w.week, "dayMonth")}
+                  </span>
+                ))}
+              </div>
             </div>
           </CardContent>
         </Card>
 
         <Card>
-          <CardHeader><CardTitle>{t.sellersThisMonth}</CardTitle></CardHeader>
-          <CardContent className="grid gap-3">
-            {!data.sellers.length && <p className="text-sm text-muted-foreground">{t.noSellers}</p>}
-            {data.sellers.map((s) => (
-              <div key={s.id} className="grid gap-1">
-                <div className="flex justify-between text-sm">
-                  <span className="font-medium">{s.fullName}</span>
-                  <span className="text-muted-foreground">{t.deliveries(s.deliveredThisMonth)} · {t.newClients(s.newClientsThisMonth)}</span>
-                </div>
-                <div className="h-2 rounded-full bg-muted">
-                  <div className="h-2 rounded-full bg-brand-gold" style={{ width: `${(s.deliveredThisMonth / maxSeller) * 100}%` }} />
-                </div>
-              </div>
-            ))}
+          <CardHeader><Title>{t.sellersThisMonth}</Title></CardHeader>
+          <CardContent>
+            {!data.sellers.length ? (
+              <p className="text-sm text-muted-foreground">{t.noSellers}</p>
+            ) : (
+              <table className="w-full table-fixed text-sm">
+                <thead>
+                  <tr className="text-left text-xs text-muted-foreground">
+                    <th scope="col" className="pb-2 font-medium">{t.colSeller}</th>
+                    {maxSeller > 0 && <td aria-hidden className="w-[28%]" />}
+                    <th scope="col" className="w-20 pb-2 text-right font-medium whitespace-nowrap">{t.colDeliveries}</th>
+                    <th scope="col" className="w-32 pb-2 text-right font-medium whitespace-nowrap">{t.colNewClients}</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {data.sellers.map((s) => (
+                    <tr key={s.id} className="border-t border-border">
+                      <th scope="row" className="truncate py-3 text-left font-medium" title={s.fullName}>{s.fullName}</th>
+                      {maxSeller > 0 && (
+                        <td aria-hidden className="pl-4">
+                          <div className="h-1.5 rounded-full bg-brand-gold" style={{ width: `${(s.deliveredThisMonth / maxSeller) * 100}%` }} />
+                        </td>
+                      )}
+                      <td className="py-3 text-right tabular-nums">{fmt.number(s.deliveredThisMonth)}</td>
+                      <td className="py-3 text-right tabular-nums">{fmt.number(s.newClientsThisMonth)}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            )}
           </CardContent>
+        </Card>
+      </div>
+
+      {/* Esta fila no se estira: una lista larga de etiquetas no deja un hueco en la tarjeta de mensajes. */}
+      <div className="grid items-start gap-5 lg:grid-cols-2">
+        <Card>
+          <CardHeader>
+            <Title>{t.messages}</Title>
+            <CardDescription>{t.last30}</CardDescription>
+          </CardHeader>
+          <CardContent>
+            <dl className="grid grid-cols-4 divide-x divide-border">
+              <Figure label={t.sent} value={fmt.number(m.sent30)} />
+              <Figure label={t.delivered} value={fmt.number(m.delivered30)} />
+              <Figure label={t.failed} value={fmt.number(m.failed30)} alert={m.failed30 > 0} />
+              <Figure label={t.unsubscribed} value={fmt.number(m.unsubscribed30)} />
+            </dl>
+          </CardContent>
+          {/* Lo que está pendiente ahora no es de los 30 días: va aparte, con su acceso. */}
+          <CardFooter className="justify-between gap-4 py-0 pr-2">
+            <span className="text-sm text-muted-foreground">{t.queuedNow(m.pending)}</span>
+            <Link href="/llamar" className={cn("flex min-h-11 items-center gap-1 rounded-lg px-2 text-sm font-medium transition-colors hover:bg-muted active:bg-muted", focusRing)}>
+              {t.toCallNow(m.pendingCalls)}
+              <ChevronRightIcon className="size-4 text-muted-foreground/60" aria-hidden />
+            </Link>
+          </CardFooter>
         </Card>
 
         <Card>
-          <CardHeader><CardTitle>{t.messages30}</CardTitle></CardHeader>
-          <CardContent className="grid grid-cols-3 gap-2 text-center">
-            <Mini label={t.sent} value={data.messages.sent30} />
-            <Mini label={t.delivered} value={data.messages.delivered30} />
-            <Mini label={t.failed} value={data.messages.failed30} />
-            <Mini label={t.queued} value={data.messages.pending} />
-            <Mini label={t.toCall} value={data.messages.pendingCalls} href="/llamar" />
-            <Mini label={t.unsubscribed} value={data.messages.unsubscribed30} />
-          </CardContent>
-        </Card>
-
-        <Card>
-          <CardHeader><CardTitle>{t.tags}</CardTitle></CardHeader>
-          <CardContent className="grid gap-2">
-            {!data.tags.length && <p className="text-sm text-muted-foreground">{t.noTags}</p>}
-            {data.tags.map((tag) => (
-              <div key={tag.name} className="flex items-center justify-between text-sm">
-                <TagBadge tag={tag} />
-                <span className="tabular-nums text-muted-foreground">{t.clientCount(tag.clients)}</span>
-              </div>
-            ))}
+          <CardHeader><Title>{t.tags}</Title></CardHeader>
+          <CardContent>
+            {!data.tags.length ? (
+              <p className="text-sm text-muted-foreground">{t.noTags}</p>
+            ) : (
+              <ul className="-my-1 divide-y divide-border">
+                {data.tags.map((tag) => (
+                  <li key={tag.name}>
+                    <Link
+                      href={`/clientes?etiqueta=${encodeURIComponent(tag.name)}`}
+                      className={cn("-mx-2 flex min-h-11 items-center gap-2 rounded-lg px-2 text-sm transition-colors hover:bg-muted active:bg-muted", focusRing)}
+                    >
+                      <span className="flex min-w-0 flex-1"><TagBadge tag={tag} /></span>
+                      <span className="tabular-nums text-muted-foreground">{t.clientCount(tag.clients, fmt.number(tag.clients))}</span>
+                      <ChevronRightIcon className="size-4 text-muted-foreground/60" aria-hidden />
+                    </Link>
+                  </li>
+                ))}
+              </ul>
+            )}
           </CardContent>
         </Card>
       </div>
@@ -115,25 +187,62 @@ export default function PanelPage() {
   )
 }
 
-function Stat({ label, value, hint, href, tone }: { label: string; value: number; hint: string; href?: string; tone?: "warn" }) {
-  const body = (
-    <Card className={tone === "warn" ? "border-warning" : undefined}>
-      <CardContent className="grid gap-1">
-        <span className="text-sm text-muted-foreground">{label}</span>
-        <span className="text-3xl font-semibold tabular-nums">{value}</span>
-        <span className="text-xs text-muted-foreground">{hint}</span>
-      </CardContent>
-    </Card>
-  )
-  return href ? <Link href={href} className="transition hover:opacity-80">{body}</Link> : body
+function Title({ children }: { children: React.ReactNode }) {
+  return <h2 className="font-heading text-base leading-snug font-medium">{children}</h2>
 }
 
-function Mini({ label, value, href }: { label: string; value: number; href?: string }) {
+/** Una cifra del mes. Con `href` toda la celda es un enlace a la lista que hay detrás del número. */
+function Stat({ label, value, hint, href, warn }: { label: string; value: string; hint: string; href?: string; warn?: boolean }) {
   const body = (
-    <div className="rounded-lg bg-muted/60 p-2">
-      <div className="text-xl font-semibold tabular-nums">{value}</div>
-      <div className="text-xs text-muted-foreground">{label}</div>
+    <>
+      <dt className="flex items-center gap-1.5 text-sm text-muted-foreground">
+        {warn && (
+          <span className="flex size-4 shrink-0 items-center justify-center rounded-full bg-warning text-warning-foreground">
+            <TriangleAlertIcon className="size-2.5" strokeWidth={2.5} aria-hidden />
+          </span>
+        )}
+        <span className="min-w-0 flex-1 truncate">{label}</span>
+        {href && <ChevronRightIcon className="size-4 shrink-0 opacity-60" aria-hidden />}
+      </dt>
+      <dd className="mt-1 text-3xl font-semibold tracking-tight tabular-nums">{value}</dd>
+      <dd className="mt-0.5 text-sm text-muted-foreground">{hint}</dd>
+    </>
+  )
+  return href ? (
+    <Link href={href} className={cn("block bg-card p-4 transition-colors hover:bg-muted/60 active:bg-muted focus-visible:ring-inset", focusRing)}>{body}</Link>
+  ) : (
+    <div className="bg-card p-4">{body}</div>
+  )
+}
+
+function Figure({ label, value, alert }: { label: string; value: string; alert?: boolean }) {
+  return (
+    <div className="px-3 first:pl-0 last:pr-0">
+      <dt className="truncate text-xs text-muted-foreground">{label}</dt>
+      <dd className={cn("mt-0.5 flex items-center gap-1.5 text-xl font-semibold tabular-nums", alert && "text-destructive")}>
+        {value}
+        {alert && <CircleAlertIcon className="size-4" aria-hidden />}
+      </dd>
     </div>
   )
-  return href ? <Link href={href}>{body}</Link> : body
+}
+
+/** La misma forma que el panel, para que nada salte al llegar los datos. */
+function PanelSkeleton({ label }: { label: string }) {
+  return (
+    <div aria-live="polite" className="grid gap-5">
+      <span className="sr-only">{label}</span>
+      <div className="grid gap-2">
+        <Skeleton className="h-7 w-28" />
+        <Skeleton className="h-5 w-40" />
+      </div>
+      <Skeleton className="h-[7.25rem] rounded-2xl" />
+      <div className="grid gap-5 lg:grid-cols-2">
+        <Skeleton className="h-60 rounded-2xl" />
+        <Skeleton className="h-60 rounded-2xl opacity-80" />
+        <Skeleton className="h-44 rounded-2xl opacity-60" />
+        <Skeleton className="h-44 rounded-2xl opacity-40" />
+      </div>
+    </div>
+  )
 }

@@ -1,11 +1,8 @@
 import type { Metadata, Viewport } from "next"
-import { Inter } from "next/font/google"
 import { cookies } from "next/headers"
 import "./globals.css"
 import { DEFAULT_LOCALE, isLocale, LOCALE_COOKIE } from "@/i18n/dict"
 import { Providers } from "./providers"
-
-const inter = Inter({ subsets: ["latin"], variable: "--font-sans" })
 
 export const metadata: Metadata = {
   title: "Vision Wize · Clientes",
@@ -34,7 +31,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
   const locale = isLocale(saved) ? saved : DEFAULT_LOCALE
   return (
     // next-themes pone la clase del tema antes de pintar: de ahí suppressHydrationWarning.
-    <html lang={locale} className={inter.variable} suppressHydrationWarning>
+    <html lang={locale} suppressHydrationWarning>
       <body style={{ ["--font-heading" as string]: "var(--font-sans)" }}>
         <Providers locale={locale}>{children}</Providers>
       </body>

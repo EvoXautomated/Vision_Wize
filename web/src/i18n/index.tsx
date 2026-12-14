@@ -9,9 +9,9 @@ export { LOCALE_NAME, LOCALES, type Locale, type Messages } from "./dict"
 
 const DATE_LOCALE = { es: esLocale, en: enUS }
 
-/** Patrones de fecha con nombre: cada idioma ordena el día y el mes a su manera. */
+/** Patrones de fecha con nombre: cada idioma ordena el día y el mes a su manera. En español la hora va con «a.m.»/«p.m.» (`aaaa`), como en el iPad. */
 const PATTERNS = {
-  es: { day: "d MMM yyyy", dayLong: "EEEE d 'de' MMMM", dayLongYear: "d 'de' MMMM 'de' yyyy", dateTimeYear: "d MMM yyyy, h:mm a", dayShort: "EEE d MMM", dayMonth: "d MMM", weekday: "EEE d", monthYear: "MMM yyyy", month: "MMMM yyyy", dateTime: "EEE d MMM, h:mm a", time: "h:mm a" },
+  es: { day: "d MMM yyyy", dayLong: "EEEE d 'de' MMMM", dayLongYear: "d 'de' MMMM 'de' yyyy", dateTimeYear: "d MMM yyyy, h:mm aaaa", dayShort: "EEE d MMM", dayMonth: "d MMM", weekday: "EEE d", monthYear: "MMM yyyy", month: "MMMM yyyy", dateTime: "EEE d MMM, h:mm aaaa", time: "h:mm aaaa" },
   en: { day: "MMM d, yyyy", dayLong: "EEEE, MMMM d", dayLongYear: "MMMM d, yyyy", dateTimeYear: "MMM d, yyyy, h:mm a", dayShort: "EEE, MMM d", dayMonth: "MMM d", weekday: "EEE d", monthYear: "MMM yyyy", month: "MMMM yyyy", dateTime: "EEE, MMM d, h:mm a", time: "h:mm a" },
 } satisfies Record<Locale, Record<string, string>>
 export type DatePattern = keyof (typeof PATTERNS)["es"]
