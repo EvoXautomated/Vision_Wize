@@ -46,7 +46,7 @@ test("recepción agenda una cita, la confirma, la mueve y la cancela", async ({ 
   // Cancelada: sale de la agenda, pero queda en la ficha.
   await openClient(page, fullName, `Agenda${s}`)
   await page.getByRole("tab", { name: "Citas (1)" }).click()
-  await expect(page.getByRole("tabpanel").getByText("Cancelada")).toBeVisible()
+  await expect(page.getByRole("tabpanel").getByText("Cancelada", { exact: true })).toBeVisible()
 })
 
 test("una cita de hoy sale en «Hoy» y se puede marcar que no vino", async ({ page }) => {

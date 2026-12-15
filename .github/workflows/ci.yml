@@ -58,8 +58,10 @@ jobs:
         run: npm run typecheck
       - name: Lint
         run: npm run lint
-      - name: Pruebas unitarias
-        run: npm test
+      # Unitarias y de integración (la API entera por HTTP, cada archivo con su
+      # base desechable). Falla si la cobertura baja del suelo de vitest.config.ts.
+      - name: Pruebas unitarias y de integración, con cobertura
+        run: npm run test:cov
       - name: Prueba de humo contra una base nueva
         run: npm run test:e2e
       - name: Vulnerabilidades en dependencias de producción
@@ -83,7 +85,9 @@ jobs:
       - name: Tipos
         run: npm run typecheck
       - name: Lint
-        run: npx eslint src e2e playwright.config.ts
+        run: npx eslint src e2e playwright.config.ts vitest.config.mts
+      - name: Pruebas unitarias, con cobertura
+        run: npm run test:cov
       - name: Build
         run: npm run build
       - name: Vulnerabilidades en dependencias de producción
