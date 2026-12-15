@@ -16,7 +16,8 @@ Monorepo: `api/` (NestJS + Prisma + PostgreSQL) y `web/` (Next.js + shadcn/ui, P
 
 ## Comprobaciones
 
-- API: `npx tsc --noEmit`, `npx vitest run` y la prueba de humo `scripts/smoke.mjs` contra una base nueva.
-- Web: `npx tsc --noEmit`, `npx eslint src` y `npm run build`. Probar en el navegador a 1180×820 (iPad horizontal).
+- API: `npx tsc --noEmit`, `npm run test:cov` (unitarias `src/**/*.spec.ts` + integración `test/*.test.ts`, que arranca la API entera sobre un Postgres desechable; `npm test` son solo las unitarias) y la prueba de humo `scripts/smoke.mjs` contra una base nueva.
+- Web: `npx tsc --noEmit`, `npx eslint src`, `npm test` (unitarias de `src/lib`, textos y puente de API) y `npm run build`. Probar en el navegador a 1180×820 (iPad horizontal).
+- Al añadir o cambiar una ruta de la API, añadir su prueba en `api/test/` (arnés en `api/test/setup/api.ts`). La cobertura tiene un suelo en `vitest.config`: no bajarlo.
 - Pruebas de navegador: `npm --prefix web run test:e2e` (Playwright sobre el build de producción; arranca la API con una base desechable, necesita el Postgres local).
 - El CI (`.github/workflows/ci.yml`) ejecuta todo lo anterior en cada subida.

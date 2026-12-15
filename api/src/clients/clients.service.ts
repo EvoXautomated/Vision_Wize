@@ -36,7 +36,8 @@ import {
 
 type Tx = Prisma.TransactionClient;
 
-export const searchKeyOf = (first: string, last: string) => fold(`${first} ${last}`);
+/** Nombre completo sin tildes, en minúsculas y con un solo espacio entre palabras. */
+export const searchKeyOf = (first: string, last: string) => fold(`${first} ${last}`).split(/\s+/).join(' ');
 
 const clientInclude = {
   tags: { include: { tag: true } },
@@ -250,6 +251,8 @@ export class ClientsService {
         firstName: { equals: q.firstName.trim(), mode: 'insensitive' },
         lastName: { equals: q.lastName.trim(), mode: 'insensitive' },
       });
+      // También sin tildes: «Maria Gonzalez» avisa de «María González».
+      or.push({ searchKey: searchKeyOf(q.firstName, q.lastName) });
     }
     if (!or.length) return [];
     const rows = await this.prisma.client.findMany({
@@ -418,7 +421,11 @@ export class ClientsService {
 
   /** Reemplaza las etiquetas de un cliente (las que no existen se crean). */
   private async setTags(tx: Tx, clientId: string, names: string[]) {
-    const clean = [...new Set(names.map((n) => n.trim()).filter(Boolean))];
+    // Sin repetir aunque cambien las mayúsculas («VIP» y «vip» son la misma).
+    const seen = new Set<string>();
+    const clean = names
+      .map((n) => n.trim())
+      .filter((n) => n && !seen.has(n.toLowerCase()) && seen.add(n.toLowerCase()));
     const tags = await Promise.all(
       clean.map(async (name) => {
         const existing = await tx.tag.findFirst({

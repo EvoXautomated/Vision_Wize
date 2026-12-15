@@ -36,3 +36,64 @@ export function watchCsp(page: Page) {
   })
   return blocked
 }
+
+let serial = 0
+/** Siete dígitos que no se repiten: para nombres y teléfonos de prueba. */
+export const stamp = () => String(Date.now() + serial++).slice(-7)
+
+/** Diálogo abierto con ese título. */
+export const dialog = (page: Page, title: string) =>
+  page.getByRole("dialog").filter({ has: page.getByRole("heading", { name: title, exact: true }) })
+
+/** Aviso breve que sale tras una acción. */
+export const toast = (page: Page, text: string | RegExp) => page.getByText(text).first()
+
+/** Va a una sección por la barra de navegación («Por llamar» lleva la cuenta detrás). */
+export async function openSection(page: Page, name: string) {
+  await page.getByRole("navigation", { name: "Secciones" }).getByRole("link", { name: new RegExp(`^${name}`) }).click()
+  await expect(page.getByRole("heading", { name, level: 1 })).toBeVisible()
+}
+
+/** Cambia de persona desde el menú de usuario, como en la tienda. */
+export async function switchUser(page: Page, who: { name: string; pin: string }) {
+  await page.getByRole("button", { name: "Menú de usuario" }).click()
+  await page.getByRole("button", { name: "Cambiar de usuario" }).click()
+  await expect(page.getByRole("heading", { name: "¿Quién eres?" })).toBeVisible()
+  await login(page, who)
+}
+
+/** Registra un cliente desde «Clientes» y deja abierta su ficha. Devuelve el nombre completo. */
+export async function registerClient(page: Page, data: { firstName?: string; lastName: string; phone?: string; email?: string }) {
+  const firstName = data.firstName ?? "Prueba"
+  await openSection(page, "Clientes")
+  await page.getByRole("button", { name: "Nuevo cliente" }).click()
+  const form = dialog(page, "Nuevo cliente")
+  await form.getByLabel("Nombre *").fill(firstName)
+  await form.getByLabel("Apellidos *").fill(data.lastName)
+  if (data.phone) await form.getByLabel("Teléfono", { exact: true }).fill(data.phone)
+  if (data.email) await form.getByLabel("Correo", { exact: true }).fill(data.email)
+  await form.locator('button[type="submit"]').click()
+  const fullName = `${firstName} ${data.lastName}`
+  await expect(page).toHaveURL(/\/clientes\/[\w-]+$/)
+  await expect(page.getByRole("heading", { name: fullName, level: 1 })).toBeVisible()
+  return fullName
+}
+
+/** Busca en «Clientes» y abre la ficha. */
+export async function openClient(page: Page, fullName: string, query = fullName) {
+  await openSection(page, "Clientes")
+  await page.getByRole("searchbox", { name: "Buscar clientes" }).fill(query)
+  await page.getByRole("link", { name: fullName }).click()
+  await expect(page.getByRole("heading", { name: fullName, level: 1 })).toBeVisible()
+}
+
+/** Fecha (yyyy-mm-dd) y hora (HH:mm) en la zona de la tienda, la misma del navegador de pruebas. */
+export function shopClock(offsetDays = 0) {
+  const at = new Date(Date.now() + offsetDays * 86_400_000)
+  const zone = { timeZone: "America/New_York" } as const
+  return {
+    date: new Intl.DateTimeFormat("en-CA", zone).format(at),
+    time: new Intl.DateTimeFormat("en-GB", { ...zone, hour: "2-digit", minute: "2-digit", hour12: false }).format(at),
+    weekday: new Intl.DateTimeFormat("en-US", { ...zone, weekday: "short" }).format(at),
+  }
+}

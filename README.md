@@ -48,12 +48,18 @@ La puesta en producción paso a paso está en [DESPLIEGUE.md](DESPLIEGUE.md); la
 
 Los SMS de marketing terminan con «Resp. STOP para darse de baja.», que no lleva tildes a propósito: una sola tilde hace que el SMS pase de 160 a 70 caracteres por tramo.
 
-**Prueba de extremo a extremo**: crea una base desechable (`<base>_e2e`), aplica migraciones y semilla, arranca la API compilada y pasa la prueba de humo. Necesita el Postgres de `docker-compose` en marcha.
+**Pruebas**. Las de integración, la de humo y las de navegador necesitan el Postgres de `docker-compose` en marcha; cada una crea y borra sus propias bases desechables.
 
 ```bash
-npm --prefix api run test:e2e
-npm --prefix web run test:e2e   # pruebas de navegador (Playwright) sobre el build de producción
+npm --prefix api test             # unitarias de la API (sin base de datos)
+npm --prefix api run test:int     # integración: la API entera por HTTP, una base por archivo (api/test)
+npm --prefix api run test:cov     # las dos anteriores con cobertura (informe en api/coverage)
+npm --prefix api run test:e2e     # prueba de humo: base `<base>_e2e`, migraciones, semilla y la API compilada
+npm --prefix web test             # unitarias de la web (utilidades, textos y puente hacia la API)
+npm --prefix web run test:e2e     # pruebas de navegador (Playwright) sobre el build de producción
 ```
+
+La cobertura tiene un suelo en `api/vitest.config.ts` y `web/vitest.config.mts`: si baja, el CI falla.
 
 **En producción** (`NODE_ENV=production`) la API no arranca sin `APP_SECRET` (32 caracteres o más), `PUBLIC_API_URL` con `https://` y `CORS_ORIGIN` con la dirección de la web; la semilla exige `SEED_OWNER_PIN`.
 
