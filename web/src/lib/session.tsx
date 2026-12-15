@@ -57,7 +57,8 @@ export function SessionProvider({ children }: { children: React.ReactNode }) {
     tokenStore.set(r.token)
     setUser(r.user)
     setGrants(r.grants)
-    if (r.weakPin) toast.warning(currentMessages().common.weakPin, { duration: 10_000 })
+    // Abajo y con botón de cerrar: arriba taparía la navegación durante diez segundos.
+    if (r.weakPin) toast.warning(currentMessages().common.weakPin, { duration: 10_000, position: "bottom-center", closeButton: true })
   }, [])
 
   const logout = useCallback(async () => {
