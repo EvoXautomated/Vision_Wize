@@ -60,7 +60,37 @@
   --radius-3xl: calc(var(--radius) * 2.2);
   --radius-4xl: calc(var(--radius) * 2.6);
   /* Frena pronto y asienta despacio: la curva de los menús y hojas del sistema. */
-  --ease-out-soft: cubic-bezier(0.22, 1, 0.36, 1);
+  --ease-out-soft: var(--ease-enter);
+
+  /* Escala tipográfica del registro */
+  --text-display: clamp(2.5rem, 5.4vw, 4rem);
+  --text-display--line-height: 1.05;
+  --text-display--font-weight: 600;
+  --text-display--letter-spacing: -0.022em;
+  --text-step: clamp(1.625rem, 2.8vw, 2rem);
+  --text-step--line-height: 1.15;
+  --text-step--font-weight: 600;
+  --text-step--letter-spacing: -0.018em;
+  --text-kiosk: 1.25rem;
+  --text-kiosk--line-height: 1.45;
+
+  --radius-tight: 8px;
+  --radius-control: 12px;
+  --radius-panel: 20px;
+  --radius-sheet: 28px;
+}
+
+@utility duration-instant {
+  transition-duration: var(--dur-instant);
+}
+@utility duration-quick {
+  transition-duration: var(--dur-quick);
+}
+@utility duration-base {
+  transition-duration: var(--dur-base);
+}
+@utility duration-slow {
+  transition-duration: var(--dur-slow);
 }
 
 @layer base {
@@ -95,13 +125,71 @@
   ::selection {
     @apply bg-primary/20;
   }
-  @media (prefers-reduced-motion: reduce) {
-    *, *::before, *::after {
-      animation-duration: 0.01ms !important;
-      animation-iteration-count: 1 !important;
-      transition-duration: 0.01ms !important;
-    }
+}
+
+/*
+ * Fotogramas del registro (recetas en components/ui/motion.ts). Solo opacidad,
+ * transform, filter (el enfoque) y stroke-dashoffset.
+ */
+@keyframes motion-focus {
+  from { filter: blur(14px); opacity: 0.3; }
+  to { filter: blur(0); opacity: 1; }
+}
+@keyframes motion-fade {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+@keyframes motion-stage-in-forward {
+  from { opacity: 0; transform: translateX(24px); }
+}
+@keyframes motion-stage-in-back {
+  from { opacity: 0; transform: translateX(-24px); }
+}
+@keyframes motion-stage-out-forward {
+  to { opacity: 0; transform: translateX(-16px); }
+}
+@keyframes motion-stage-out-back {
+  to { opacity: 0; transform: translateX(16px); }
+}
+@keyframes motion-draw {
+  from { stroke-dashoffset: 1; }
+  to { stroke-dashoffset: 0; }
+}
+
+.motion-focus-in {
+  animation: motion-focus var(--dur-slow) var(--ease-enter) both;
+}
+.motion-fade-in {
+  animation: motion-fade var(--dur-base) var(--ease-enter) both;
+}
+.motion-stage-in {
+  animation: motion-stage-in-forward var(--dur-base) var(--ease-enter) 60ms both;
+}
+.motion-stage-in[data-dir="back"] {
+  animation-name: motion-stage-in-back;
+}
+.motion-stage-out {
+  animation: motion-stage-out-forward var(--dur-instant) var(--ease-exit) both;
+}
+.motion-stage-out[data-dir="back"] {
+  animation-name: motion-stage-out-back;
+}
+.motion-draw {
+  stroke-dasharray: 1;
+  animation: motion-draw var(--dur-slow) var(--ease-move) both;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-property: opacity, color, background-color, border-color, box-shadow, outline-color !important;
   }
+  /* El enfoque y las pantallas del escenario pasan a ser un fundido corto. */
+  .motion-focus-in, .motion-stage-in, .motion-stage-out {
+    animation: motion-fade var(--dur-quick) both !important;
+  }
+  .motion-stage-out { animation-direction: reverse !important; }
 }
 
 @layer utilities {

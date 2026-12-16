@@ -174,3 +174,9 @@ test("sin dispositivo autorizado el registro no carga", async ({ browser }) => {
   await expect(page.getByRole("textbox")).toHaveCount(0)
   await context.close()
 })
+
+test("el registro se ve en claro aunque el dispositivo esté en oscuro", async ({ page }) => {
+  await page.emulateMedia({ colorScheme: "dark" })
+  await enterKiosk(page)
+  await expect(page.locator("html")).not.toHaveClass(/dark/)
+})

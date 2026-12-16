@@ -95,6 +95,50 @@
 
   /* Shape */
   --radius: 0.625rem;
+
+  /*
+   * Movimiento. Cuatro tiempos y tres curvas: lo que responde al dedo va en
+   * instant, lo que entra en base y el enfoque en slow. Nada pasa de slow.
+   */
+  --dur-instant: 120ms;
+  --dur-quick: 200ms;
+  --dur-base: 320ms;
+  --dur-slow: 480ms;
+}
+
+/*
+ * Curvas y elevación: se declaran en @theme para que Tailwind genere
+ * ease-enter|exit|move y shadow-raised, y en «static» para que queden también
+ * como variables en :root aunque ninguna clase las use.
+ */
+@theme static {
+  --ease-enter: cubic-bezier(0.22, 1, 0.36, 1);
+  --ease-exit: cubic-bezier(0.4, 0, 1, 1);
+  --ease-move: cubic-bezier(0.45, 0, 0.25, 1);
+  /* Elevación de lo que se levanta del fondo (tarjetas del registro) */
+  --shadow-raised: 0 1px 2px oklch(0.5 0.045 114 / 0.06), 0 18px 44px -18px oklch(0.5 0.045 114 / 0.2);
+}
+
+/* El registro del iPad: el gris de apoyo llega a 7:1 sobre el fondo. */
+.kiosk {
+  --muted-foreground: oklch(0.4 0.025 113);
+}
+
+/* Contraste alto del sistema: texto de apoyo y bordes más marcados. */
+@media (prefers-contrast: more) {
+  :root {
+    --muted-foreground: oklch(0.36 0.025 113);
+    --border: oklch(0.7 0.02 92);
+    --input: oklch(0.62 0.022 92);
+  }
+}
+
+/* Pantallas de gama ancha: el dorado de la marca con más color. El oliva no cambia. */
+@media (color-gamut: p3) {
+  :root {
+    --brand-gold: oklch(0.647 0.105 78);
+    --brand-champagne: oklch(0.776 0.092 81);
+  }
 }
 
 .dark {
