@@ -76,6 +76,8 @@ const EN: Record<string, string> = {
   'Las opciones de cómo nos conoció deben ser hasta 20 textos de hasta 120 caracteres': 'The “how did you hear about us” options must be up to 20 texts of up to 120 characters',
   // Quiosco
   'Demasiados registros seguidos. Avise al personal.': 'Too many sign-ups in a row. Please ask the staff.',
+  'Escriba su nombre': 'Enter your first name',
+  'Escriba sus apellidos': 'Enter your last name',
   'Escriba un teléfono o un correo': 'Enter a phone number or an email',
   'Falta el dato para ese aviso': 'That notice needs the matching contact detail',
 };

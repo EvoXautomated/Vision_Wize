@@ -63,6 +63,10 @@ export class KioskService {
   async register(dto: KioskRegistrationDto, deviceToken: string | undefined, lang: Lang): Promise<{ ok: true }> {
     const deviceId = await this.devices.require(deviceToken);
 
+    const firstName = dto.firstName.trim();
+    if (!firstName) throw new BadRequestException('Escriba su nombre');
+    const lastName = dto.lastName.trim();
+    if (!lastName) throw new BadRequestException('Escriba sus apellidos');
     const phone = normalizePhone(dto.phone);
     if (phone && (phone.length < 11 || phone.length > 15)) throw new BadRequestException('Teléfono no válido');
     const email = normalizeEmail(dto.email);
@@ -70,8 +74,6 @@ export class KioskService {
     if ((dto.smsConsent && !phone) || (dto.emailConsent && !email)) {
       throw new BadRequestException('Falta el dato para ese aviso');
     }
-    const firstName = dto.firstName.trim();
-    const lastName = dto.lastName.trim();
     const searchKey = searchKeyOf(firstName, lastName);
     const birthDate = toDate(dto.birthDate);
     const source = dto.source?.trim() || null;
@@ -208,10 +210,11 @@ export class KioskService {
     for (const kind of ['sms', 'email'] as const) {
       const wanted = kind === 'sms' ? dto.smsConsent : dto.emailConsent;
       const has = kind === 'sms' ? client.smsConsentAt : client.emailConsentAt;
-      if (!wanted || has || blocked[kind]) continue;
+      if (!wanted || blocked[kind]) continue;
+      // Con un dato nuevo, el consentimiento viaja con él aunque la ficha tuviera uno (era para el dato anterior).
       if (channels[kind] === 'pending') {
         pending[kind === 'sms' ? 'smsConsent' : 'emailConsent'] = { at: now.toISOString(), text: texts[kind] };
-      } else {
+      } else if (!has) {
         given[kind] = true;
       }
     }

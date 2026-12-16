@@ -149,6 +149,22 @@ describe('alta desde el quiosco', () => {
     expect(await api.prisma.auditLog.count({ where: { entityId: made.id, action: 'update' } })).toBe(0);
   });
 
+  it('un teléfono distinto lleva su consentimiento aunque la ficha ya tuviera uno', async () => {
+    const a = phone();
+    const b = phone();
+    const made = (await reception.post('/clients', { firstName: 'Teo', lastName: 'Traslado', phone: a, email: 'teo@example.com', smsConsent: true }).expect(201)).body;
+    const before = await api.prisma.client.findUniqueOrThrow({ where: { id: made.id } });
+    await ok({ firstName: 'Teo', lastName: 'Traslado', phone: b, email: 'teo@example.com', smsConsent: true });
+    const c = await api.prisma.client.findUniqueOrThrow({ where: { id: made.id } });
+    expect(c).toMatchObject({ phone: `1${a}`, smsConsentAt: before.smsConsentAt, smsConsentSource: 'checkin' });
+    const reg = await lastRegistration();
+    expect(reg).toMatchObject({ clientId: made.id, outcome: 'matched', needsReview: true });
+    expect(reg.pending).toEqual({
+      phone: `1${b}`,
+      smsConsent: { at: expect.any(String), text: expect.stringMatching(/^Acepto recibir mensajes de texto/) },
+    });
+  });
+
   it('dejar una casilla sin marcar no retira el consentimiento', async () => {
     const tel = phone();
     const made = (await reception.post('/clients', { firstName: 'Clara', lastName: 'Casilla', phone: tel, smsConsent: true }).expect(201)).body;
@@ -231,6 +247,12 @@ describe('alta desde el quiosco', () => {
     const en = await register({ firstName: 'Sin', lastName: 'Correo', phone: phone(), emailConsent: true }, 'en').expect(400);
     expect(en.body.message).toBe('That notice needs the matching contact detail');
     await register({ firstName: 'Sin apellido', phone: phone() }).expect(400);
+    const first = await register({ firstName: '   ', lastName: 'Blanco', phone: phone() }).expect(400);
+    expect(first.body.message).toBe('Escriba su nombre');
+    const last = await register({ firstName: 'Blanco', lastName: ' \t ', phone: phone() }).expect(400);
+    expect(last.body.message).toBe('Escriba sus apellidos');
+    const lastEn = await register({ firstName: 'Blanco', lastName: '  ', phone: phone() }, 'en').expect(400);
+    expect(lastEn.body.message).toBe('Enter your last name');
     await register({ firstName: 'Mal', lastName: 'Fecha', phone: phone(), birthDate: '12/04/1985' }).expect(400);
     expect(await api.prisma.client.count()).toBe(count);
   });
