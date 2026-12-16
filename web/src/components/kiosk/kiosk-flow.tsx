@@ -2,6 +2,7 @@
 
 import { keepPreviousData, useMutation, useQuery } from "@tanstack/react-query"
 import { ShieldAlertIcon, WifiOffIcon } from "lucide-react"
+import { useRouter } from "next/navigation"
 import { useRef, useState } from "react"
 import { Segmented } from "@/components/appearance"
 import { BrandWordmark } from "@/components/brand"
@@ -47,22 +48,33 @@ function KioskFlowProvider({ children }: { children: React.ReactNode }) {
   })
   const status: KioskStatus = config.data ? "ready" : config.isPending ? "loading" : untrusted(config.error) ? "untrusted" : "offline"
 
+  /** Un envío en marcha (se marca antes de `mutate`: un doble toque no lee un estado viejo). */
+  const sending = useRef(false)
+  /** Cada reinicio abre una vuelta nueva: la respuesta de un envío de la vuelta anterior se ignora. */
+  const round = useRef(0)
   const save = useMutation({
     mutationFn: (d: KioskDraft) => api<{ ok: true }>("/kiosk/registrations", "POST", kioskBody(d), { locale }),
-    // Lo escrito no se queda en pantalla: solo el nombre para dar las gracias.
-    onSuccess: (_, d) => setCore((s) => ({ ...s, step: "done", draft: EMPTY_DRAFT, name: d.firstName.trim() })),
+    // Los datos del cliente no se quedan en la caché de mutaciones.
+    gcTime: 0,
+    onSettled: () => {
+      sending.current = false
+    },
   })
+  // Mientras llega el texto legal del idioma nuevo, en pantalla sigue el anterior: no se envía hasta que coincidan.
+  const syncing = config.isPlaceholderData
   const saveError = save.error
     ? save.error instanceof ApiError && save.error.status === 429 ? save.error.message : MESSAGES[locale].kiosk.consent.failed
     : null
 
   const reset = () => {
+    round.current += 1
     save.reset()
     setCore(INITIAL)
   }
 
   const actions: KioskActions = {
     setLocale: (l: Locale) => {
+      if (sending.current) return
       save.reset()
       setCore((s) => ({ ...s, locale: l }))
     },
@@ -85,9 +97,21 @@ function KioskFlowProvider({ children }: { children: React.ReactNode }) {
       if (first) form.current?.querySelector<HTMLElement>(`[name="${first}"]`)?.focus()
       else save.reset()
     },
-    back: () => setCore((s) => ({ ...s, step: "details" })),
+    back: () => {
+      if (sending.current) return
+      save.reset()
+      setCore((s) => ({ ...s, step: "details" }))
+    },
     submit: () => {
-      if (!save.isPending) save.mutate(core.draft)
+      if (sending.current || syncing) return
+      sending.current = true
+      const mine = round.current
+      save.mutate(core.draft, {
+        // Lo escrito no se queda en pantalla: solo el nombre para dar las gracias.
+        onSuccess: (_, d) => {
+          if (mine === round.current) setCore((s) => ({ ...s, step: "done", draft: EMPTY_DRAFT, name: d.firstName.trim() }))
+        },
+      })
     },
     reset,
     retry: () => void config.refetch(),
@@ -100,10 +124,13 @@ function KioskFlowProvider({ children }: { children: React.ReactNode }) {
       value={{
         state: { ...core, saving: save.isPending, saveError },
         actions,
-        meta: { status, config: config.data, form, idle },
+        meta: { status, syncing, config: config.data, form, idle },
       }}
     >
-      <I18nProvider key={locale} initialLocale={locale}>{children}</I18nProvider>
+      <I18nProvider key={locale} initialLocale={locale}>
+        {/* El idioma del cliente, no el de <html> (el de la app del equipo). */}
+        <div lang={locale} className="contents">{children}</div>
+      </I18nProvider>
     </KioskContext>
   )
 }
@@ -115,13 +142,18 @@ function KioskHeader() {
   return (
     <header className="flex items-center justify-between gap-6">
       <BrandWordmark className="w-44" />
-      <Segmented
-        label={t.language}
-        value={state.locale}
-        onChange={actions.setLocale}
-        options={LOCALES.map((l) => ({ value: l, label: LOCALE_NAME[l] }))}
-        className="w-64 [&>button]:h-12 [&>button]:text-base"
-      />
+      {/* En «Gracias» no se cambia de idioma (reiniciaría la cuenta); mientras se guarda, tampoco. */}
+      {state.step !== "done" && (
+        <fieldset disabled={state.saving} className="w-64 disabled:opacity-50">
+          <Segmented
+            label={t.language}
+            value={state.locale}
+            onChange={actions.setLocale}
+            options={LOCALES.map((l) => ({ value: l, label: LOCALE_NAME[l] }))}
+            className="[&>button]:h-12 [&>button]:text-base"
+          />
+        </fieldset>
+      )}
     </header>
   )
 }
@@ -145,11 +177,11 @@ function KioskStatusMessage() {
 
 /** «¿Sigue ahí?»: tras un minuto quieto, 15 segundos para seguir antes de borrar la pantalla. */
 function KioskIdleWarning() {
-  const { idle } = useKioskFlow().meta
+  const { state, meta: { idle } } = useKioskFlow()
   const t = useT().kiosk.idle
   return (
     <AlertDialog open={idle.warning} onOpenChange={(open) => { if (!open) idle.stay() }}>
-      <AlertDialogContent className="gap-6 p-8 data-[size=default]:max-w-md data-[size=default]:sm:max-w-md">
+      <AlertDialogContent lang={state.locale} className="gap-6 p-8 data-[size=default]:max-w-md data-[size=default]:sm:max-w-md">
         <AlertDialogHeader className="place-items-center text-center sm:group-data-[size=default]/alert-dialog-content:place-items-center sm:group-data-[size=default]/alert-dialog-content:text-center">
           <AlertDialogTitle className="text-2xl font-semibold">{t.title}</AlertDialogTitle>
           <AlertDialogDescription className="text-lg tabular-nums">{t.body(idle.secondsLeft)}</AlertDialogDescription>
@@ -162,6 +194,17 @@ function KioskIdleWarning() {
   )
 }
 
+/** «Personal»: lleva al PIN. Va dentro del flujo, así que sale en el idioma del cliente. */
+function KioskStaff() {
+  const t = useT().kiosk
+  const router = useRouter()
+  return (
+    <footer className="flex justify-end">
+      <Button variant="ghost" size="lg" className="text-muted-foreground" onClick={() => router.push("/login")}>{t.staff}</Button>
+    </footer>
+  )
+}
+
 /**
  * El registro del cliente en tres pantallas. Cada paso se pinta solo cuando le toca:
  *
@@ -170,6 +213,7 @@ function KioskIdleWarning() {
  *   <KioskFlow.Status />
  *   <KioskFlow.Welcome /> <KioskFlow.Details /> <KioskFlow.Consent /> <KioskFlow.Done />
  *   <KioskFlow.IdleWarning />
+ *   <KioskFlow.Staff />
  * </KioskFlow>
  */
 export const KioskFlow = Object.assign(KioskFlowProvider, {
@@ -180,4 +224,5 @@ export const KioskFlow = Object.assign(KioskFlowProvider, {
   Consent: KioskConsent,
   Done: KioskDone,
   IdleWarning: KioskIdleWarning,
+  Staff: KioskStaff,
 })

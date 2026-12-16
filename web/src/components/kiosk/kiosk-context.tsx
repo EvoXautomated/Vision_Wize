@@ -38,6 +38,8 @@ export interface KioskActions {
 
 export interface KioskMeta {
   status: KioskStatus
+  /** Cambió el idioma y aún no llegó su texto legal: no se puede terminar el registro. */
+  syncing: boolean
   config: KioskConfig | undefined
   form: React.RefObject<HTMLFormElement | null>
   idle: { warning: boolean; secondsLeft: number; stay: () => void }

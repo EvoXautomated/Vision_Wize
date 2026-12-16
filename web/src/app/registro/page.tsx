@@ -3,14 +3,11 @@
 import { useRouter } from "next/navigation"
 import { useEffect } from "react"
 import { KioskFlow } from "@/components/kiosk/kiosk-flow"
-import { Button } from "@/components/ui/button"
-import { useT } from "@/i18n"
 import { useKiosk } from "@/lib/kiosk"
 import { useSession } from "@/lib/session"
 
-/** Pantalla del cliente en modo registro. «Personal» lleva al PIN, en el idioma de la app. */
+/** Pantalla del cliente en modo registro. «Personal» lleva al PIN. */
 export default function RegistroPage() {
-  const t = useT()
   const router = useRouter()
   const { user, loading } = useSession()
   const kiosk = useKiosk()
@@ -33,10 +30,8 @@ export default function RegistroPage() {
           <KioskFlow.Done />
         </div>
         <KioskFlow.IdleWarning />
+        <KioskFlow.Staff />
       </KioskFlow>
-      <footer className="flex justify-end">
-        <Button variant="ghost" size="lg" className="text-muted-foreground" onClick={() => router.push("/login")}>{t.kiosk.staff}</Button>
-      </footer>
     </main>
   )
 }

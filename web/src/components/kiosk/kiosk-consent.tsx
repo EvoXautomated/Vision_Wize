@@ -14,7 +14,7 @@ export function KioskConsent() {
   const ctx = useKioskStep("consent")
   const t = useT().kiosk
   if (!ctx) return null
-  const { state: { draft, saving, saveError }, actions: { update, back, submit }, meta: { config } } = ctx
+  const { state: { draft, saving, saveError }, actions: { update, back, submit }, meta: { config, syncing } } = ctx
   const c = t.consent
 
   return (
@@ -49,8 +49,8 @@ export function KioskConsent() {
       </p>
       <p role="alert" className="min-h-6 text-base text-destructive">{saveError}</p>
       <StepActions>
-        <Button type="button" variant="ghost" size="lg" className={bigButton} onClick={back}>{c.back}</Button>
-        <Button type="submit" size="lg" className={bigButton} disabled={saving}>{saving ? c.saving : c.submit}</Button>
+        <Button type="button" variant="ghost" size="lg" className={bigButton} disabled={saving} onClick={back}>{c.back}</Button>
+        <Button type="submit" size="lg" className={bigButton} disabled={saving || syncing}>{saving ? c.saving : c.submit}</Button>
       </StepActions>
     </form>
   )
@@ -80,11 +80,12 @@ function ConsentChoice({ label, legal, checked, onChange, missing }: {
         checked={checked}
         onCheckedChange={onChange}
         disabled={!!missing}
+        aria-labelledby={`${id}-label`}
         aria-describedby={`${id}-legal${missing ? ` ${id}-missing` : ""}`}
         className="mt-0.5 size-7 rounded-md [&_[data-slot=checkbox-indicator]>svg]:size-5"
       />
       <span className="grid min-w-0 gap-2">
-        <span className={cn("text-lg font-medium leading-snug", missing && "text-muted-foreground")}>{label}</span>
+        <span id={`${id}-label`} className={cn("text-lg font-medium leading-snug", missing && "text-muted-foreground")}>{label}</span>
         {missing && <span id={`${id}-missing`} className="text-base text-foreground">{missing}</span>}
         <span id={`${id}-legal`} className="text-sm leading-relaxed text-pretty text-muted-foreground">{legal}</span>
       </span>
