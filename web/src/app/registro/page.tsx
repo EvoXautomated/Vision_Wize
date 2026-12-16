@@ -19,15 +19,16 @@ export default function RegistroPage() {
   if (kiosk !== true) return null
 
   return (
-    <main className="flex min-h-dvh flex-col gap-4 overflow-x-hidden px-4 pt-[max(1.5rem,env(safe-area-inset-top))] pb-[max(1rem,env(safe-area-inset-bottom))] sm:px-10">
+    // Fija a la pantalla: el teclado en pantalla no empuja la página; lo que se desplaza es `KioskFlow.Body`.
+    <main className="fixed inset-0 flex flex-col gap-4 overflow-hidden pt-[max(1.5rem,env(safe-area-inset-top))]">
       <KioskFlow>
         <KioskFlow.Header />
-        <div className="flex min-h-0 flex-1 flex-col items-center justify-center">
+        <KioskFlow.Body>
           <KioskFlow.Steps />
           <KioskFlow.Status />
-        </div>
+          <KioskFlow.Staff />
+        </KioskFlow.Body>
         <KioskFlow.IdleWarning />
-        <KioskFlow.Staff />
       </KioskFlow>
     </main>
   )

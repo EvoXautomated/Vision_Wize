@@ -1,6 +1,7 @@
 "use client"
 
-import { createContext, use, useId } from "react"
+import { createContext, use, useCallback, useId } from "react"
+import { createPortal } from "react-dom"
 import { Input } from "@/components/ui/input"
 import { useT } from "@/i18n"
 import { cn } from "@/lib/utils"
@@ -10,30 +11,28 @@ import { useKioskFlow } from "./kiosk-context"
 export const bigField = "h-14 rounded-control bg-background px-4 text-lg md:text-lg"
 
 /** Tamaño de los botones de las pantallas: `size="lg"` y un poco más, para el dedo. */
-export const bigButton = "h-14 rounded-control px-6 text-lg sm:px-8"
+export const bigButton = "h-14 rounded-control px-4 text-lg sm:px-8"
 
-/** El formulario de una pantalla: enviarlo (botón principal o Intro) es `next`. */
+/** Margen lateral del registro: la cabecera, lo que se desplaza y la barra acoplada lo comparten. */
+export const gutter = "px-4 sm:px-10"
+
+/**
+ * El cuerpo de una pantalla. El `<form>` es el escenario entero (`KioskSteps`):
+ * así los botones de la barra acoplada, que viven fuera de la tarjeta, la envían.
+ */
 export function StepForm({ children }: { children: React.ReactNode }) {
-  const { actions } = useKioskFlow()
-  return (
-    <form
-      noValidate
-      className="flex w-full justify-center"
-      onSubmit={(e) => {
-        e.preventDefault()
-        actions.next()
-      }}
-    >
-      {children}
-    </form>
-  )
+  return <div className="flex w-full justify-center">{children}</div>
 }
 
-/** La tarjeta de una pantalla, con su título. El título recibe el foco al entrar (`KioskSteps`). */
+/**
+ * La tarjeta de una pantalla, con su título. El título recibe el foco al entrar
+ * (`KioskSteps`) y, con el teclado abierto, se achica para dejar sitio a los campos.
+ */
 export function StepCard({ title, className, children }: { title: string; className?: string; children: React.ReactNode }) {
+  const { meta: { dock } } = useKioskFlow()
   return (
     <section className={cn("grid w-full max-w-2xl gap-6 rounded-sheet bg-card p-5 text-card-foreground shadow-raised ring-1 ring-foreground/5 sm:p-9", className)}>
-      <h1 tabIndex={-1} className="text-step text-balance outline-none">{title}</h1>
+      <h1 tabIndex={-1} className={cn("text-balance outline-none", dock.keyboard > 0 ? "text-xl font-semibold" : "text-step")}>{title}</h1>
       {children}
     </section>
   )
@@ -117,16 +116,58 @@ export function StepProgress({ step, of }: { step: number; of: number }) {
 }
 
 /**
- * Pie de la tarjeta: el error del envío (si la API rechazó algo, se ve en la pantalla
- * a la que se volvió; el hueco está siempre reservado) y la fila de botones, con el
- * secundario a la izquierda y el principal a la derecha.
+ * Dónde van los botones de la pantalla viva: la barra acoplada (`StepBar`). La
+ * pantalla que sale no la recibe, así que nunca hay dos juegos de botones.
+ */
+export const StepBarContext = createContext<HTMLElement | null>(null)
+
+/**
+ * Las acciones de una pantalla. El error del envío (si la API rechazó algo, se ve en
+ * la pantalla a la que se volvió) queda al pie de la tarjeta, sin ocupar sitio mientras
+ * está vacío: los botones no están debajo, así que nada salta. Los botones, secundario a
+ * la izquierda y principal a la derecha, van a la barra acoplada al pie de la pantalla,
+ * que sigue a la vista con el teclado abierto.
  */
 export function StepActions({ children }: { children: React.ReactNode }) {
   const { state } = useKioskFlow()
+  const bar = use(StepBarContext)
   return (
-    <div className="grid gap-2">
-      <p role="alert" className="min-h-6 text-lg leading-6 text-destructive">{state.saveError}</p>
-      <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-3">{children}</div>
+    <>
+      <p role="alert" className="text-lg leading-6 text-destructive empty:-mt-6">{state.saveError}</p>
+      {bar && createPortal(children, bar)}
+    </>
+  )
+}
+
+/**
+ * La barra de acciones acoplada: fija al pie y, con el teclado abierto, justo encima
+ * de él, con fondo translúcido y una línea arriba. Lo de detrás se desplaza por debajo
+ * (`KioskFlow.Body` deja libre su alto, que se mide aquí). `ref` recibe el sitio donde
+ * `StepActions` pone los botones.
+ */
+export function StepBar({ ref }: { ref: (el: HTMLDivElement | null) => void }) {
+  const { meta: { dock } } = useKioskFlow()
+  const { setBar } = dock
+  // Estable: si cambiara en cada render, la limpieza (alto 0) y la medida se perseguirían.
+  const measure = useCallback((el: HTMLDivElement) => {
+    const observer = new ResizeObserver(([entry]) => setBar(Math.ceil(entry.borderBoxSize[0].blockSize)))
+    observer.observe(el)
+    return () => {
+      observer.disconnect()
+      setBar(0)
+    }
+  }, [setBar])
+  return (
+    <div
+      ref={measure}
+      className={cn(
+        gutter,
+        "fixed inset-x-0 z-10 border-t border-transparent bg-background/85 pt-4 pb-[max(1rem,env(safe-area-inset-bottom))] backdrop-blur-xl transition-[border-color] duration-quick ease-move",
+        dock.keyboard > 0 && "border-border",
+      )}
+      style={{ bottom: dock.keyboard }}
+    >
+      <div ref={ref} className="mx-auto flex w-full max-w-4xl flex-wrap items-center justify-between gap-x-4 gap-y-3 *:last:ml-auto" />
     </div>
   )
 }

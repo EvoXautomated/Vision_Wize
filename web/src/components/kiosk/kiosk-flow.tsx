@@ -15,8 +15,10 @@ import { localYmd } from "@/lib/format"
 import { EMPTY_DRAFT, type KioskDraft, type KioskErrors, type KioskFormStep, kioskBody, kioskErrors, kioskFailure, kioskStepErrors, STEP_FIELDS, stepOfErrors, withConsent, withoutConsents } from "@/lib/kiosk"
 import type { KioskConfig } from "@/lib/types"
 import { useIdleReset } from "@/lib/use-idle-reset"
+import { useKeyboardInset } from "@/lib/use-keyboard-inset"
+import { cn } from "@/lib/utils"
 import { type KioskActions, KioskContext, type KioskState, type KioskStatus, type KioskStep, useKioskFlow } from "./kiosk-context"
-import { bigButton } from "./kiosk-parts"
+import { bigButton, gutter } from "./kiosk-parts"
 import { KioskSteps } from "./kiosk-steps"
 
 type Core = Omit<KioskState, "saving" | "saveError">
@@ -40,6 +42,9 @@ const untrusted = (e: unknown) => e instanceof ApiError && e.status === 403 && e
 function KioskFlowProvider({ children }: { children: React.ReactNode }) {
   const [core, setCore] = useState<Core>(INITIAL)
   const stage = useRef<HTMLDivElement>(null)
+  const scroller = useRef<HTMLDivElement>(null)
+  const keyboard = useKeyboardInset()
+  const [bar, setBar] = useState(0)
   const { locale } = core
 
   const config = useQuery({
@@ -170,7 +175,7 @@ function KioskFlowProvider({ children }: { children: React.ReactNode }) {
       value={{
         state: { ...core, saving: save.isPending, saveError },
         actions,
-        meta: { status, syncing, config: config.data, stage, idle },
+        meta: { status, syncing, config: config.data, stage, scroller, idle, dock: { keyboard, bar, setBar } },
       }}
     >
       <I18nScope locale={locale} onLocaleChange={actions.setLocale}>
@@ -181,12 +186,20 @@ function KioskFlowProvider({ children }: { children: React.ReactNode }) {
   )
 }
 
-/** Cabecera: la marca y el idioma del cliente. */
+/**
+ * Cabecera: la marca y el idioma del cliente. Con el teclado abierto se aparta
+ * (se funde y deja su sitio al formulario, que solo tiene media pantalla).
+ */
 function KioskHeader() {
-  const { state, actions } = useKioskFlow()
+  const { state, actions, meta: { dock } } = useKioskFlow()
   const t = useT().kiosk
+  const hidden = dock.keyboard > 0
   return (
-    <header className="flex items-center justify-between gap-6">
+    <header
+      inert={hidden}
+      aria-hidden={hidden || undefined}
+      className={cn(gutter, "flex shrink-0 items-center justify-between gap-6 transition-opacity duration-quick ease-move", hidden && "h-0 overflow-hidden opacity-0")}
+    >
       <BrandWordmark className="w-44" />
       {/* En «Gracias» no se cambia de idioma (reiniciaría la cuenta); mientras se guarda, tampoco. */}
       {state.step !== "done" && (
@@ -204,6 +217,25 @@ function KioskHeader() {
   )
 }
 
+/**
+ * Lo que se desplaza: la pantalla, los avisos y «Personal». Deja libre por abajo
+ * el alto del teclado y el de la barra de acciones acoplada, para que lo último se
+ * pueda subir por encima y el campo enfocado se centre en lo que queda a la vista.
+ */
+function KioskBody({ children }: { children: React.ReactNode }) {
+  const { meta: { dock, scroller } } = useKioskFlow()
+  const covered = dock.keyboard + dock.bar
+  return (
+    <div
+      ref={scroller}
+      className={cn(gutter, "flex min-h-0 flex-1 flex-col items-center overflow-x-hidden overflow-y-auto overscroll-contain scrollbar-none")}
+      style={{ paddingBottom: `calc(${covered}px + max(1rem, env(safe-area-inset-bottom)))`, scrollPaddingBottom: covered + 16, scrollPaddingTop: 16 }}
+    >
+      {children}
+    </div>
+  )
+}
+
 /** Lo que se ve si no se puede atender: iPad sin autorizar o sin conexión. Mientras carga, nada. */
 function KioskStatusMessage() {
   const { meta, actions } = useKioskFlow()
@@ -211,7 +243,7 @@ function KioskStatusMessage() {
   if (meta.status !== "untrusted" && meta.status !== "offline") return null
   const Icon = meta.status === "untrusted" ? ShieldAlertIcon : WifiOffIcon
   return (
-    <section role="alert" className="flex max-w-xl flex-col items-center gap-6 text-center">
+    <section role="alert" className="my-auto flex max-w-xl flex-col items-center gap-6 text-center">
       <Icon aria-hidden className="size-14 text-muted-foreground" />
       <p className="text-2xl font-medium text-balance">{meta.status === "untrusted" ? t.untrusted : t.offline}</p>
       {meta.status === "offline" && (
@@ -245,7 +277,7 @@ function KioskStaff() {
   const t = useT().kiosk
   const router = useRouter()
   return (
-    <footer className="flex justify-end">
+    <footer className="flex w-full shrink-0 justify-end pt-4">
       <Button variant="ghost" size="lg" className="text-muted-foreground" onClick={() => router.push("/login")}>{t.staff}</Button>
     </footer>
   )
@@ -256,14 +288,17 @@ function KioskStaff() {
  *
  * <KioskFlow>
  *   <KioskFlow.Header />
- *   <KioskFlow.Steps />
- *   <KioskFlow.Status />
+ *   <KioskFlow.Body>
+ *     <KioskFlow.Steps />
+ *     <KioskFlow.Status />
+ *     <KioskFlow.Staff />
+ *   </KioskFlow.Body>
  *   <KioskFlow.IdleWarning />
- *   <KioskFlow.Staff />
  * </KioskFlow>
  */
 export const KioskFlow = Object.assign(KioskFlowProvider, {
   Header: KioskHeader,
+  Body: KioskBody,
   Steps: KioskSteps,
   Status: KioskStatusMessage,
   IdleWarning: KioskIdleWarning,

@@ -49,7 +49,19 @@ export interface KioskMeta {
   config: KioskConfig | undefined
   /** La pantalla viva del escenario (la que sale no cuenta): ahí se busca el campo con error. */
   stage: React.RefObject<HTMLDivElement | null>
+  /** Lo que se desplaza detrás de la barra acoplada (`KioskFlow.Body`): vuelve arriba al cambiar de pantalla. */
+  scroller: React.RefObject<HTMLDivElement | null>
   idle: { warning: boolean; secondsLeft: number; stay: () => void }
+  dock: KioskDock
+}
+
+/** El pie de la pantalla: el teclado en pantalla, la barra de acciones acoplada y lo que se desplaza detrás. */
+export interface KioskDock {
+  /** Px que tapa el teclado en pantalla (0 si está cerrado). */
+  keyboard: number
+  /** Alto de la barra de acciones (0 si la pantalla no tiene). Lo mide `StepBar`. */
+  bar: number
+  setBar: (px: number) => void
 }
 
 export interface KioskContextValue {

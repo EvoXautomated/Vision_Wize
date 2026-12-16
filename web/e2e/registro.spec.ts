@@ -222,3 +222,37 @@ test("al empezar en inglés el foco llega al título de la primera pantalla", as
   await expect(page.getByRole("radio", { name: "Español" })).toBeFocused()
   await expect(page.getByLabel("Nombre", { exact: true })).toHaveValue("Lucía")
 })
+
+/** Simula un teclado en pantalla de `height` px mientras haya un campo de texto enfocado. */
+const fakeKeyboard = (page: Page, height: number) => page.addInitScript((h) => {
+  const vv = window.visualViewport!
+  let open = false
+  Object.defineProperty(vv, "height", { get: () => window.innerHeight - (open ? h : 0) })
+  // Como el de verdad, solo avisa cuando abre o cierra: un `resize` de más mueve el menú de usuario del CRM entre pulsar y soltar.
+  const set = (v: boolean) => { if (open === v) return; open = v; vv.dispatchEvent(new Event("resize")) }
+  addEventListener("focusin", (e) => set(e.target instanceof HTMLInputElement && e.target.type !== "checkbox"))
+  addEventListener("focusout", () => set(false))
+}, height)
+
+test("con el teclado abierto se ven el campo activo y el botón de avanzar", async ({ page }) => {
+  await fakeKeyboard(page, 400)
+  await enterKiosk(page)
+  await page.getByRole("button", { name: "Continuar en español" }).click()
+  const field = page.getByLabel("Apellidos", { exact: true })
+  await field.click()
+  const next = page.getByRole("button", { name: "Continuar" })
+  await expect.poll(async () => (await next.boundingBox())!.y + (await next.boundingBox())!.height).toBeLessThanOrEqual(420)
+  await expect.poll(async () => (await field.boundingBox())!.y + (await field.boundingBox())!.height).toBeLessThan((await next.boundingBox())!.y)
+  expect((await field.boundingBox())!.y).toBeGreaterThanOrEqual(0)
+})
+
+test("Intro salta al campo siguiente y en el último cierra el teclado sin enviar", async ({ page }) => {
+  await enterKiosk(page)
+  await page.getByRole("button", { name: "Continuar en español" }).click()
+  await page.getByLabel("Nombre", { exact: true }).fill("Lucía")
+  await page.keyboard.press("Enter")
+  await expect(page.getByLabel("Apellidos", { exact: true })).toBeFocused()
+  await page.keyboard.press("Enter")
+  await expect(page.getByLabel("Apellidos", { exact: true })).not.toBeFocused()
+  await expect(page.getByRole("heading", { name: "¿Cómo se llama?" })).toBeVisible()
+})
