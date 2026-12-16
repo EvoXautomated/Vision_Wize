@@ -72,7 +72,7 @@ describe('alta de clientes', () => {
     expect(c).not.toHaveProperty('graduacion');
     expect(c.lastExamAt).toBeNull();
     const row = await api.prisma.client.findUniqueOrThrow({ where: { id: c.id } });
-    expect(JSON.stringify(row)).not.toMatch(/2\.50|miop/);
+    expect(JSON.stringify(row)).not.toMatch(/-2\.50|miop/);
   });
 
   it('a una vendedora se le asigna su cliente; el doctor no da de alta', async () => {

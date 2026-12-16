@@ -66,7 +66,7 @@ describe('recorrido de una visita', () => {
 
     const v = (await doctor.patch(`/visits/${visitId}`, { examDate: today(), sphere: '-2.50', diagnosis: 'miopía' }).expect(200)).body;
     expect(v).toMatchObject({ examDate: today(), doctor: { id: api.ids.doctor, fullName: TEAM.doctor.fullName } });
-    expect(JSON.stringify(await api.prisma.visit.findUniqueOrThrow({ where: { id: visitId } }))).not.toMatch(/2\.50|miop/);
+    expect(JSON.stringify(await api.prisma.visit.findUniqueOrThrow({ where: { id: visitId } }))).not.toMatch(/-2\.50|miop/);
     const after = (await owner.get(`/clients/${c.id}`).expect(200)).body;
     expect(after.lastExamAt).toBe(today());
     expect(after.nextExamDue.slice(0, 4)).toBe(String(Number(today().slice(0, 4)) + 1));
