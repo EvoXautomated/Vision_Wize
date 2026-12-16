@@ -7,6 +7,8 @@ let reception: Session;
 /** Estado de las rutas antes de que exista ningún dispositivo autorizado. */
 let bootstrapStatus: number[] = [];
 let n = 0;
+/** Textos de consentimiento que muestra el quiosco, por idioma. */
+const texts: Record<string, { sms: string; email: string }> = {};
 /** Teléfono distinto en cada llamada (10 dígitos, se guarda con el 1 delante). */
 const phone = () => `786555${String(1000 + n++)}`;
 
@@ -17,6 +19,9 @@ beforeAll(async () => {
     (await api.anon('post', '/kiosk/registrations').send({ firstName: 'A', lastName: 'B', phone: phone() })).status,
   ];
   reception = await api.as('reception');
+  for (const lang of ['es', 'en']) {
+    texts[lang] = (await api.kiosk('get', '/kiosk/config').set('accept-language', lang).expect(200)).body.consent;
+  }
 });
 afterAll(() => api.close());
 // El límite de envíos (30 por dispositivo cada 10 minutos) se cuenta sobre los
@@ -34,10 +39,16 @@ const body = {
   birthDate: '1985-04-12',
   smsConsent: true,
 };
+/** Envío del quiosco; cada casilla marcada lleva el texto que mostró la pantalla, salvo que la prueba ponga otro. */
 const register = (data: Body, lang?: string) => {
   const t = api.kiosk('post', '/kiosk/registrations');
   if (lang) void t.set('accept-language', lang);
-  return t.send(data);
+  const shown = texts[lang ?? 'es'];
+  return t.send({
+    ...(data.smsConsent ? { smsConsentText: shown.sms } : {}),
+    ...(data.emailConsent ? { emailConsentText: shown.email } : {}),
+    ...data,
+  });
 };
 const ok = async (data: Body, lang?: string) => {
   const res = await register(data, lang);
@@ -136,6 +147,10 @@ describe('alta desde el quiosco', () => {
     expect(await lastRegistration()).toMatchObject({ clientId: made.id, outcome: 'matched', needsReview: false });
     const log = await api.prisma.auditLog.findFirstOrThrow({ where: { entityId: made.id, action: 'update' } });
     expect(log).toMatchObject({ actorId: null, changes: { via: 'kiosk', email: { from: null, to: 'rosa@example.com' } } });
+    // En la línea de tiempo dice que vino del autorregistro, sin las claves internas.
+    const titles = (await reception.get(`/clients/${made.id}/timeline`).expect(200)).body.map((i: { title: string }) => i.title);
+    const fill = titles.find((t: string) => t.startsWith('Autorregistro: '));
+    expect(fill).toBe('Autorregistro: cambió correo, cumpleaños, consentimiento de correo');
   });
 
   it('un teléfono distinto queda pendiente con su consentimiento', async () => {
@@ -265,6 +280,38 @@ describe('alta desde el quiosco', () => {
       expect(bad.body.message).toBe('Fecha con formato aaaa-mm-dd');
     }
     expect(await api.prisma.client.count()).toBe(count);
+  });
+
+  it('guarda el texto de consentimiento que se mostró, si es el vigente', async () => {
+    await ok({ firstName: 'Texto', lastName: 'Vigente', phone: phone(), email: 'vigente@example.com', smsConsent: true, emailConsent: true }, 'en');
+    const [c] = await clientsNamed('texto vigente');
+    expect(c).toMatchObject({ smsConsentText: texts.en.sms, emailConsentText: texts.en.email });
+  });
+
+  it('si el texto mostrado ya no es el vigente, da 409 y no guarda nada', async () => {
+    const count = await api.prisma.client.count();
+    const regs = await api.prisma.selfRegistration.count();
+    const stale = await register({ firstName: 'Texto', lastName: 'Viejo', phone: phone(), smsConsent: true, smsConsentText: 'Acepto lo que sea' }).expect(409);
+    expect(stale.body).toMatchObject({ message: 'El texto del consentimiento cambió. Revíselo y vuelva a aceptar.', code: 'consent_changed' });
+    // El texto de otro idioma tampoco vale.
+    await register({ firstName: 'Texto', lastName: 'Viejo', email: 'viejo@example.com', emailConsent: true, emailConsentText: texts.en.email }).expect(409);
+    // Una casilla marcada sin su texto tampoco.
+    const none = { firstName: 'Texto', lastName: 'Viejo', phone: phone(), smsConsent: true };
+    await api.kiosk('post', '/kiosk/registrations').send(none).expect(409);
+    const en = await register({ ...none, smsConsentText: texts.es.sms }, 'en').expect(409);
+    expect(en.body.message).toBe('The consent text changed. Please review it and agree again.');
+    expect(await api.prisma.client.count()).toBe(count);
+    expect(await api.prisma.selfRegistration.count()).toBe(regs);
+    // Sin casilla marcada, el texto no se mira y nunca se guarda uno que la API no generó.
+    await ok({ firstName: 'Texto', lastName: 'Ignorado', phone: phone(), smsConsent: false, smsConsentText: 'Inventado' });
+    const [c] = await clientsNamed('texto ignorado');
+    expect(c).toMatchObject({ smsConsentAt: null, smsConsentText: null });
+  });
+
+  it('valida el largo y los caracteres del teléfono', async () => {
+    const bad = await register({ firstName: 'Tel', lastName: 'Letras', phone: '305abc5550101' }).expect(400);
+    expect(bad.body.message).toBe('Teléfono no válido');
+    await register({ firstName: 'x'.repeat(81), lastName: 'Largo', phone: phone() }).expect(400);
   });
 
   it('dos envíos a la vez dejan una sola ficha', async () => {
@@ -521,6 +568,130 @@ describe('el equipo y los registros', () => {
     expect(await api.prisma.selfRegistration.count({ where: { clientId: fresh.id } })).toBe(0);
     const after = await ficha(old.id);
     expect(after).toMatchObject({ registration: null, selfRegistered: false });
+  });
+
+  describe('unir fichas con otro teléfono', () => {
+    /** Ficha del equipo con el teléfono A y otra del quiosco con el teléfono B y consentimiento SMS. */
+    const pair = async (lastName: string, extra: Body = {}) => {
+      const a = phone();
+      const b = phone();
+      const target = (await reception.post('/clients', { firstName: 'Queda', lastName, phone: a, ...extra }).expect(201)).body;
+      await ok({ firstName: 'Se Va', lastName, phone: b, smsConsent: true });
+      const [source] = await clientsNamed(`se va ${lastName.toLowerCase()}`);
+      return { a, b, target, source };
+    };
+
+    it('el consentimiento no pasa al teléfono que queda: el otro número queda por confirmar con él', async () => {
+      const { a, b, target, source } = await pair('Otro Numero');
+      await reception.post(`/clients/${target.id}/merge`, { sourceId: source.id }).expect(201);
+      const after = await api.prisma.client.findUniqueOrThrow({ where: { id: target.id } });
+      expect(after).toMatchObject({ phone: `1${a}`, smsConsentAt: null, smsConsentText: null, smsConsentSource: null });
+      const open = await api.prisma.selfRegistration.findFirstOrThrow({ where: { clientId: target.id, needsReview: true } });
+      expect(open).toMatchObject({ outcome: 'matched', duplicateOfId: null, deviceId: null });
+      expect(open.pending).toEqual({
+        phone: `1${b}`,
+        smsConsent: { at: source.smsConsentAt!.toISOString(), text: source.smsConsentText, source: 'kiosk' },
+      });
+      // El registro original de la ficha unida sigue diciendo lo que fue.
+      expect(await api.prisma.selfRegistration.findFirstOrThrow({ where: { clientId: target.id, outcome: 'created' } })).toMatchObject({ needsReview: false });
+      const card = await ficha(target.id);
+      expect(card.registration).toMatchObject({ id: open.id, outcome: 'matched', needsReview: true, pending: { phone: `1${b}`, smsConsent: true } });
+      const log = await api.prisma.auditLog.findFirstOrThrow({ where: { entityId: target.id, action: 'merge' } });
+      expect(log.changes).toMatchObject({ pending: ['phone', 'smsConsent'], registrationId: open.id });
+
+      await reception.post(`/self-registrations/${open.id}/apply`).expect(204);
+      expect(await ficha(target.id)).toMatchObject({
+        phone: `1${b}`, smsConsentAt: source.smsConsentAt!.toISOString(), smsConsentText: source.smsConsentText, smsConsentSource: 'kiosk',
+        registration: null,
+      });
+    });
+
+    it('un consentimiento del equipo conserva su origen al aplicarlo', async () => {
+      const a = phone();
+      const b = phone();
+      const target = (await reception.post('/clients', { firstName: 'Queda', lastName: 'Origen', phone: a }).expect(201)).body;
+      const source = (await reception.post('/clients', { firstName: 'Se Va', lastName: 'Origen', phone: b, smsConsent: true, force: true }).expect(201)).body;
+      await reception.post(`/clients/${target.id}/merge`, { sourceId: source.id }).expect(201);
+      const open = await api.prisma.selfRegistration.findFirstOrThrow({ where: { clientId: target.id, needsReview: true } });
+      await reception.post(`/self-registrations/${open.id}/apply`).expect(204);
+      expect(await ficha(target.id)).toMatchObject({ phone: `1${b}`, smsConsentSource: 'checkin', smsConsentAt: source.smsConsentAt });
+    });
+
+    it('el otro número sin consentimiento también queda por confirmar, y se puede descartar', async () => {
+      const a = phone();
+      const b = phone();
+      const target = (await reception.post('/clients', { firstName: 'Queda', lastName: 'Sin Aviso', phone: a, smsConsent: true }).expect(201)).body;
+      await ok({ firstName: 'Se Va', lastName: 'Sin Aviso', phone: b });
+      const [source] = await clientsNamed('se va sin aviso');
+      await reception.post(`/clients/${target.id}/merge`, { sourceId: source.id }).expect(201);
+      const open = await api.prisma.selfRegistration.findFirstOrThrow({ where: { clientId: target.id, needsReview: true } });
+      expect(open.pending).toEqual({ phone: `1${b}` });
+      await reception.post(`/self-registrations/${open.id}/dismiss`).expect(204);
+      expect(await ficha(target.id)).toMatchObject({ phone: `1${a}`, smsConsentSource: 'checkin', registration: null });
+    });
+
+    it('si el teléfono que queda está dado de baja, el consentimiento no viaja y se avisa', async () => {
+      const { b, target, source } = await pair('Baja Unida');
+      await api.prisma.client.update({ where: { id: target.id }, data: { unsubscribedAt: new Date() } });
+      await reception.post(`/clients/${target.id}/merge`, { sourceId: source.id }).expect(201);
+      const open = await api.prisma.selfRegistration.findFirstOrThrow({ where: { clientId: target.id, needsReview: true } });
+      expect(open.pending).toEqual({ phone: `1${b}`, resubscribe: true });
+    });
+
+    it('con el mismo teléfono el consentimiento pasa a la ficha que queda', async () => {
+      const tel = phone();
+      const target = (await reception.post('/clients', { firstName: 'Antigua', lastName: 'Mismo Numero', phone: tel }).expect(201)).body;
+      await ok({ firstName: 'Nueva', lastName: 'Mismo Numero', phone: `+1 ${tel}`, smsConsent: true });
+      const [source] = await clientsNamed('nueva mismo numero');
+      await reception.post(`/clients/${target.id}/merge`, { sourceId: source.id }).expect(201);
+      const after = await api.prisma.client.findUniqueOrThrow({ where: { id: target.id } });
+      expect(after).toMatchObject({ phone: `1${tel}`, smsConsentAt: source.smsConsentAt, smsConsentText: source.smsConsentText, smsConsentSource: 'kiosk' });
+      expect(await api.prisma.selfRegistration.count({ where: { clientId: target.id, needsReview: true } })).toBe(0);
+    });
+
+    it('si la ficha que queda no tenía teléfono, recibe el otro con su consentimiento', async () => {
+      const b = phone();
+      const target = (await reception.post('/clients', { firstName: 'Queda', lastName: 'Sin Telefono', email: 'sin.telefono@example.com' }).expect(201)).body;
+      await ok({ firstName: 'Se Va', lastName: 'Sin Telefono', phone: b, smsConsent: true });
+      const [source] = await clientsNamed('se va sin telefono');
+      await reception.post(`/clients/${target.id}/merge`, { sourceId: source.id }).expect(201);
+      const after = await api.prisma.client.findUniqueOrThrow({ where: { id: target.id } });
+      expect(after).toMatchObject({ phone: `1${b}`, smsConsentAt: source.smsConsentAt, smsConsentSource: 'kiosk' });
+      expect(await api.prisma.selfRegistration.count({ where: { clientId: target.id, needsReview: true } })).toBe(0);
+    });
+  });
+
+  it('unir en una ficha autorregistrada la deja confirmada', async () => {
+    await ok({ firstName: 'Auto', lastName: 'Queda', phone: phone() });
+    const [target] = await clientsNamed('auto queda');
+    const source = (await reception.post('/clients', { firstName: 'Equipo', lastName: 'Se Va', phone: phone() }).expect(201)).body;
+    expect((await ficha(target.id)).selfRegistered).toBe(true);
+    await reception.post(`/clients/${target.id}/merge`, { sourceId: source.id }).expect(201);
+    expect((await api.prisma.client.findUniqueOrThrow({ where: { id: target.id } })).confirmedAt).not.toBeNull();
+    expect((await ficha(target.id)).selfRegistered).toBe(false);
+  });
+
+  it('eliminar la ficha candidata cierra el aviso de duplicado', async () => {
+    const owner = await api.as('owner');
+    const { fresh, old, reg: r } = await duplicatePair('Candidata Borrada');
+    await owner.delete(`/clients/${old.id}`).expect(204);
+    expect(await reg(r.id)).toMatchObject({ needsReview: false, resolution: 'distinct', resolvedById: api.ids.owner });
+    expect((await ficha(fresh.id)).registration).toBeNull();
+    expect(await titles(fresh.id)).toContain('Se cerró el aviso de duplicado porque se eliminó la otra ficha');
+  });
+
+  it('un aviso cuya ficha candidata ya no existe cuenta como resuelto', async () => {
+    const { fresh, old, reg: r } = await duplicatePair('Candidata Perdida');
+    // Datos de antes del arreglo: la candidata se borró sin cerrar el aviso.
+    await api.prisma.client.update({ where: { id: old.id }, data: { deletedAt: new Date() } });
+    expect((await ficha(fresh.id)).registration).toBeNull();
+    const today = (await reception.get('/today').expect(200)).body.registrations as Reg[];
+    expect(today.find((x) => x.id === r.id)).toMatchObject({ needsReview: false, duplicateOf: null });
+    const review = (await reception.get('/clients?review=1&limit=200').expect(200)).body.items.map((c: { id: string }) => c.id);
+    expect(review).not.toContain(fresh.id);
+    // Si la candidata vuelve (p. ej. se restaura), el aviso sigue ahí.
+    await api.prisma.client.update({ where: { id: old.id }, data: { deletedAt: null } });
+    expect((await ficha(fresh.id)).registration).toMatchObject({ id: r.id, needsReview: true });
   });
 
   it('vincular como familia cierra el aviso', async () => {

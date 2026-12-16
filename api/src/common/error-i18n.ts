@@ -80,6 +80,7 @@ const EN: Record<string, string> = {
   'Escriba sus apellidos': 'Enter your last name',
   'Escriba un teléfono o un correo': 'Enter a phone number or an email',
   'Falta el dato para ese aviso': 'That notice needs the matching contact detail',
+  'El texto del consentimiento cambió. Revíselo y vuelva a aceptar.': 'The consent text changed. Please review it and agree again.',
   // Avisos del autorregistro
   'Aviso no encontrado': 'Notice not found',
   'Este aviso no admite esa acción': 'This notice doesn’t allow that action',

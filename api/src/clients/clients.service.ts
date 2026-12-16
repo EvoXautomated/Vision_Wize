@@ -28,6 +28,7 @@ import {
   VisitStatus,
 } from '../generated/prisma/client.js';
 import { type RegistrationJson, toRegistrationJson } from '../kiosk/registration-json.js';
+import type { PendingChanges } from '../kiosk/kiosk.service.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { SettingsService } from '../settings/settings.service.js';
 import {
@@ -132,10 +133,13 @@ const FILLABLE = [
   'firstVisitAt',
 ] as const;
 
-/** El consentimiento se copia entero (fecha, texto y origen) o no se copia. */
-const CONSENT_GROUPS = [
-  ['smsConsentAt', 'smsConsentText', 'smsConsentSource'],
-  ['emailConsentAt', 'emailConsentText', 'emailConsentSource'],
+/**
+ * Cada canal con su consentimiento. Al unir, el consentimiento se copia entero
+ * (fecha, texto y origen) o no se copia, y solo si vale para el dato que queda.
+ */
+const MERGE_CHANNELS = [
+  { key: 'phone', consent: 'smsConsent', at: 'smsConsentAt', text: 'smsConsentText', source: 'smsConsentSource', norm: normalizePhone },
+  { key: 'email', consent: 'emailConsent', at: 'emailConsentAt', text: 'emailConsentText', source: 'emailConsentSource', norm: normalizeEmail },
 ] as const;
 
 interface ConsentFields {
@@ -222,7 +226,10 @@ export class ClientsService {
     if (q) and.push(this.searchWhere(q));
     if (query.tag) and.push({ tags: { some: { tag: { name: { equals: query.tag, mode: 'insensitive' } } } } });
     if (query.sellerId) and.push({ sellerId: query.sellerId === 'none' ? null : query.sellerId });
-    if (query.review === '1') and.push({ registrations: { some: { needsReview: true } } });
+    if (query.review === '1') {
+      const stale = await this.staleDuplicates();
+      and.push({ registrations: { some: { needsReview: true, id: { notIn: [...stale] } } } });
+    }
     const today = toDate(shopDate())!;
     if (query.exam === 'overdue') and.push({ nextExamDue: { lte: today } });
     if (query.exam === 'due_soon') {
@@ -454,8 +461,33 @@ export class ClientsService {
 
   async remove(id: string, user: AuthUser) {
     await this.findVisible(id, user);
-    await this.prisma.client.update({ where: { id }, data: { deletedAt: new Date() } });
-    await this.audit.log(user.id, 'client', id, 'delete');
+    await this.prisma.$transaction(async (tx) => {
+      const now = new Date();
+      await tx.client.update({ where: { id }, data: { deletedAt: now } });
+      await this.audit.log(user.id, 'client', id, 'delete', {}, tx);
+      // Los avisos de duplicado que apuntan a esta ficha ya no se pueden resolver: se cierran.
+      const notices = await tx.selfRegistration.findMany({
+        where: { duplicateOfId: id, needsReview: true, outcome: RegistrationOutcome.possible_duplicate },
+        select: { id: true, clientId: true },
+      });
+      for (const r of notices) {
+        await tx.selfRegistration.update({
+          where: { id: r.id },
+          data: { needsReview: false, resolution: RegistrationResolution.distinct, resolvedAt: now, resolvedById: user.id },
+        });
+        await this.audit.log(user.id, 'client', r.clientId, 'registration', {
+          resolution: RegistrationResolution.distinct,
+          registrationId: r.id,
+          duplicateOfDeleted: true,
+        }, tx);
+      }
+    });
+  }
+
+  /** Si el teléfono o correo está dado de baja en otra ficha viva. */
+  private async unsubscribedElsewhere(tx: Tx, key: 'phone' | 'email', value: string, exceptId: string) {
+    const where: Prisma.ClientWhereInput = { [key]: value, id: { not: exceptId }, deletedAt: null, mergedIntoId: null, unsubscribedAt: { not: null } };
+    return (await tx.client.count({ where })) > 0;
   }
 
   /** Reemplaza las etiquetas de un cliente (las que no existen se crean). */
@@ -516,16 +548,41 @@ export class ClientsService {
     const target = await this.findVisible(targetId, user);
     const source = await this.findVisible(sourceId, user);
     await this.prisma.$transaction(async (tx) => {
+      const now = new Date();
       const fill: Record<string, unknown> = {};
       for (const k of FILLABLE) {
         if (target[k] == null && source[k] != null) fill[k] = source[k];
       }
-      for (const [at, ...rest] of CONSENT_GROUPS) {
-        if (!target[at] && source[at]) for (const k of [at, ...rest]) fill[k] = source[k];
+      // Un teléfono o correo distinto de la ficha que se va no se pierde: queda
+      // por confirmar en la que queda, con el consentimiento que tenía para él.
+      const pending: PendingChanges = {};
+      for (const ch of MERGE_CHANNELS) {
+        const kept = ch.norm(target[ch.key] ?? source[ch.key]);
+        const theirs = ch.norm(source[ch.key]);
+        if (kept === theirs) {
+          if (!target[ch.at] && source[ch.at]) {
+            Object.assign(fill, { [ch.at]: source[ch.at], [ch.text]: source[ch.text], [ch.source]: source[ch.source] });
+          }
+          continue;
+        }
+        if (!theirs) continue;
+        pending[ch.key] = theirs;
+        const at = source[ch.at];
+        const text = source[ch.text];
+        // Sin baja en la ficha que se va: si la tenía, su consentimiento ya no valía.
+        if (!at || !text || source.unsubscribedAt) continue;
+        // La baja vale por canal: con el dato dado de baja (o la ficha que queda), se avisa en vez de copiar.
+        if (target.unsubscribedAt || (await this.unsubscribedElsewhere(tx, ch.key, theirs, sourceId))) {
+          pending.resubscribe = true;
+          continue;
+        }
+        pending[ch.consent] = { at: at.toISOString(), text, source: source[ch.source] ?? undefined };
       }
       if (source.unsubscribedAt && !target.unsubscribedAt) {
         fill.unsubscribedAt = source.unsubscribedAt; // la baja se respeta siempre
       }
+      // Unir es tocar la ficha: una autorregistrada deja de estar «sin confirmar».
+      if (target.selfRegisteredAt && !target.confirmedAt) fill.confirmedAt = now;
       fill.extra = { ...(source.extra as object), ...(target.extra as object) };
       // La familia de la ficha unida pasa a la que queda.
       if (source.familyId && source.familyId !== target.familyId) {
@@ -556,9 +613,21 @@ export class ClientsService {
         where: { duplicateOfId: sourceId, needsReview: true },
         data: { duplicateOfId: targetId },
       });
+      // El dato distinto queda como «Cambios por confirmar» en la ficha que queda
+      // (un registro aparte: el de la ficha unida sigue diciendo lo que fue).
+      const registration = Object.keys(pending).length
+        ? await tx.selfRegistration.create({
+            data: {
+              clientId: targetId,
+              outcome: RegistrationOutcome.matched,
+              pending: pending as Prisma.InputJsonValue,
+              needsReview: true,
+            },
+          })
+        : null;
       await tx.client.update({
         where: { id: sourceId },
-        data: { mergedIntoId: targetId, deletedAt: new Date() },
+        data: { mergedIntoId: targetId, deletedAt: now },
       });
       if (!target.priorExamAt || (source.priorExamAt && source.priorExamAt > target.priorExamAt)) {
         await tx.client.update({ where: { id: targetId }, data: { priorExamAt: source.priorExamAt ?? target.priorExamAt } });
@@ -567,7 +636,8 @@ export class ClientsService {
       await this.audit.log(user.id, 'client', targetId, 'merge', {
         sourceId,
         sourceName: `${source.firstName} ${source.lastName}`,
-        filled: Object.keys(fill).filter((k) => k !== 'extra'),
+        filled: Object.keys(fill).filter((k) => k !== 'extra' && k !== 'confirmedAt'),
+        ...(registration ? { pending: Object.keys(pending), registrationId: registration.id } : {}),
       }, tx);
       await this.audit.log(user.id, 'client', sourceId, 'merged_into', { targetId }, tx);
     });
@@ -657,10 +727,30 @@ export class ClientsService {
     return new Map(rows.map((c) => [c.id, { id: c.id, fullName: `${c.firstName} ${c.lastName}`.trim() }]));
   }
 
+  /**
+   * Avisos de duplicado abiertos (de entre `where`) cuya ficha candidata ya no
+   * existe: no se pueden resolver y cuentan como resueltos. Que el usuario no
+   * pueda ver la candidata no la hace caducar.
+   */
+  async staleDuplicates(where: Prisma.SelfRegistrationWhereInput = {}): Promise<Set<string>> {
+    const rows = await this.prisma.selfRegistration.findMany({
+      where: { AND: [where, { needsReview: true, outcome: RegistrationOutcome.possible_duplicate, duplicateOfId: { not: null } }] },
+      select: { id: true, duplicateOfId: true },
+    });
+    if (!rows.length) return new Set();
+    const live = await this.prisma.client.findMany({
+      where: { id: { in: rows.map((r) => r.duplicateOfId!) }, deletedAt: null, mergedIntoId: null },
+      select: { id: true },
+    });
+    const alive = new Set(live.map((c) => c.id));
+    return new Set(rows.filter((r) => !alive.has(r.duplicateOfId!)).map((r) => r.id));
+  }
+
   /** Aviso del autorregistro abierto más reciente de una ficha (ya comprobada visible). */
   async openRegistration(clientId: string, user: AuthUser): Promise<RegistrationJson | null> {
+    const stale = await this.staleDuplicates({ clientId });
     const r = await this.prisma.selfRegistration.findFirst({
-      where: { clientId, needsReview: true },
+      where: { clientId, needsReview: true, id: { notIn: [...stale] } },
       orderBy: { createdAt: 'desc' },
     });
     if (!r) return null;
@@ -820,6 +910,9 @@ const FIELD_LABEL: Record<string, string> = {
   startsAt: 'hora de la cita',
 };
 
+/** Claves de la auditoría que dicen de dónde vino el cambio, no qué cambió. */
+const AUDIT_META = new Set(['via', 'deviceId', 'registrationId']);
+
 const REGISTRATION_TITLE: Record<string, string> = {
   applied: 'Se aplicaron los cambios del autorregistro',
   dismissed: 'Se descartaron los cambios del autorregistro',
@@ -838,12 +931,16 @@ function auditTitle(
     if (action === 'merge') return `Se unió la ficha de ${String(changes.sourceName ?? 'otro cliente')}`;
     if (action === 'family_link') return `Vinculado en familia con ${String(changes.memberName ?? 'otro cliente')}`;
     if (action === 'family_unlink') return 'Salió de su familia';
-    if (action === 'registration') return REGISTRATION_TITLE[String(changes.resolution)] ?? null;
+    if (action === 'registration') {
+      if (changes.duplicateOfDeleted) return 'Se cerró el aviso de duplicado porque se eliminó la otra ficha';
+      return REGISTRATION_TITLE[String(changes.resolution)] ?? null;
+    }
     if (action === 'update') {
       const fields = Object.keys(changes)
-        .filter((k) => !/Consent(Text|Source)$/.test(k)) // van con su fecha
+        .filter((k) => !AUDIT_META.has(k) && !/Consent(Text|Source)$/.test(k)) // los textos y orígenes van con su fecha
         .map((k) => FIELD_LABEL[k] ?? k);
-      return fields.length ? `Cambió ${fields.join(', ')}` : null;
+      if (!fields.length) return null;
+      return changes.via === 'kiosk' ? `Autorregistro: cambió ${fields.join(', ')}` : `Cambió ${fields.join(', ')}`;
     }
   }
   if (entity === 'visit') {

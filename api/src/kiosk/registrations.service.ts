@@ -39,7 +39,8 @@ function consentChanges(before: Client, pending: PendingChanges, registeredAt: D
     const given = pending[ch.consent];
     const current = before[ch.at];
     if (given) {
-      Object.assign(data, { [ch.at]: new Date(given.at), [ch.text]: given.text, [ch.source]: ConsentSource.kiosk });
+      // Viene del quiosco, o de una ficha unida (con el origen que tenía allí).
+      Object.assign(data, { [ch.at]: new Date(given.at), [ch.text]: given.text, [ch.source]: given.source ?? ConsentSource.kiosk });
     } else if (current && !(before[ch.key] === typed && current > registeredAt)) {
       Object.assign(data, { [ch.at]: null, [ch.text]: null, [ch.source]: null });
     }
@@ -68,8 +69,10 @@ export class RegistrationsService {
       [...new Set(rows.map((r) => r.duplicateOfId).filter((id): id is string => !!id))],
       user,
     );
+    const stale = await this.clients.staleDuplicates({ id: { in: rows.map((r) => r.id) } });
     return rows.map(({ client, ...r }) => ({
-      ...toRegistrationJson(r, (r.duplicateOfId && names.get(r.duplicateOfId)) || null),
+      // Un aviso de duplicado cuya ficha candidata ya no existe cuenta como resuelto.
+      ...toRegistrationJson(stale.has(r.id) ? { ...r, needsReview: false } : r, (r.duplicateOfId && names.get(r.duplicateOfId)) || null),
       client: { id: client.id, fullName: `${client.firstName} ${client.lastName}`.trim() },
     }));
   }

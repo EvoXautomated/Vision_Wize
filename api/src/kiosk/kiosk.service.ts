@@ -1,4 +1,4 @@
-import { BadRequestException, HttpException, HttpStatus, Injectable } from '@nestjs/common';
+import { BadRequestException, ConflictException, HttpException, HttpStatus, Injectable } from '@nestjs/common';
 import { AuditService, diff } from '../audit/audit.service.js';
 import { DevicesService } from '../auth/devices.service.js';
 import { ClientsService, consentData, searchKeyOf } from '../clients/clients.service.js';
@@ -22,10 +22,20 @@ type Tx = Prisma.TransactionClient;
 export interface PendingChanges {
   phone?: string;
   email?: string;
-  smsConsent?: { at: string; text: string };
-  emailConsent?: { at: string; text: string };
+  smsConsent?: PendingConsent;
+  emailConsent?: PendingConsent;
   resubscribe?: true;
 }
+
+/** Consentimiento que viaja con un dato pendiente; sin `source`, se dio en el quiosco. */
+export interface PendingConsent {
+  at: string;
+  text: string;
+  source?: ConsentSource;
+}
+
+/** El texto legal que vio el cliente ya no es el vigente (el iPad tenía la pantalla abierta de antes). */
+export const CONSENT_CHANGED = 'consent_changed';
 
 /** Tope de envíos por dispositivo: contra un iPad olvidado en modo registro y alguien jugando. */
 export const KIOSK_LIMIT = { max: 30, windowMinutes: 10 };
@@ -82,6 +92,13 @@ export class KioskService {
     }
     const source = dto.source?.trim() || null;
     const texts = await this.clients.consentTexts(lang);
+    // Se guarda el texto que genera la API, y solo si es el mismo que el cliente vio al marcar la casilla.
+    if ((dto.smsConsent && dto.smsConsentText !== texts.sms) || (dto.emailConsent && dto.emailConsentText !== texts.email)) {
+      throw new ConflictException({
+        message: 'El texto del consentimiento cambió. Revíselo y vuelva a aceptar.',
+        code: CONSENT_CHANGED,
+      });
+    }
     const now = new Date();
 
     await this.prisma.$transaction(async (tx) => {
