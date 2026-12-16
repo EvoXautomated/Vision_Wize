@@ -21,6 +21,11 @@ export function TagBadge({ tag }: { tag: Pick<Tag, "name" | "color"> }) {
   return <span className={cn("inline-block max-w-full truncate rounded-full px-2 py-0.5 align-middle text-xs font-medium", TAG_COLORS[tag.color] ?? TAG_COLORS.slate)}>{tag.name}</span>
 }
 
+/** Ficha que el cliente creó en el iPad y que nadie del equipo ha confirmado todavía. */
+export function SelfRegisteredBadge() {
+  return <Badge variant="secondary">{useT().clients.detail.selfRegistered}</Badge>
+}
+
 export function ExamBadge({ nextExamDue }: { nextExamDue: string | null }) {
   const t = useT().common.exam
   const fmt = useFormat()

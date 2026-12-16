@@ -17,6 +17,11 @@ export const es = {
   deliveredToday: "Entregados hoy",
   noneYet: "Todavía ninguno.",
   pickerTitle: "¿Quién llegó?",
+  /** Quién se registró solo en el iPad hoy. */
+  registrations: {
+    title: "Se registraron hoy",
+    label: { created: "Nuevo", matched: "Ya era cliente", changes: "Cambios por confirmar", duplicate: "Posible duplicado" },
+  },
 }
 
 export const en: typeof es = {
@@ -36,4 +41,8 @@ export const en: typeof es = {
   deliveredToday: "Delivered today",
   noneYet: "None yet.",
   pickerTitle: "Who arrived?",
+  registrations: {
+    title: "Signed up today",
+    label: { created: "New", matched: "Existing client", changes: "Changes to confirm", duplicate: "Possible duplicate" },
+  },
 }

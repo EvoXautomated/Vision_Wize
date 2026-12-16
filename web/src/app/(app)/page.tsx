@@ -1,7 +1,7 @@
 "use client"
 
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
-import { ArrowRightIcon, CalendarCheckIcon, PhoneIcon, PlusIcon } from "lucide-react"
+import { ArrowRightIcon, CalendarCheckIcon, PhoneIcon, PlusIcon, TabletSmartphoneIcon } from "lucide-react"
 import Link from "next/link"
 import { useState } from "react"
 import { toast } from "sonner"
@@ -14,14 +14,17 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { useFormat, useT } from "@/i18n"
 import { api } from "@/lib/api"
 import { formatPhone } from "@/lib/format"
+import { registrationLabel } from "@/lib/registration"
 import { useSession } from "@/lib/session"
-import type { Appointment, Client, Settings, Visit, VisitStatus } from "@/lib/types"
+import type { Appointment, Client, Registration, Settings, Visit, VisitStatus } from "@/lib/types"
 
 interface Today {
   date: string
   visits: Visit[]
   appointments: Appointment[]
   pendingCalls: number
+  /** Registros del modo registro de todo el día, resueltos o no, del más antiguo al más reciente. */
+  registrations: (Registration & { client: { id: string; fullName: string } })[]
 }
 
 const COLUMNS: VisitStatus[] = ["reception", "exam", "sale", "ready"]
@@ -151,17 +154,40 @@ export default function TodayPage() {
             </ul>
           </CardContent>
         </Card>
-        <Card>
-          <CardHeader><CardTitle>{t.today.deliveredToday}</CardTitle></CardHeader>
-          <CardContent>
-            {data && !delivered.length && <p className="text-sm text-muted-foreground">{t.today.noneYet}</p>}
-            <ul className="grid gap-2">
-              {delivered.map((v) => (
-                <li key={v.id}><Link href={`/clientes/${v.client.id}`} className="hover:underline">{v.client.fullName}</Link></li>
-              ))}
-            </ul>
-          </CardContent>
-        </Card>
+        <div className="grid content-start gap-4">
+          {!!data?.registrations.length && (
+            <Card>
+              <CardHeader><CardTitle className="flex items-center gap-2"><TabletSmartphoneIcon aria-hidden className="size-4" /> {t.today.registrations.title}</CardTitle></CardHeader>
+              <CardContent>
+                <ul className="divide-y">
+                  {data.registrations.map((r) => {
+                    const label = registrationLabel(r)
+                    return (
+                      <li key={r.id}>
+                        <Link href={`/clientes/${r.client.id}`} className="flex min-h-11 items-center gap-3 py-2 hover:underline">
+                          <span className="shrink-0 text-sm text-muted-foreground tabular-nums">{fmt.time(r.createdAt)}</span>
+                          <span className="min-w-0 flex-1 truncate">{r.client.fullName}</span>
+                          <Badge variant={r.needsReview ? "default" : "outline"}>{t.today.registrations.label[label]}</Badge>
+                        </Link>
+                      </li>
+                    )
+                  })}
+                </ul>
+              </CardContent>
+            </Card>
+          )}
+          <Card>
+            <CardHeader><CardTitle>{t.today.deliveredToday}</CardTitle></CardHeader>
+            <CardContent>
+              {data && !delivered.length && <p className="text-sm text-muted-foreground">{t.today.noneYet}</p>}
+              <ul className="grid gap-2">
+                {delivered.map((v) => (
+                  <li key={v.id}><Link href={`/clientes/${v.client.id}`} className="hover:underline">{v.client.fullName}</Link></li>
+                ))}
+              </ul>
+            </CardContent>
+          </Card>
+        </div>
       </div>
 
       <ClientPicker
