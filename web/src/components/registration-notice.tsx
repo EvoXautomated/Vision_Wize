@@ -1,6 +1,6 @@
 "use client"
 
-import { useMutation, useQueryClient } from "@tanstack/react-query"
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
 import { CombineIcon, TriangleAlertIcon, UserCheckIcon, UsersIcon } from "lucide-react"
 import Link from "next/link"
 import { useRouter } from "next/navigation"
@@ -16,13 +16,14 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog"
+import { ConfirmButton } from "@/components/confirm-button"
 import { Button } from "@/components/ui/button"
 import { useT } from "@/i18n"
 import { api, ApiError } from "@/lib/api"
 import { formatPhone } from "@/lib/format"
-import { pendingRows, withdrawnConsents, type PendingRow } from "@/lib/registration"
+import { canDismiss, noticeKind, pendingRows, withdrawnConsents, type PendingRow } from "@/lib/registration"
 import { useSession } from "@/lib/session"
-import type { Client, Registration } from "@/lib/types"
+import type { Client, Family, Registration } from "@/lib/types"
 
 interface NoticeContextValue {
   client: Client
@@ -52,13 +53,16 @@ function RegistrationNoticeProvider({ client, registration, children }: { client
   return <NoticeContext value={{ client, registration, refresh, fail }}>{children}</NoticeContext>
 }
 
-/** Aviso abierto del autorregistro en la ficha: cambios por confirmar o posible duplicado. */
+const VARIANTS = { duplicate: Duplicate, changes: Changes, resubscribe: Resubscribe }
+
+/** Aviso abierto del autorregistro en la ficha: cambios por confirmar, posible duplicado o petición de volver a recibir mensajes. */
 export function RegistrationNotice({ client, children }: { client: Client; children?: ReactNode }) {
   const r = client.registration
   if (!r?.needsReview) return null
+  const Variant = VARIANTS[noticeKind(r)]
   return (
     <RegistrationNoticeProvider client={client} registration={r}>
-      {children ?? (r.outcome === "possible_duplicate" ? <Duplicate /> : <Changes />)}
+      {children ?? <Variant />}
     </RegistrationNoticeProvider>
   )
 }
@@ -119,10 +123,49 @@ function Changes() {
       {taken && <p role="alert" className="font-medium text-destructive">{t.taken}</p>}
       {can("clients.write") && (
         <Actions>
-          {taken
-            ? <Button size="lg" variant="destructive" disabled={busy} onClick={() => apply.mutate(true)}>{t.applyAnyway}</Button>
-            : <Button size="lg" disabled={busy} onClick={() => apply.mutate(false)}>{t.apply}</Button>}
-          <Button size="lg" variant="outline" disabled={busy} onClick={() => dismiss.mutate()}>{t.dismiss}</Button>
+          {taken ? (
+            <ConfirmButton
+              size="lg"
+              variant="destructive"
+              disabled={busy}
+              title={t.applyAnywayTitle}
+              description={t.applyAnywayBody}
+              confirmLabel={t.applyAnyway}
+              onConfirm={() => apply.mutate(true)}
+            >
+              {t.applyAnyway}
+            </ConfirmButton>
+          ) : (
+            <Button size="lg" disabled={busy} onClick={() => apply.mutate(false)}>{t.apply}</Button>
+          )}
+          {canDismiss(registration) && (
+            <Button size="lg" variant="outline" disabled={busy} onClick={() => dismiss.mutate()}>{t.dismiss}</Button>
+          )}
+        </Actions>
+      )}
+    </Frame>
+  )
+}
+
+/**
+ * Quiere volver a recibir mensajes pero su teléfono o correo está dado de baja.
+ * Aquí no se revierte la baja: «Entendido» solo cierra el aviso (la API lo cierra sin tocar la ficha).
+ */
+function Resubscribe() {
+  const { registration, refresh, fail } = useNotice()
+  const { can } = useSession()
+  const t = useT().clients.detail.notice
+  const close = useMutation({
+    mutationFn: () => api(`/self-registrations/${registration.id}/apply`, "POST", { force: false }),
+    onSuccess: refresh,
+    onError: fail,
+  })
+  return (
+    <Frame title={t.resubscribeTitle}>
+      <p className="text-muted-foreground">{t.resubscribeHelp}</p>
+      {can("clients.write") && (
+        <Actions>
+          <Button size="lg" variant="outline" disabled={close.isPending} onClick={() => close.mutate()}>{t.understood}</Button>
         </Actions>
       )}
     </Frame>
@@ -144,7 +187,13 @@ function Duplicate() {
   // Se conserva la ficha antigua: la nueva se une a ella.
   const merge = useMutation({
     mutationFn: (target: string) => api(`/clients/${target}/merge`, "POST", { sourceId: client.id }),
-    onSuccess: (_, target) => { toast.success(all.merged); router.replace(`/clientes/${target}`); refresh() },
+    // La ficha nueva deja de existir: se quita de la caché en vez de volver a pedirla.
+    onSuccess: (_, target) => {
+      toast.success(all.merged)
+      router.replace(`/clientes/${target}`)
+      qc.removeQueries({ queryKey: ["client", client.id] })
+      for (const queryKey of [["today"], ["clients"], ["client", target]]) qc.invalidateQueries({ queryKey })
+    },
     onError: fail,
   })
   const family = useMutation({
@@ -158,6 +207,9 @@ function Duplicate() {
     onError: fail,
   })
   const busy = merge.isPending || family.isPending || distinct.isPending
+  // La misma consulta que la tarjeta «Familia» de la ficha: si ya son familia, no se ofrece vincularlos.
+  const relatives = useQuery({ queryKey: ["client", client.id, "family"], queryFn: () => api<Family>(`/clients/${client.id}/family`) })
+  const sameFamily = !!other && !!relatives.data?.members.some((m) => m.id === other.id)
 
   if (!other) return <Frame title={t.duplicateHidden}><Rows /></Frame>
   return (
@@ -170,7 +222,7 @@ function Duplicate() {
         )}
         {can("clients.write") && (
           <>
-            <Button size="lg" variant="outline" disabled={busy} onClick={() => family.mutate(other.id)}><UsersIcon /> {t.family}</Button>
+            {!sameFamily && <Button size="lg" variant="outline" disabled={busy} onClick={() => family.mutate(other.id)}><UsersIcon /> {t.family}</Button>}
             <Button size="lg" variant="outline" disabled={busy} onClick={() => distinct.mutate()}><UserCheckIcon /> {t.distinct}</Button>
           </>
         )}
@@ -195,3 +247,4 @@ function Duplicate() {
 /** Variantes explícitas: `<RegistrationNotice client={c}><RegistrationNotice.Changes /></RegistrationNotice>`. */
 RegistrationNotice.Changes = Changes
 RegistrationNotice.Duplicate = Duplicate
+RegistrationNotice.Resubscribe = Resubscribe

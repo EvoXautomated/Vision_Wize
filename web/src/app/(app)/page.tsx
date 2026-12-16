@@ -164,7 +164,7 @@ export default function TodayPage() {
                     const label = registrationLabel(r)
                     return (
                       <li key={r.id}>
-                        <Link href={`/clientes/${r.client.id}`} className="flex min-h-11 items-center gap-3 py-2 hover:underline">
+                        <Link href={`/clientes/${r.client.id}`} aria-label={t.today.registrations.row(r.client.fullName, t.today.registrations.label[label])} className="flex min-h-11 items-center gap-3 py-2 hover:underline">
                           <span className="shrink-0 text-sm text-muted-foreground tabular-nums">{fmt.time(r.createdAt)}</span>
                           <span className="min-w-0 flex-1 truncate">{r.client.fullName}</span>
                           <Badge variant={r.needsReview ? "default" : "outline"}>{t.today.registrations.label[label]}</Badge>

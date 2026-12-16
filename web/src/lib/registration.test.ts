@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest"
-import { pendingRows, registrationLabel, withdrawnConsents } from "./registration"
+import { canDismiss, noticeKind, pendingRows, registrationLabel, withdrawnConsents } from "./registration"
 
 describe("registrationLabel", () => {
   it("una ficha nueva es «Nuevo»", () => {
@@ -15,6 +15,32 @@ describe("registrationLabel", () => {
   it("un posible duplicado abierto es «Posible duplicado» y, resuelto, «Nuevo»", () => {
     expect(registrationLabel({ outcome: "possible_duplicate", needsReview: true })).toBe("duplicate")
     expect(registrationLabel({ outcome: "possible_duplicate", needsReview: false })).toBe("created")
+  })
+})
+
+describe("noticeKind", () => {
+  it("un posible duplicado es siempre el aviso de duplicado", () => {
+    expect(noticeKind({ outcome: "possible_duplicate", pending: {} })).toBe("duplicate")
+    expect(noticeKind({ outcome: "possible_duplicate", pending: { resubscribe: true } })).toBe("duplicate")
+  })
+
+  it("si solo quiere volver a recibir mensajes, es el aviso de la baja", () => {
+    expect(noticeKind({ outcome: "created", pending: { resubscribe: true } })).toBe("resubscribe")
+    expect(noticeKind({ outcome: "matched", pending: { resubscribe: true } })).toBe("resubscribe")
+  })
+
+  it("con datos o consentimientos pendientes, es el aviso de cambios", () => {
+    expect(noticeKind({ outcome: "matched", pending: { phone: "17865551001" } })).toBe("changes")
+    expect(noticeKind({ outcome: "matched", pending: { email: "a@b.com", resubscribe: true } })).toBe("changes")
+    expect(noticeKind({ outcome: "matched", pending: { smsConsent: true } })).toBe("changes")
+  })
+})
+
+describe("canDismiss", () => {
+  it("solo se descartan los cambios de quien ya era cliente", () => {
+    expect(canDismiss({ outcome: "matched" })).toBe(true)
+    expect(canDismiss({ outcome: "created" })).toBe(false)
+    expect(canDismiss({ outcome: "possible_duplicate" })).toBe(false)
   })
 })
 

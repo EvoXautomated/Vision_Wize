@@ -13,6 +13,22 @@ export function registrationLabel(r: Pick<Registration, "outcome" | "needsReview
   return "created"
 }
 
+/** Qué aviso pinta la ficha. */
+export type NoticeKind = "duplicate" | "changes" | "resubscribe"
+
+/**
+ * Un posible duplicado se resuelve uniendo, vinculando o separando. Si lo único
+ * pendiente es volver a recibir mensajes, no hay nada que aplicar: solo se toma nota.
+ */
+export function noticeKind(r: Pick<Registration, "outcome" | "pending">): NoticeKind {
+  if (r.outcome === "possible_duplicate") return "duplicate"
+  const { resubscribe, ...rest } = r.pending
+  return resubscribe && !Object.values(rest).some(Boolean) ? "resubscribe" : "changes"
+}
+
+/** La API solo deja descartar los cambios de alguien que ya era cliente. */
+export const canDismiss = (r: Pick<Registration, "outcome">) => r.outcome === "matched"
+
 /** Una fila del aviso de cambios. */
 export type PendingRow =
   | { kind: "phone" | "email"; from: string | null; to: string }
