@@ -254,7 +254,7 @@ distinct(id: string, user: AuthUser): Promise<void>;
 
 Comportamiento:
 - **Confirmación:** `ClientsService.update` pone `confirmedAt = now` si la ficha tiene `selfRegisteredAt` y `confirmedAt` vacío. `VisitsService.create` hace lo mismo sobre el cliente.
-- **`apply`:** el registro debe estar abierto y su ficha visible para el usuario (404 si no). Llama a `ClientsService.update` con `phone`/`email` de `pending` y el `force` recibido (así hereda el 409 «Ese teléfono o correo ya es de otro cliente», con sus `duplicates`, y su salida con `force`); después guarda los consentimientos pendientes con `at` y `text` originales y origen `kiosk`. `resubscribe` no cambia nada en la ficha: aplicar solo cierra el aviso (el personal gestiona la baja en la ficha). Cierra con `resolution: 'applied'`, `needsReview: false`.
+- **`apply`:** el registro debe estar abierto y su ficha visible para el usuario (404 si no). Llama a `ClientsService.update` con `phone`/`email` de `pending` y el `force` recibido (así hereda el 409 «Ese teléfono o correo ya es de otro cliente», con sus `duplicates`, y su salida con `force`); después, por cada canal que cambia: si `pending` trae su consentimiento, lo guarda con `at` y `text` originales y origen `kiosk` (sustituyendo al que hubiera); si no lo trae y la ficha tenía consentimiento para el dato anterior, lo retira (fecha, texto y origen a nulo) y lo anota en la auditoría. `resubscribe` no cambia nada en la ficha: aplicar solo cierra el aviso (el personal gestiona la baja en la ficha). Cierra con `resolution: 'applied'`, `needsReview: false`.
 - **`dismiss`:** solo para `matched`; cierra con `dismissed` sin tocar la ficha. **`distinct`:** solo para `possible_duplicate`; cierra con `distinct`. Fuera de su caso → 400 «Este aviso no admite esa acción».
 - **Unir fichas (`ClientsService.merge`):** dentro de su transacción, pasar los `SelfRegistration` de la ficha absorbida a la que queda y cerrar con `merged` los abiertos `possible_duplicate` de cualquiera de las dos cuyo `duplicateOfId`/`clientId` sea la otra.
 - **Vincular como familia (`linkFamily`):** cerrar con `family` los `possible_duplicate` abiertos entre esas dos fichas.
@@ -267,6 +267,7 @@ Comportamiento:
   - `la ficha dice que está sin confirmar hasta que el equipo la toca`: `selfRegistered: true`; tras `PATCH` de recepción → `false`. Otra ficha: tras `POST /visits` → `false`.
   - `aplicar los cambios cambia el teléfono y guarda el consentimiento con su fecha original`: tras `apply`, `phone` = B, `smsConsentSource: 'kiosk'`, `smsConsentAt` = `pending.smsConsent.at`, `registration: null`, auditoría `registration` con `actorId` de recepción.
   - `aplicar un teléfono que ya es de otro cliente da 409 y deja el aviso abierto`; repetido con `{ force: true }` → 204, teléfono cambiado y aviso cerrado.
+  - `aplicar un teléfono nuevo sin consentimiento retira el que había para el anterior`: ficha con SMS aceptado y teléfono A; registro con teléfono B sin marcar la casilla; tras `apply`, `phone` = B y `smsConsentAt`, `smsConsentText`, `smsConsentSource` nulos.
   - `descartar pierde el consentimiento que viajaba con el cambio`: tras `dismiss`, `smsConsentAt` sigue nulo.
   - `cuando ana abre la visita de un autorregistrado sin vendedora, la ficha pasa a ser suya`: `seller.id` = ana y `luz` recibe 404.
   - `descartar cierra el aviso sin tocar la ficha`.
@@ -370,7 +371,7 @@ Reglas:
 Textos:
 - «Hoy»: sección «Se registraron hoy»; etiquetas «Nuevo», «Ya era cliente», «Cambios por confirmar», «Posible duplicado»; vacío: no se pinta la sección.
 - Ficha: etiqueta «Autorregistro · sin confirmar».
-- Aviso de cambios: «El cliente escribió datos distintos al registrarse»; filas «Teléfono: {actual} → {nuevo}», «Correo: {actual} → {nuevo}», «Aceptó recibir mensajes de texto», «Aceptó recibir correos», «Quiere volver a recibir mensajes»; botones «Aplicar cambios» y «Descartar». Si aplicar da 409: «Ese teléfono o correo ya es de otro cliente» con el botón «Aplicar de todos modos» (`force: true`).
+- Aviso de cambios: «El cliente escribió datos distintos al registrarse»; filas «Teléfono: {actual} → {nuevo}», «Correo: {actual} → {nuevo}», «Aceptó recibir mensajes de texto», «Aceptó recibir correos», «Quiere volver a recibir mensajes»; si cambia el teléfono (o el correo) sin consentimiento nuevo y la ficha tenía uno: «Al aplicar se retira el consentimiento de SMS: era para el número anterior» (o «… de correo: era para el correo anterior»); botones «Aplicar cambios» y «Descartar». Si aplicar da 409: «Ese teléfono o correo ya es de otro cliente» con el botón «Aplicar de todos modos» (`force: true`).
 - Aviso de duplicado: «Puede ser la misma persona que {nombre}»; botones «Unir fichas» (solo con `can("clients.merge")`), «Vincular como familia» y «Son personas distintas».
 - «Clientes»: filtro «Por revisar» (`review=1`) junto a los filtros existentes.
 
