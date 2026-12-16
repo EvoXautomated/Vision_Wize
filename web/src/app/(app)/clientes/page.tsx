@@ -88,20 +88,21 @@ export default function ClientsPage() {
         </div>
       </div>
 
-      <div className="grid gap-2 sm:grid-cols-[1fr_auto_auto_auto]">
-        <div className="relative">
+      {/* En vertical el buscador ocupa su fila y los filtros van debajo; en horizontal, todo en una. */}
+      <div className="grid gap-2 sm:grid-cols-3 lg:grid-cols-[1fr_auto_auto_auto]">
+        <div className="relative sm:col-span-3 lg:col-span-1">
           <SearchIcon aria-hidden className="absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground" />
           <Input type="search" name="q" autoComplete="off" aria-label={t.searchLabel} className="pl-9" placeholder={t.searchPlaceholder} value={q} onChange={(e) => setQ(e.target.value)} />
         </div>
         <SelectField
-          className="sm:w-48"
+          className="lg:w-48"
           value={tag}
           aria-label={t.tagFilter}
           onValueChange={filter("etiqueta")}
           options={[{ value: "", label: t.allTags }, ...(tags.data ?? []).map((tg) => ({ value: tg.name, label: `${tg.name} (${tg.clients})` }))]}
         />
         <SelectField
-          className="sm:w-52"
+          className="lg:w-52"
           value={exam}
           aria-label={t.examFilter}
           onValueChange={filter("revision")}
@@ -109,7 +110,7 @@ export default function ClientsPage() {
         />
         {can("clients.readAll") && sellers.length > 0 && (
           <SelectField
-            className="sm:w-52"
+            className="lg:w-52"
             value={sellerId}
             aria-label={t.sellerFilter}
             onValueChange={filter("vendedora")}
