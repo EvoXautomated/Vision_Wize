@@ -100,6 +100,7 @@ enum ConsentSource {
   edit // al editar su ficha
   import // en una importación
   web // en el sitio web (Fase 3)
+  kiosk // en el iPad de la tienda, por el propio cliente
 }
 
 model Client {
@@ -121,27 +122,30 @@ model Client {
   emailConsentAt     DateTime?
   emailConsentText   String?
   emailConsentSource ConsentSource?
-  unsubscribedAt DateTime? // baja de todos los mensajes de marketing
-  sellerId       String?
-  seller         User?     @relation("ClientSeller", fields: [sellerId], references: [id])
-  priorExamAt    DateTime? @db.Date // examen anterior al sistema (importado o anotado a mano)
-  lastExamAt     DateTime? @db.Date // el más reciente entre priorExamAt y sus visitas
-  nextExamDue    DateTime? @db.Date // lastExamAt + meses de revisión (se recalcula)
-  firstVisitAt   DateTime?
-  source         String? // cómo nos conoció
-  extra          Json      @default("{}") // campos propios de la óptica
-  mergedIntoId   String? // ficha unida a otra: se oculta y redirige
-  familyId       String? // grupo familiar
-  family         Family?   @relation(fields: [familyId], references: [id])
-  deletedAt      DateTime?
-  createdAt      DateTime  @default(now())
-  updatedAt      DateTime  @updatedAt
+  unsubscribedAt     DateTime? // baja de todos los mensajes de marketing
+  sellerId           String?
+  seller             User?          @relation("ClientSeller", fields: [sellerId], references: [id])
+  priorExamAt        DateTime?      @db.Date // examen anterior al sistema (importado o anotado a mano)
+  lastExamAt         DateTime?      @db.Date // el más reciente entre priorExamAt y sus visitas
+  nextExamDue        DateTime?      @db.Date // lastExamAt + meses de revisión (se recalcula)
+  firstVisitAt       DateTime?
+  source             String? // cómo nos conoció
+  extra              Json           @default("{}") // campos propios de la óptica
+  mergedIntoId       String? // ficha unida a otra: se oculta y redirige
+  familyId           String? // grupo familiar
+  family             Family?        @relation(fields: [familyId], references: [id])
+  selfRegisteredAt   DateTime? // alta hecha por el propio cliente en el iPad
+  confirmedAt        DateTime? // cuándo el equipo revisó la ficha autorregistrada
+  deletedAt          DateTime?
+  createdAt          DateTime       @default(now())
+  updatedAt          DateTime       @updatedAt
 
-  tags         ClientTag[]
-  notes        Note[]
-  visits       Visit[]
-  appointments Appointment[]
-  messages     Message[]
+  tags          ClientTag[]
+  notes         Note[]
+  visits        Visit[]
+  appointments  Appointment[]
+  messages      Message[]
+  registrations SelfRegistration[]
 
   @@index([phone])
   @@index([email])
@@ -353,5 +357,41 @@ model AuditLog {
   createdAt DateTime @default(now())
 
   @@index([entity, entityId, createdAt])
+  @@index([createdAt])
+}
+
+enum RegistrationOutcome {
+  created
+  matched
+  possible_duplicate
+}
+
+enum RegistrationResolution {
+  applied
+  dismissed
+  merged
+  family
+  distinct
+}
+
+/// Cada envío del modo registro (autorregistro del cliente en el iPad).
+model SelfRegistration {
+  id            String                  @id @default(uuid())
+  clientId      String
+  client        Client                  @relation(fields: [clientId], references: [id])
+  deviceId      String?
+  lang          String                  @default("es")
+  outcome       RegistrationOutcome
+  duplicateOfId String? // ficha candidata, en possible_duplicate
+  pending       Json                    @default("{}") // PendingChanges
+  needsReview   Boolean                 @default(false) // aviso abierto
+  resolvedAt    DateTime?
+  resolvedById  String?
+  resolution    RegistrationResolution?
+  createdAt     DateTime                @default(now())
+
+  @@index([clientId, createdAt])
+  @@index([deviceId, createdAt])
+  @@index([needsReview])
   @@index([createdAt])
 }
