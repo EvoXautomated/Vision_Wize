@@ -256,3 +256,16 @@ test("Intro salta al campo siguiente y en el último cierra el teclado sin envia
   await expect(page.getByLabel("Apellidos", { exact: true })).not.toBeFocused()
   await expect(page.getByRole("heading", { name: "¿Cómo se llama?" })).toBeVisible()
 })
+
+test("si el envío falla en «Un par de cosas más», el mensaje aparece sin mover la tarjeta", async ({ page }) => {
+  await page.route("**/kiosk/registrations", (route) => route.fulfill({ status: 500, contentType: "application/json", body: "{}" }))
+  await enterKiosk(page)
+  await fillForm(page, someone())
+  const card = page.locator("section").filter({ has: page.getByRole("heading", { name: "Un par de cosas más", level: 1 }) })
+  // La pantalla termina de entrar (stageIn) antes de medir.
+  await page.evaluate(() => Promise.all(document.getAnimations().map((a) => a.finished)))
+  const before = await card.boundingBox()
+  await page.getByRole("button", { name: "Terminar registro" }).click()
+  await expect(card.getByRole("alert").filter({ hasText: /\S/ })).toBeVisible()
+  expect(await card.boundingBox()).toEqual(before)
+})

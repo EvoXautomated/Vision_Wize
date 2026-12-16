@@ -123,8 +123,8 @@ export const StepBarContext = createContext<HTMLElement | null>(null)
 
 /**
  * Las acciones de una pantalla. El error del envío (si la API rechazó algo, se ve en
- * la pantalla a la que se volvió) queda al pie de la tarjeta, sin ocupar sitio mientras
- * está vacío: los botones no están debajo, así que nada salta. Los botones, secundario a
+ * la pantalla a la que se volvió) queda al pie de la tarjeta, con su hueco siempre
+ * reservado: la tarjeta no crece ni se mueve al aparecer. Los botones, secundario a
  * la izquierda y principal a la derecha, van a la barra acoplada al pie de la pantalla,
  * que sigue a la vista con el teclado abierto.
  */
@@ -133,7 +133,7 @@ export function StepActions({ children }: { children: React.ReactNode }) {
   const bar = use(StepBarContext)
   return (
     <>
-      <p role="alert" className="text-lg leading-6 text-destructive empty:-mt-6">{state.saveError}</p>
+      <p role="alert" className="min-h-6 text-lg leading-6 text-destructive">{state.saveError}</p>
       {bar && createPortal(children, bar)}
     </>
   )
