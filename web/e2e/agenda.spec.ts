@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test"
-import { dialog, login, openClient, openSection, registerClient, shopClock, stamp, TEAM, toast } from "./helpers"
+import { choose, clockOption, dialog, login, openClient, openSection, pickDate, registerClient, shopClock, stamp, TEAM, toast } from "./helpers"
 
 test("recepción agenda una cita, la confirma, la mueve y la cancela", async ({ page }) => {
   const s = stamp()
@@ -16,8 +16,8 @@ test("recepción agenda una cita, la confirma, la mueve y la cancela", async ({ 
   const picker = dialog(page, "¿Para quién es la cita?")
   await picker.getByRole("searchbox", { name: "Buscar cliente" }).fill(`Agenda${s}`)
   await picker.getByRole("button", { name: fullName }).click()
-  await fresh.getByLabel("Día").fill(shopClock(1).date)
-  await fresh.getByLabel("Hora").fill("16:30")
+  await pickDate(fresh.getByLabel("Día"), shopClock(1).date)
+  await choose(fresh.getByLabel("Hora"), clockOption("16:30"))
   await fresh.getByLabel("Notas").fill("Primera vez")
   await fresh.getByRole("button", { name: "Agendar", exact: true }).click()
   await expect(toast(page, "Cita agendada. Se envió la confirmación.")).toBeVisible()
@@ -31,7 +31,7 @@ test("recepción agenda una cita, la confirma, la mueve y la cancela", async ({ 
   await expect(card).toContainText("Confirmada")
 
   await card.click()
-  await dialog(page, "Cita").getByLabel("Hora").fill("17:15")
+  await choose(dialog(page, "Cita").getByLabel("Hora"), clockOption("17:15"))
   await dialog(page, "Cita").getByRole("button", { name: "Guardar" }).click()
   await expect(toast(page, "Cita actualizada")).toBeVisible()
   await expect(card).toContainText("5:15")
@@ -58,7 +58,8 @@ test("una cita de hoy sale en «Hoy» y se puede marcar que no vino", async ({ p
   await page.getByRole("button", { name: "Agendar", exact: true }).click()
   const fresh = dialog(page, "Agendar cita")
   await expect(fresh.getByText(fullName)).toBeVisible()
-  await fresh.getByLabel("Hora").fill(shopClock().time)
+  // Para hoy ya viene puesto el siguiente cuarto de hora.
+  await expect(fresh.getByLabel("Día")).toContainText(String(Number(shopClock().date.slice(-2))))
   await fresh.getByRole("button", { name: "Agendar", exact: true }).click()
   await expect(toast(page, "Cita agendada. Se envió la confirmación.")).toBeVisible()
 
