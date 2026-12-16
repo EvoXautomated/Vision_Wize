@@ -27,7 +27,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   const calls = useQuery({
     queryKey: ["calls"],
     queryFn: () => api<CallItem[]>("/calls"),
-    enabled: !!user && !kiosk,
+    enabled: !!user && kiosk === false,
     refetchInterval: 60_000,
   })
 
@@ -36,10 +36,11 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   }, [kiosk, router])
 
   useEffect(() => {
-    if (!kiosk && !loading && !user && !offline) router.replace("/login")
+    if (kiosk === false && !loading && !user && !offline) router.replace("/login")
   }, [kiosk, loading, user, offline, router])
 
-  if (kiosk) return null
+  // Sin leer la marca (hidratación) o en modo registro no se pinta nada.
+  if (kiosk !== false) return null
 
   if (!user && offline && !loading) {
     return (

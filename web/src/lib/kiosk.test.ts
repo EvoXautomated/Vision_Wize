@@ -32,3 +32,15 @@ describe("kioskStore", () => {
     expect(kioskStore.get()).toBe(false)
   })
 })
+
+describe("kioskStore con el almacenamiento roto", () => {
+  it("no lanza si localStorage falla", () => {
+    const boom = () => {
+      throw new Error("denegado")
+    }
+    vi.stubGlobal("localStorage", { getItem: boom, setItem: boom, removeItem: boom })
+    expect(kioskStore.get()).toBe(false)
+    expect(() => kioskStore.set()).not.toThrow()
+    expect(() => kioskStore.clear()).not.toThrow()
+  })
+})

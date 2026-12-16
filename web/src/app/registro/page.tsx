@@ -16,10 +16,10 @@ export default function RegistroPage() {
   const kiosk = useKiosk()
 
   useEffect(() => {
-    if (!kiosk && !loading) router.replace(user ? "/" : "/login")
+    if (kiosk === false && !loading) router.replace(user ? "/" : "/login")
   }, [kiosk, loading, user, router])
 
-  if (!kiosk) return null
+  if (kiosk !== true) return null
 
   return (
     <main className="flex min-h-dvh flex-col items-center gap-8 p-6">
