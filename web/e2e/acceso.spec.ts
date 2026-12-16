@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test"
-import { chooseAndPin, login, TEAM } from "./helpers"
+import { chooseAndPin, login, openSection, TEAM } from "./helpers"
 
 test("un dispositivo sin autorizar no ve al equipo y pide un código", async ({ browser }) => {
   const context = await browser.newContext({ storageState: undefined })
@@ -37,4 +37,20 @@ test("la web envía las cabeceras de seguridad", async ({ request }) => {
   expect(headers["x-content-type-options"]).toBe("nosniff")
   expect(headers["strict-transport-security"]).toContain("max-age=")
   expect(headers["x-powered-by"]).toBeUndefined()
+})
+
+test("el aviso de PIN débil va bajo la cabecera, no tapa el contenido y se cierra", async ({ page }) => {
+  await login(page, TEAM.owner)
+  const notice = page.getByRole("status").filter({ hasText: "Tu PIN es muy fácil de adivinar" })
+  await expect(notice).toBeVisible()
+  // La franja acaba donde empieza el contenido: lo empuja en vez de flotar encima.
+  const bar = (await notice.boundingBox())!
+  const main = (await page.getByRole("main").boundingBox())!
+  expect(bar.y + bar.height).toBeLessThanOrEqual(main.y + 1)
+
+  // Sigue ahí al cambiar de sección, hasta que se cierra.
+  await openSection(page, "Clientes")
+  await expect(notice).toBeVisible()
+  await notice.getByRole("button", { name: "Cerrar" }).click()
+  await expect(notice).toHaveCount(0)
 })

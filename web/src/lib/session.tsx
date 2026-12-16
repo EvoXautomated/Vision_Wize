@@ -1,8 +1,6 @@
 "use client"
 
-import { toast } from "sonner"
 import { createContext, use, useCallback, useEffect, useState } from "react"
-import { currentMessages } from "@/i18n"
 import { api, ApiError, deviceStore, tokenStore } from "./api"
 import type { User } from "./types"
 
@@ -14,6 +12,9 @@ interface SessionValue {
   offline: boolean
   retry: () => void
   can: (perm: string) => boolean
+  /** El PIN con el que se acaba de entrar es fácil de adivinar; el aviso se puede cerrar. */
+  weakPin: boolean
+  dismissWeakPin: () => void
   login: (userId: string, pin: string) => Promise<void>
   logout: () => Promise<void>
 }
@@ -27,6 +28,7 @@ export function SessionProvider({ children }: { children: React.ReactNode }) {
   const [loading, setLoading] = useState(() => typeof window !== "undefined" && !!tokenStore.get())
 
   const [offline, setOffline] = useState(false)
+  const [weakPin, setWeakPin] = useState(false)
   const [attempt, setAttempt] = useState(0)
 
   useEffect(() => {
@@ -57,8 +59,8 @@ export function SessionProvider({ children }: { children: React.ReactNode }) {
     tokenStore.set(r.token)
     setUser(r.user)
     setGrants(r.grants)
-    // Abajo y con botón de cerrar: arriba taparía la navegación durante diez segundos.
-    if (r.weakPin) toast.warning(currentMessages().common.weakPin, { duration: 10_000, position: "bottom-center", closeButton: true })
+    // El aviso va en una franja bajo la cabecera (AppShell): un aviso flotante taparía la navegación o el contenido.
+    setWeakPin(!!r.weakPin)
   }, [])
 
   const logout = useCallback(async () => {
@@ -66,12 +68,15 @@ export function SessionProvider({ children }: { children: React.ReactNode }) {
     tokenStore.clear()
     setUser(null)
     setGrants([])
+    setWeakPin(false)
   }, [])
+
+  const dismissWeakPin = useCallback(() => setWeakPin(false), [])
 
   const can = useCallback((perm: string) => user?.role === "owner" || grants.includes(perm), [user, grants])
 
   return (
-    <SessionContext.Provider value={{ user, grants, loading, offline, retry, can, login, logout }}>{children}</SessionContext.Provider>
+    <SessionContext.Provider value={{ user, grants, loading, offline, retry, can, weakPin, dismissWeakPin, login, logout }}>{children}</SessionContext.Provider>
   )
 }
 

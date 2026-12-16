@@ -1,7 +1,7 @@
 "use client"
 
 import { useQuery } from "@tanstack/react-query"
-import { BarChart3Icon, CalendarDaysIcon, ChevronDownIcon, LogOutIcon, MegaphoneIcon, PhoneIcon, SettingsIcon, SunIcon, UsersIcon, WifiOffIcon } from "lucide-react"
+import { BarChart3Icon, CalendarDaysIcon, ChevronDownIcon, LogOutIcon, MegaphoneIcon, PhoneIcon, SettingsIcon, SunIcon, TriangleAlertIcon, UsersIcon, WifiOffIcon, XIcon } from "lucide-react"
 import Link from "next/link"
 import { usePathname, useRouter } from "next/navigation"
 import { useEffect } from "react"
@@ -97,7 +97,31 @@ export function AppShell({ children }: { children: React.ReactNode }) {
           <UserMenu />
         </div>
       </header>
+      <WeakPinNotice />
       <main key={path} className="mx-auto w-full max-w-6xl flex-1 animate-in px-4 pt-6 pb-16 duration-300 fade-in-0 slide-in-from-bottom-1 sm:px-6">{children}</main>
+    </div>
+  )
+}
+
+/** Franja bajo la cabecera: empuja el contenido en vez de taparlo y se queda hasta que se cierra. */
+function WeakPinNotice() {
+  const t = useT()
+  const { weakPin, dismissWeakPin } = useSession()
+  if (!weakPin) return null
+  return (
+    <div role="status" className="animate-in border-b border-warning/40 bg-warning/10 duration-300 ease-out-soft fade-in-0 slide-in-from-top-1">
+      <div className="mx-auto flex max-w-6xl items-center gap-3 py-1 pr-2 pl-4 text-sm sm:pr-4 sm:pl-6">
+        <TriangleAlertIcon aria-hidden className="size-4 shrink-0 text-warning" />
+        <p className="min-w-0 flex-1 py-2">{t.common.weakPin}</p>
+        <button
+          type="button"
+          aria-label={t.common.close}
+          onClick={dismissWeakPin}
+          className="flex size-11 shrink-0 items-center justify-center rounded-xl text-muted-foreground outline-none transition-[background-color,color,scale] duration-150 hover:bg-warning/15 hover:text-foreground focus-visible:ring-3 focus-visible:ring-ring/50 active:scale-95"
+        >
+          <XIcon aria-hidden className="size-4" />
+        </button>
+      </div>
     </div>
   )
 }
