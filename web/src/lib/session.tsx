@@ -2,6 +2,7 @@
 
 import { createContext, use, useCallback, useEffect, useState } from "react"
 import { api, ApiError, deviceStore, tokenStore } from "./api"
+import { kioskStore } from "./kiosk"
 import type { User } from "./types"
 
 interface SessionValue {
@@ -17,6 +18,8 @@ interface SessionValue {
   dismissWeakPin: () => void
   login: (userId: string, pin: string) => Promise<void>
   logout: () => Promise<void>
+  /** Cierra la sesión y deja el iPad en modo registro. */
+  enterKiosk: () => Promise<void>
 }
 
 const SessionContext = createContext<SessionValue | null>(null)
@@ -57,6 +60,7 @@ export function SessionProvider({ children }: { children: React.ReactNode }) {
     // Instalación nueva: el primer PIN correcto autoriza este dispositivo.
     if (r.deviceToken) deviceStore.set(r.deviceToken)
     tokenStore.set(r.token)
+    kioskStore.clear()
     setUser(r.user)
     setGrants(r.grants)
     // El aviso va en una franja bajo la cabecera (AppShell): un aviso flotante taparía la navegación o el contenido.
@@ -71,12 +75,17 @@ export function SessionProvider({ children }: { children: React.ReactNode }) {
     setWeakPin(false)
   }, [])
 
+  const enterKiosk = useCallback(async () => {
+    await logout()
+    kioskStore.set()
+  }, [logout])
+
   const dismissWeakPin = useCallback(() => setWeakPin(false), [])
 
   const can = useCallback((perm: string) => user?.role === "owner" || grants.includes(perm), [user, grants])
 
   return (
-    <SessionContext.Provider value={{ user, grants, loading, offline, retry, can, weakPin, dismissWeakPin, login, logout }}>{children}</SessionContext.Provider>
+    <SessionContext.Provider value={{ user, grants, loading, offline, retry, can, weakPin, dismissWeakPin, login, logout, enterKiosk }}>{children}</SessionContext.Provider>
   )
 }
 

@@ -13,6 +13,7 @@ import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { useT } from "@/i18n"
 import { api, ApiError, deviceStore } from "@/lib/api"
+import { useKiosk } from "@/lib/kiosk"
 import { useSession } from "@/lib/session"
 import type { User } from "@/lib/types"
 
@@ -26,6 +27,7 @@ export default function LoginPage() {
   const [pin, setPin] = useState("")
   const [error, setError] = useState("")
   const [busy, setBusy] = useState(false)
+  const kiosk = useKiosk()
 
   useEffect(() => {
     if (user) router.replace("/")
@@ -89,6 +91,11 @@ export default function LoginPage() {
         )}
       </div>
       <footer className="flex flex-wrap items-center justify-center gap-3">
+        {kiosk && (
+          <Button variant="outline" size="lg" onClick={() => router.push("/registro")}>
+            <ArrowLeftIcon aria-hidden /> {t.kiosk.backToSignup}
+          </Button>
+        )}
         <div className="w-96 max-w-full"><ThemeSwitch /></div>
         <div className="w-52 max-w-full"><LanguageSwitch /></div>
       </footer>

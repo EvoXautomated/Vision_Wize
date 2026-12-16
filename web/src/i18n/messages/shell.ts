@@ -5,6 +5,8 @@ export const es = {
   pendingCalls: (n: number) => `${n} por llamar`,
   userMenu: "Menú de usuario",
   switchUser: "Cambiar de usuario",
+  kioskMode: "Modo registro",
+  kioskHint: "Cierra su sesión y deja el iPad listo para que el cliente se registre.",
   offline: { title: "Sin conexión con el servidor", body: "Revisa el wifi del iPad. Tu sesión sigue abierta." },
   appearance: {
     title: "Apariencia",
@@ -25,6 +27,8 @@ export const en: typeof es = {
   pendingCalls: (n) => `${n} to call`,
   userMenu: "User menu",
   switchUser: "Switch user",
+  kioskMode: "Sign-up mode",
+  kioskHint: "Signs you out and leaves the iPad ready for the customer to sign up.",
   offline: { title: "Can’t reach the server", body: "Check the iPad’s Wi-Fi. You’re still signed in." },
   appearance: {
     title: "Appearance",
