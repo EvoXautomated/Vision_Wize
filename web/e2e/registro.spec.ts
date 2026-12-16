@@ -3,25 +3,28 @@ import { enterKiosk, login, openClient, openSection, registerClient, stamp, TEAM
 
 /*
  * Modo registro: el cliente se registra solo en el iPad. La API limita el
- * quiosco a 30 registros por dispositivo cada 10 minutos: aquí hay cuatro.
+ * quiosco a 30 registros por dispositivo cada 10 minutos: aquí hay cinco.
  */
 
-/** Rellena «Sus datos» y pasa a «Avisos y privacidad». */
-async function fillDetails(page: Page, data: { firstName: string; lastName: string; phone: string }) {
-  await page.getByRole("button", { name: "Comenzar" }).click()
-  await expect(page.getByRole("heading", { name: "Sus datos", level: 1 })).toBeVisible()
-  await expect(page.getByText("Paso 1 de 2")).toBeVisible()
+/** Elige español y rellena las dos primeras pantallas hasta «Un par de cosas más». */
+async function fillForm(page: Page, data: { firstName: string; lastName: string; phone: string; email?: string }) {
+  await page.getByRole("button", { name: "Continuar en español" }).click()
+  await expect(page.getByRole("heading", { name: "¿Cómo se llama?", level: 1 })).toBeVisible()
+  await expect(page.getByRole("progressbar", { name: "Paso 1 de 3" })).toBeVisible()
   await page.getByLabel("Nombre", { exact: true }).fill(data.firstName)
   await page.getByLabel("Apellidos", { exact: true }).fill(data.lastName)
-  await page.getByLabel("Teléfono móvil").fill(data.phone)
   await page.getByRole("button", { name: "Continuar" }).click()
-  await expect(page.getByRole("heading", { name: "Avisos y privacidad", level: 1 })).toBeVisible()
-  await expect(page.getByText("Paso 2 de 2")).toBeVisible()
+  await expect(page.getByRole("heading", { name: "¿Cómo le avisamos?", level: 1 })).toBeVisible()
+  await page.getByLabel("Teléfono móvil").fill(data.phone)
+  if (data.email) await page.getByLabel("Correo", { exact: true }).fill(data.email)
+  await page.getByRole("button", { name: "Continuar" }).click()
+  await expect(page.getByRole("heading", { name: "Un par de cosas más", level: 1 })).toBeVisible()
+  await expect(page.getByRole("progressbar", { name: "Paso 3 de 3" })).toBeVisible()
 }
 
-/** Los dos pasos completos, con el SMS aceptado, hasta «Gracias». */
-async function signUp(page: Page, data: { firstName: string; lastName: string; phone: string }) {
-  await fillDetails(page, data)
+/** Las tres pantallas completas, con el SMS aceptado, hasta «Gracias». */
+async function signUp(page: Page, data: { firstName: string; lastName: string; phone: string; email?: string }) {
+  await fillForm(page, data)
   await page.getByRole("checkbox", { name: "Quiero recibir mensajes de texto" }).click()
   await expect(page.getByRole("checkbox", { name: "Quiero recibir mensajes de texto" })).toBeChecked()
   await page.getByRole("button", { name: "Terminar registro" }).click()
@@ -43,7 +46,7 @@ test("recepción activa el modo registro y la app deja de ser alcanzable sin PIN
   await expect(page).toHaveURL(/\/registro$/)
   await page.reload()
   await expect(page).toHaveURL(/\/registro$/)
-  await expect(page.getByRole("button", { name: "Comenzar" })).toBeVisible()
+  await expect(page.getByRole("button", { name: "Continuar en español" })).toBeVisible()
   expect(await page.evaluate(() => localStorage.getItem("optica.token"))).toBeNull()
 })
 
@@ -98,15 +101,7 @@ test("al unir un duplicado con otro teléfono, el número nuevo y su consentimie
   await expect(page).toHaveURL(/\/registro$/)
 
   // Mismo correo, otro nombre y otro teléfono: posible duplicado.
-  await page.getByRole("button", { name: "Comenzar" }).click()
-  await page.getByLabel("Nombre", { exact: true }).fill("Nueva")
-  await page.getByLabel("Apellidos", { exact: true }).fill(lastName)
-  await page.getByLabel("Teléfono móvil").fill(`786${n}`)
-  await page.getByLabel("Correo", { exact: true }).fill(email)
-  await page.getByRole("button", { name: "Continuar" }).click()
-  await page.getByRole("checkbox", { name: "Quiero recibir mensajes de texto" }).click()
-  await page.getByRole("button", { name: "Terminar registro" }).click()
-  await expect(page.getByRole("heading", { name: "Gracias, Nueva." })).toBeVisible()
+  await signUp(page, { firstName: "Nueva", lastName, phone: `786${n}`, email })
 
   await page.getByRole("button", { name: "Personal" }).click()
   await login(page, TEAM.reception)
@@ -128,7 +123,7 @@ test("al unir un duplicado con otro teléfono, el número nuevo y su consentimie
 
 test("si el texto legal cambió mientras tanto, se pide aceptar de nuevo", async ({ page }) => {
   await enterKiosk(page)
-  await fillDetails(page, someone())
+  await fillForm(page, someone())
   const sms = page.getByRole("checkbox", { name: "Quiero recibir mensajes de texto" })
   await sms.click()
   // La API contesta una vez que el texto que vio el cliente ya no es el vigente.
@@ -143,14 +138,14 @@ test("si el texto legal cambió mientras tanto, se pide aceptar de nuevo", async
   await config
   expect(sent.smsConsentText).toMatch(/^Acepto recibir mensajes de texto/)
   await expect(page.getByRole("alert").filter({ hasText: message })).toBeVisible()
-  await expect(page.getByRole("heading", { name: "Avisos y privacidad", level: 1 })).toBeVisible()
+  await expect(page.getByRole("heading", { name: "Un par de cosas más", level: 1 })).toBeVisible()
   await expect(sms).not.toBeChecked()
 })
 
 test("la pantalla se vacía por inactividad", async ({ page }) => {
   await page.clock.install()
   await enterKiosk(page)
-  await page.getByRole("button", { name: "Comenzar" }).click()
+  await page.getByRole("button", { name: "Continuar en español" }).click()
   await page.getByLabel("Nombre", { exact: true }).fill("Lucía")
 
   await page.clock.runFor(60_000)
@@ -160,7 +155,7 @@ test("la pantalla se vacía por inactividad", async ({ page }) => {
 
   await page.clock.runFor(15_000)
   await expect(idle).toHaveCount(0)
-  await page.getByRole("button", { name: "Comenzar" }).click()
+  await page.getByRole("button", { name: "Continuar en español" }).click()
   await expect(page.getByLabel("Nombre", { exact: true })).toHaveValue("")
 })
 
@@ -170,7 +165,7 @@ test("sin dispositivo autorizado el registro no carga", async ({ browser }) => {
   const page = await context.newPage()
   await page.goto("/registro")
   await expect(page.getByRole("alert").filter({ hasText: "Este iPad no está autorizado. Avise al personal." })).toBeVisible()
-  await expect(page.getByRole("button", { name: "Comenzar" })).toHaveCount(0)
+  await expect(page.getByRole("button", { name: "Continuar en español" })).toHaveCount(0)
   await expect(page.getByRole("textbox")).toHaveCount(0)
   await context.close()
 })
@@ -179,4 +174,37 @@ test("el registro se ve en claro aunque el dispositivo esté en oscuro", async (
   await page.emulateMedia({ colorScheme: "dark" })
   await enterKiosk(page)
   await expect(page.locator("html")).not.toHaveClass(/dark/)
+})
+
+test("el teléfono toma formato al escribir y la fecha a medias no deja terminar", async ({ page }) => {
+  await enterKiosk(page)
+  const who = someone()
+  await fillForm(page, who)
+  await page.getByRole("button", { name: "Atrás" }).click()
+  await expect(page.getByLabel("Teléfono móvil")).toHaveValue(/^\(\d{3}\) \d{3}-\d{4}$/)
+  await page.getByRole("button", { name: "Continuar" }).click()
+  await page.getByRole("textbox", { name: "Día" }).fill("31")
+  await page.getByRole("button", { name: "Terminar registro" }).click()
+  await expect(page.getByText("Fecha no válida")).toBeVisible()
+  await expect(page.getByRole("heading", { name: "Un par de cosas más" })).toBeVisible()
+})
+
+test("un doble toque en «Terminar registro» envía una sola vez", async ({ page }) => {
+  let posts = 0
+  await page.route("**/kiosk/registrations", async (route) => { posts += 1; await route.continue() })
+  await enterKiosk(page)
+  const who = someone()
+  await fillForm(page, who)
+  await page.getByRole("button", { name: "Terminar registro" }).dblclick()
+  await expect(page.getByRole("heading", { name: `Gracias, ${who.firstName}.` })).toBeVisible()
+  expect(posts).toBe(1)
+})
+
+test("si la API rechaza el registro, vuelve a la pantalla del contacto con el mensaje", async ({ page }) => {
+  await page.route("**/kiosk/registrations", (route) => route.fulfill({ status: 400, contentType: "application/json", body: JSON.stringify({ message: "Teléfono no válido" }) }))
+  await enterKiosk(page)
+  await fillForm(page, someone())
+  await page.getByRole("button", { name: "Terminar registro" }).click()
+  await expect(page.getByRole("heading", { name: "¿Cómo le avisamos?" })).toBeVisible()
+  await expect(page.getByRole("alert").filter({ hasText: "Teléfono no válido" })).toBeVisible()
 })

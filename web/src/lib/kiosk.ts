@@ -39,14 +39,19 @@ const subscribe = (onChange: () => void) => {
  */
 export const useKiosk = (): boolean | undefined => useSyncExternalStore<boolean | undefined>(subscribe, kioskStore.get, () => undefined)
 
+/** Pantallas con campos, en orden. */
+export type KioskFormStep = "name" | "contact" | "extras"
+
 /** Lo que el cliente escribe en el iPad. Sin graduación, diagnóstico ni seguro (cláusula 10.4). */
 export interface KioskDraft {
   firstName: string
   lastName: string
   phone: string
   email: string
-  /** "aaaa-mm-dd" o "" */
-  birthDate: string
+  /** La fecha de nacimiento como la escribe el cliente; la API recibe aaaa-mm-dd. */
+  birthDay: string
+  birthMonth: string
+  birthYear: string
   source: string
   smsConsent: boolean
   emailConsent: boolean
@@ -56,7 +61,7 @@ export interface KioskDraft {
 }
 
 export const EMPTY_DRAFT: KioskDraft = {
-  firstName: "", lastName: "", phone: "", email: "", birthDate: "", source: "",
+  firstName: "", lastName: "", phone: "", email: "", birthDay: "", birthMonth: "", birthYear: "", source: "",
   smsConsent: false, emailConsent: false, smsConsentText: "", emailConsentText: "",
 }
 
@@ -64,8 +69,8 @@ export const EMPTY_DRAFT: KioskDraft = {
 export const KIOSK_MAX = { name: 80, phone: 30, email: 200 } as const
 
 /** Qué falla en cada campo; el texto lo pone `t.kiosk.errors[clave]`. */
-export type KioskError = "firstName" | "lastName" | "contact" | "phone" | "email"
-export type KioskErrors = Partial<Record<"firstName" | "lastName" | "phone" | "email", KioskError>>
+export type KioskError = "firstName" | "lastName" | "contact" | "phone" | "email" | "birthDate"
+export type KioskErrors = Partial<Record<"firstName" | "lastName" | "phone" | "email" | "birthDate", KioskError>>
 
 const digitsOf = (phone: string) => phone.replace(/\D/g, "").length
 /** Como la API: dígitos y los signos con que se escribe un teléfono, sin letras. */
@@ -73,8 +78,40 @@ const PHONE = /^[\d\s()+.-]*$/
 /** Parte local, dominio con al menos un punto y sin puntos al principio, al final ni seguidos. */
 const EMAIL = /^[^@\s]+@(?!-)[^@\s.]+(\.[^@\s.]+)+$/
 
-/** Las mismas reglas que la API: nombre y apellidos, y un teléfono (10 dígitos, o 11–15 con el país) o un correo. */
-export function kioskErrors(d: KioskDraft): KioskErrors {
+/**
+ * Da formato de EE. UU. mientras se escribe: «3055550101» → «(305) 555-0101», y quita el «1» del país.
+ * Con «+» delante devuelve el texto tal cual; con más de 10 dígitos que no son un número de EE. UU., solo los dígitos.
+ */
+export function formatPhone(raw: string): string {
+  if (raw.trimStart().startsWith("+")) return raw
+  let d = raw.replace(/\D/g, "")
+  if (d.length === 11 && d.startsWith("1")) d = d.slice(1)
+  if (d.length > 10) return d
+  if (d.length < 4) return d
+  if (d.length < 7) return `(${d.slice(0, 3)}) ${d.slice(3)}`
+  return `(${d.slice(0, 3)}) ${d.slice(3, 6)}-${d.slice(6)}`
+}
+
+/**
+ * "aaaa-mm-dd" si las tres partes forman una fecha real, desde 1900 y no posterior a `today` (aaaa-mm-dd);
+ * "" si las tres están vacías; null si está a medias o no existe.
+ */
+export function birthDateOf(d: Pick<KioskDraft, "birthDay" | "birthMonth" | "birthYear">, today: string): string | null {
+  const day = d.birthDay.trim()
+  const month = d.birthMonth.trim()
+  const year = d.birthYear.trim()
+  if (!day && !month && !year) return ""
+  if (!/^\d{1,2}$/.test(day) || !/^\d{1,2}$/.test(month) || !/^\d{4}$/.test(year)) return null
+  const [y, m, n] = [Number(year), Number(month), Number(day)]
+  const date = new Date(Date.UTC(y, m - 1, n))
+  // «31 de febrero» pasaría al 3 de marzo: no existe.
+  if (y < 1900 || date.getUTCFullYear() !== y || date.getUTCMonth() !== m - 1 || date.getUTCDate() !== n) return null
+  const ymd = `${year}-${month.padStart(2, "0")}-${day.padStart(2, "0")}`
+  return ymd <= today ? ymd : null
+}
+
+/** Las mismas reglas que la API: nombre y apellidos, un teléfono (10 dígitos, o 11–15 con el país) o un correo, y la fecha entera o nada. `today` en aaaa-mm-dd. */
+export function kioskErrors(d: KioskDraft, today: string): KioskErrors {
   const errors: KioskErrors = {}
   if (!d.firstName.trim() || d.firstName.length > KIOSK_MAX.name) errors.firstName = "firstName"
   if (!d.lastName.trim() || d.lastName.length > KIOSK_MAX.name) errors.lastName = "lastName"
@@ -84,7 +121,28 @@ export function kioskErrors(d: KioskDraft): KioskErrors {
   const digits = digitsOf(phone)
   if (phone && (!PHONE.test(phone) || phone.length > KIOSK_MAX.phone || (digits !== 10 && (digits < 11 || digits > 15)))) errors.phone = "phone"
   if (email && (!EMAIL.test(email) || email.length > KIOSK_MAX.email)) errors.email = "email"
+  if (birthDateOf(d, today) === null) errors.birthDate = "birthDate"
   return errors
+}
+
+/** Campos de cada pantalla, en el orden en que se enfoca el primer error. */
+export const STEP_FIELDS = {
+  name: ["firstName", "lastName"],
+  contact: ["phone", "email"],
+  extras: ["birthDate"],
+} as const satisfies Record<KioskFormStep, readonly (keyof KioskErrors)[]>
+
+const FORM_STEPS = Object.keys(STEP_FIELDS) as KioskFormStep[]
+
+/** Solo los errores de los campos de esa pantalla. */
+export function kioskStepErrors(step: KioskFormStep, d: KioskDraft, today: string): KioskErrors {
+  const all = kioskErrors(d, today)
+  return Object.fromEntries(STEP_FIELDS[step].filter((f) => all[f]).map((f) => [f, all[f]]))
+}
+
+/** Pantalla del primer error, en orden name → contact → extras; null si no hay errores. */
+export function stepOfErrors(e: KioskErrors): KioskFormStep | null {
+  return FORM_STEPS.find((step) => STEP_FIELDS[step].some((f) => e[f])) ?? null
 }
 
 /**
@@ -103,7 +161,7 @@ export const withoutConsents = (d: KioskDraft): KioskDraft => ({ ...d, smsConsen
 
 /** Qué hacer cuando la API rechaza el registro. */
 export type KioskFailure =
-  /** 400: algo de «Sus datos» no vale; se vuelve allí con el mensaje de la API (o «Revise sus datos»). */
+  /** 400: algún dato no vale; se vuelve a su pantalla con el mensaje de la API (o «Revise sus datos»). */
   | { kind: "details"; message: string | null }
   /** 409: el texto legal cambió; se recarga, se desmarcan las casillas y se pide aceptar de nuevo. */
   | { kind: "consent"; message: string }
@@ -121,16 +179,17 @@ export function kioskFailure(e: unknown): KioskFailure {
 /** Opción de «¿Cómo nos conoció?»: las de fábrica, traducidas; las que puso la tienda, tal cual. Se envía siempre el valor. */
 export const sourceLabel = (value: string, labels: Record<string, string>) => labels[value] ?? value
 
-/** Cuerpo de `POST /kiosk/registrations`: sin campos vacíos, y cada casilla solo si está su dato (marcada, con el texto que se vio). */
-export function kioskBody(d: KioskDraft) {
+/** Cuerpo de `POST /kiosk/registrations`: sin campos vacíos, y cada casilla solo si está su dato (marcada, con el texto que se vio). La fecha, solo si está entera. */
+export function kioskBody(d: KioskDraft, today: string): Record<string, unknown> {
   const phone = d.phone.trim()
   const email = d.email.trim()
+  const birthDate = birthDateOf(d, today)
   return {
     firstName: d.firstName.trim(),
     lastName: d.lastName.trim(),
     ...(phone ? { phone, smsConsent: d.smsConsent, ...(d.smsConsent ? { smsConsentText: d.smsConsentText } : {}) } : {}),
     ...(email ? { email, emailConsent: d.emailConsent, ...(d.emailConsent ? { emailConsentText: d.emailConsentText } : {}) } : {}),
-    ...(d.birthDate ? { birthDate: d.birthDate } : {}),
+    ...(birthDate ? { birthDate } : {}),
     ...(d.source ? { source: d.source } : {}),
   }
 }

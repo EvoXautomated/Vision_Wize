@@ -11,22 +11,24 @@ import { Button } from "@/components/ui/button"
 import { I18nProvider, LOCALE_NAME, LOCALES, type Locale, useT } from "@/i18n"
 import { MESSAGES } from "@/i18n/dict"
 import { api, ApiError } from "@/lib/api"
-import { EMPTY_DRAFT, type KioskDraft, type KioskErrors, kioskBody, kioskErrors, kioskFailure, withConsent, withoutConsents } from "@/lib/kiosk"
+import { localYmd } from "@/lib/format"
+import { EMPTY_DRAFT, type KioskDraft, type KioskErrors, type KioskFormStep, kioskBody, kioskErrors, kioskFailure, kioskStepErrors, STEP_FIELDS, stepOfErrors, withConsent, withoutConsents } from "@/lib/kiosk"
 import type { KioskConfig } from "@/lib/types"
 import { useIdleReset } from "@/lib/use-idle-reset"
-import { type KioskActions, KioskContext, type KioskState, type KioskStatus, useKioskFlow } from "./kiosk-context"
-import { KioskConsent } from "./kiosk-consent"
-import { KioskDetails } from "./kiosk-details"
-import { KioskDone } from "./kiosk-done"
+import { type KioskActions, KioskContext, type KioskState, type KioskStatus, type KioskStep, useKioskFlow } from "./kiosk-context"
 import { bigButton } from "./kiosk-parts"
-import { KioskWelcome } from "./kiosk-welcome"
+import { KioskSteps } from "./kiosk-steps"
 
 type Core = Omit<KioskState, "saving" | "saveError">
 
-const INITIAL: Core = { step: "welcome", locale: "es", draft: EMPTY_DRAFT, errors: {}, name: "" }
+const INITIAL: Core = { step: "welcome", dir: "forward", locale: "es", draft: EMPTY_DRAFT, errors: {}, name: "", large: false }
 
-/** Orden en que se enfoca el primer error. */
-const FIELDS = ["firstName", "lastName", "phone", "email"] as const
+/** Las pantallas con campos, en orden. */
+const FORM_STEPS = Object.keys(STEP_FIELDS) as KioskFormStep[]
+const isFormStep = (step: KioskStep): step is KioskFormStep => step in STEP_FIELDS
+
+/** El control que se enfoca por cada error: la fecha, por el día. */
+const controlOf = (field: keyof KioskErrors) => (field === "birthDate" ? "birthDay" : field)
 
 const untrusted = (e: unknown) => e instanceof ApiError && e.status === 403 && e.body.code === "device_not_trusted"
 
@@ -36,7 +38,7 @@ const untrusted = (e: unknown) => e instanceof ApiError && e.status === 403 && e
  */
 function KioskFlowProvider({ children }: { children: React.ReactNode }) {
   const [core, setCore] = useState<Core>(INITIAL)
-  const form = useRef<HTMLFormElement>(null)
+  const stage = useRef<HTMLDivElement>(null)
   const { locale } = core
 
   const config = useQuery({
@@ -53,7 +55,8 @@ function KioskFlowProvider({ children }: { children: React.ReactNode }) {
   /** Cada reinicio abre una vuelta nueva: la respuesta de un envío de la vuelta anterior se ignora. */
   const round = useRef(0)
   const save = useMutation({
-    mutationFn: (d: KioskDraft) => api<{ ok: true }>("/kiosk/registrations", "POST", kioskBody(d), { locale }),
+    // La fecha de hoy, la del momento de enviar.
+    mutationFn: (d: KioskDraft) => api<{ ok: true }>("/kiosk/registrations", "POST", kioskBody(d, localYmd()), { locale }),
     // Los datos del cliente no se quedan en la caché de mutaciones.
     gcTime: 0,
     onSettled: () => {
@@ -76,6 +79,35 @@ function KioskFlowProvider({ children }: { children: React.ReactNode }) {
     setCore(INITIAL)
   }
 
+  const submit = () => {
+    if (sending.current || syncing) return
+    sending.current = true
+    const mine = round.current
+    save.mutate(core.draft, {
+      // Lo escrito no se queda en pantalla: solo el nombre para dar las gracias.
+      onSuccess: (_, d) => {
+        if (mine === round.current) setCore((s) => ({ ...s, step: "done", dir: "forward", draft: EMPTY_DRAFT, errors: {}, name: d.firstName.trim() }))
+      },
+      onError: (e) => {
+        if (mine !== round.current) return
+        const f = kioskFailure(e)
+        // Algún dato no vale: se vuelve a su pantalla (o a la del contacto, si aquí parecía bien) con el mensaje.
+        if (f.kind === "details") {
+          setCore((s) => {
+            const today = localYmd()
+            const step = stepOfErrors(kioskErrors(s.draft, today)) ?? "contact"
+            return { ...s, step, dir: "back", errors: kioskStepErrors(step, s.draft, today) }
+          })
+        }
+        // El texto legal cambió: el nuevo a la vista y las casillas sin marcar.
+        if (f.kind === "consent") {
+          setCore((s) => ({ ...s, draft: withoutConsents(s.draft) }))
+          void config.refetch()
+        }
+      },
+    })
+  }
+
   const actions: KioskActions = {
     setLocale: (l: Locale) => {
       if (sending.current) return
@@ -83,7 +115,10 @@ function KioskFlowProvider({ children }: { children: React.ReactNode }) {
       // Lo aceptado fue el texto del otro idioma: las casillas se vuelven a marcar leyendo el nuevo.
       setCore((s) => (s.locale === l ? s : { ...s, locale: l, draft: withoutConsents(s.draft) }))
     },
-    start: () => setCore((s) => ({ ...s, step: "details" })),
+    start: (l: Locale) => {
+      save.reset()
+      setCore((s) => ({ ...s, locale: l, draft: s.locale === l ? s.draft : withoutConsents(s.draft), step: "name", dir: "forward", errors: {} }))
+    },
     update: (key, value) =>
       setCore((s) => {
         let draft: KioskDraft = { ...s.draft, [key]: value }
@@ -94,60 +129,47 @@ function KioskFlowProvider({ children }: { children: React.ReactNode }) {
         if (!draft.phone.trim()) draft = withConsent(draft, "sms", false, undefined)
         if (!draft.email.trim()) draft = withConsent(draft, "email", false, undefined)
         // Los errores se van según se corrigen; no aparecen nuevos (ni cambian) mientras se escribe.
-        const now = kioskErrors(draft)
+        const now = kioskErrors(draft, localYmd())
         const errors: KioskErrors = Object.fromEntries(Object.entries(s.errors).filter(([k, v]) => now[k as keyof KioskErrors] === v))
         return { ...s, draft, errors }
       }),
     next: () => {
-      const errors = kioskErrors(core.draft)
-      const first = FIELDS.find((f) => errors[f])
-      setCore((s) => ({ ...s, errors, step: first ? s.step : "consent" }))
-      if (first) form.current?.querySelector<HTMLElement>(`[name="${first}"]`)?.focus()
-      else {
-        save.reset()
-        // El texto legal que se va a leer, recién pedido: la pantalla puede llevar horas abierta.
-        void config.refetch()
+      const { step, draft } = core
+      if (!isFormStep(step)) return
+      const errors = kioskStepErrors(step, draft, localYmd())
+      const first = STEP_FIELDS[step].find((f) => errors[f])
+      if (first) {
+        setCore((s) => ({ ...s, errors }))
+        stage.current?.querySelector<HTMLElement>(`[name="${controlOf(first)}"]`)?.focus()
+        return
       }
+      if (step === "extras") return submit()
+      save.reset()
+      const to = FORM_STEPS[FORM_STEPS.indexOf(step) + 1]
+      setCore((s) => ({ ...s, step: to, dir: "forward", errors: {} }))
+      // El texto legal que se va a leer, recién pedido: la pantalla puede llevar horas abierta.
+      if (to === "extras") void config.refetch()
     },
     back: () => {
       if (sending.current) return
+      const i = isFormStep(core.step) ? FORM_STEPS.indexOf(core.step) : 0
+      if (i === 0) return reset()
       save.reset()
-      setCore((s) => ({ ...s, step: "details" }))
+      setCore((s) => ({ ...s, step: FORM_STEPS[i - 1], dir: "back", errors: {} }))
     },
-    submit: () => {
-      if (sending.current || syncing) return
-      sending.current = true
-      const mine = round.current
-      save.mutate(core.draft, {
-        // Lo escrito no se queda en pantalla: solo el nombre para dar las gracias.
-        onSuccess: (_, d) => {
-          if (mine === round.current) setCore((s) => ({ ...s, step: "done", draft: EMPTY_DRAFT, name: d.firstName.trim() }))
-        },
-        onError: (e) => {
-          if (mine !== round.current) return
-          const f = kioskFailure(e)
-          // Algo de «Sus datos» no vale: se vuelve allí con el mensaje.
-          if (f.kind === "details") setCore((s) => ({ ...s, step: "details" }))
-          // El texto legal cambió: el nuevo a la vista y las casillas sin marcar.
-          if (f.kind === "consent") {
-            setCore((s) => ({ ...s, draft: withoutConsents(s.draft) }))
-            void config.refetch()
-          }
-        },
-      })
-    },
+    toggleLarge: () => setCore((s) => ({ ...s, large: !s.large })),
     reset,
     retry: () => void config.refetch(),
   }
 
-  const idle = useIdleReset(core.step === "details" || core.step === "consent", reset)
+  const idle = useIdleReset(isFormStep(core.step), reset)
 
   return (
     <KioskContext
       value={{
         state: { ...core, saving: save.isPending, saveError },
         actions,
-        meta: { status, syncing, config: config.data, form, idle },
+        meta: { status, syncing, config: config.data, stage, idle },
       }}
     >
       <I18nProvider key={locale} initialLocale={locale}>
@@ -229,23 +251,20 @@ function KioskStaff() {
 }
 
 /**
- * El registro del cliente en tres pantallas. Cada paso se pinta solo cuando le toca:
+ * El registro del cliente: bienvenida, tres pantallas cortas y «Gracias».
  *
  * <KioskFlow>
  *   <KioskFlow.Header />
+ *   <KioskFlow.Steps />
  *   <KioskFlow.Status />
- *   <KioskFlow.Welcome /> <KioskFlow.Details /> <KioskFlow.Consent /> <KioskFlow.Done />
  *   <KioskFlow.IdleWarning />
  *   <KioskFlow.Staff />
  * </KioskFlow>
  */
 export const KioskFlow = Object.assign(KioskFlowProvider, {
   Header: KioskHeader,
+  Steps: KioskSteps,
   Status: KioskStatusMessage,
-  Welcome: KioskWelcome,
-  Details: KioskDetails,
-  Consent: KioskConsent,
-  Done: KioskDone,
   IdleWarning: KioskIdleWarning,
   Staff: KioskStaff,
 })

@@ -19,15 +19,12 @@ export default function RegistroPage() {
   if (kiosk !== true) return null
 
   return (
-    <main className="flex min-h-dvh flex-col gap-4 px-10 pt-[max(1.5rem,env(safe-area-inset-top))] pb-[max(1rem,env(safe-area-inset-bottom))]">
+    <main className="flex min-h-dvh flex-col gap-4 overflow-x-hidden px-4 pt-[max(1.5rem,env(safe-area-inset-top))] pb-[max(1rem,env(safe-area-inset-bottom))] sm:px-10">
       <KioskFlow>
         <KioskFlow.Header />
         <div className="flex min-h-0 flex-1 flex-col items-center justify-center">
+          <KioskFlow.Steps />
           <KioskFlow.Status />
-          <KioskFlow.Welcome />
-          <KioskFlow.Details />
-          <KioskFlow.Consent />
-          <KioskFlow.Done />
         </div>
         <KioskFlow.IdleWarning />
         <KioskFlow.Staff />

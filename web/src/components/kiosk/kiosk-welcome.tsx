@@ -1,26 +1,29 @@
 "use client"
 
-import { ArrowRightIcon } from "lucide-react"
 import { Button } from "@/components/ui/button"
-import { useT } from "@/i18n"
+import { LOCALES, useT } from "@/i18n"
+import { MESSAGES } from "@/i18n/dict"
 import { cn } from "@/lib/utils"
-import { useKioskStep } from "./kiosk-context"
+import { useKioskFlow } from "./kiosk-context"
 import { bigButton } from "./kiosk-parts"
 
-/** Bienvenida: el nombre de la óptica y un solo botón. El idioma se elige en la cabecera. */
+/** Bienvenida: el nombre de la óptica y un botón por idioma, cada uno escrito en el suyo. */
 export function KioskWelcome() {
-  const ctx = useKioskStep("welcome")
+  const { meta, actions } = useKioskFlow()
   const t = useT().kiosk
-  if (!ctx) return null
   return (
     <section className="flex flex-col items-center gap-10 text-center">
       <div className="grid gap-4">
-        <h1 className="text-5xl font-semibold tracking-tight text-balance break-words" translate="no">{ctx.meta.config?.shop}</h1>
+        <h1 tabIndex={-1} className="text-5xl font-semibold tracking-tight text-balance break-words outline-none" translate="no">{meta.config?.shop}</h1>
         <p className="text-2xl text-muted-foreground text-pretty">{t.welcome.tagline}</p>
       </div>
-      <Button size="lg" className={cn(bigButton, "h-16 px-12 text-xl")} onClick={ctx.actions.start}>
-        {t.welcome.start} <ArrowRightIcon aria-hidden className="size-5" />
-      </Button>
+      <div className="grid w-full max-w-2xl gap-4 sm:grid-cols-2">
+        {LOCALES.map((l, i) => (
+          <Button key={l} lang={l} size="lg" variant={i === 0 ? "default" : "outline"} className={cn(bigButton, "h-16 px-8 text-xl")} onClick={() => actions.start(l)}>
+            {MESSAGES[l].kiosk.welcome.start}
+          </Button>
+        ))}
+      </div>
     </section>
   )
 }

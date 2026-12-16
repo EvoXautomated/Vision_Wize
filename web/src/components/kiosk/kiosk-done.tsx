@@ -4,18 +4,12 @@ import { CheckIcon } from "lucide-react"
 import { useEffect, useEffectEvent } from "react"
 import { useT } from "@/i18n"
 import { IDLE } from "@/lib/use-idle-reset"
-import { useKioskFlow, useKioskStep } from "./kiosk-context"
+import { useKioskFlow } from "./kiosk-context"
 
 /** Gracias: el mismo mensaje sea cliente nuevo o no. Vuelve sola a la bienvenida. */
 export function KioskDone() {
-  const ctx = useKioskStep("done")
-  if (!ctx) return null
-  return <Thanks name={ctx.state.name} />
-}
-
-function Thanks({ name }: { name: string }) {
   const t = useT().kiosk.done
-  const { actions } = useKioskFlow()
+  const { state: { name }, actions } = useKioskFlow()
   const reset = useEffectEvent(actions.reset)
 
   useEffect(() => {
@@ -29,7 +23,7 @@ function Thanks({ name }: { name: string }) {
         <CheckIcon aria-hidden className="size-12" strokeWidth={2.5} />
       </span>
       <div className="grid gap-4">
-        <h1 className="text-5xl font-semibold tracking-tight text-balance break-words">{t.thanks(name)}</h1>
+        <h1 tabIndex={-1} className="outline-none text-5xl font-semibold tracking-tight text-balance break-words">{t.thanks(name)}</h1>
         <p className="text-2xl text-muted-foreground text-pretty">{t.body}</p>
       </div>
     </section>
