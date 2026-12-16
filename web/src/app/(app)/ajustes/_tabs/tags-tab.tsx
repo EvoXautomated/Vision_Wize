@@ -5,7 +5,7 @@ import { useState } from "react"
 import { toast } from "sonner"
 import { TAG_COLOR_NAMES, TagBadge } from "@/components/badges"
 import { ConfirmButton } from "@/components/confirm-button"
-import { NativeSelect } from "@/components/native-select"
+import { SelectField } from "@/components/select-field"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
 import { Input } from "@/components/ui/input"
@@ -23,6 +23,7 @@ export function TagsTab() {
   const create = useMutation({ mutationFn: () => api("/tags", "POST", { name, color }), onSuccess: () => { setName(""); refresh() }, onError: (e) => toast.error(e.message) })
   const update = useMutation({ mutationFn: ({ id, color }: { id: string; color: string }) => api(`/tags/${id}`, "PATCH", { color }), onSuccess: refresh })
   const remove = useMutation({ mutationFn: (id: string) => api(`/tags/${id}`, "DELETE"), onSuccess: () => { refresh(); toast.success(t.removed) }, onError: (e) => toast.error(e.message) })
+  const colors = TAG_COLOR_NAMES.map((c) => ({ value: c as string, label: t.colors[c] ?? c }))
   return (
     <Card>
       <CardHeader><CardTitle>{t.title}</CardTitle><CardDescription>{t.description}</CardDescription></CardHeader>
@@ -31,9 +32,7 @@ export function TagsTab() {
           {tags.data?.map((tag) => (
             <li key={tag.id} className="flex items-center gap-3 p-3">
               <span className="flex-1"><TagBadge tag={tag} /> <span className="ml-2 text-sm text-muted-foreground">{t.clients(tag.clients ?? 0)}</span></span>
-              <NativeSelect className="w-32" value={tag.color} onChange={(e) => update.mutate({ id: tag.id, color: e.target.value })}>
-                {TAG_COLOR_NAMES.map((c) => <option key={c} value={c}>{t.colors[c] ?? c}</option>)}
-              </NativeSelect>
+              <SelectField className="w-36" aria-label={t.colorOf(tag.name)} options={colors} value={tag.color} onValueChange={(color) => update.mutate({ id: tag.id, color })} />
               <ConfirmButton
                 variant="ghost"
                 disabled={remove.isPending}
@@ -49,9 +48,7 @@ export function TagsTab() {
         </ul>
         <form className="flex gap-2" onSubmit={(e) => { e.preventDefault(); if (name.trim()) create.mutate() }}>
           <Input placeholder={t.newPlaceholder} value={name} onChange={(e) => setName(e.target.value)} />
-          <NativeSelect className="w-32" value={color} onChange={(e) => setColor(e.target.value)}>
-            {TAG_COLOR_NAMES.map((c) => <option key={c} value={c}>{t.colors[c] ?? c}</option>)}
-          </NativeSelect>
+          <SelectField className="w-36" aria-label={t.newColor} options={colors} value={color} onValueChange={setColor} />
           <Button type="submit" size="lg" disabled={!name.trim()}>{common.add}</Button>
         </form>
       </CardContent>

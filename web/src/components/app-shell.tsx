@@ -110,14 +110,14 @@ function UserMenu() {
     <Popover>
       <PopoverTrigger
         aria-label={t.shell.userMenu}
-        className="flex h-11 items-center gap-2.5 rounded-xl pr-2 pl-1.5 text-sm outline-none transition-colors hover:bg-muted focus-visible:ring-3 focus-visible:ring-ring/50 aria-expanded:bg-muted"
+        className="group/user-menu flex h-11 items-center gap-2.5 rounded-xl pr-2 pl-1.5 text-sm outline-none transition-[background-color,scale] duration-150 ease-out hover:bg-muted focus-visible:ring-3 focus-visible:ring-ring/50 active:scale-[0.98] aria-expanded:bg-muted"
       >
         <Avatar initials={user.initials} />
         <span className="hidden text-left leading-tight lg:block">
           <span className="block font-medium">{user.fullName}</span>
           <span className="block text-xs text-muted-foreground">{t.common.role[user.role]}</span>
         </span>
-        <ChevronDownIcon className="size-4 text-muted-foreground" aria-hidden />
+        <ChevronDownIcon className="size-4 text-muted-foreground transition-[rotate,color] duration-200 ease-out-soft group-aria-expanded/user-menu:rotate-180 group-aria-expanded/user-menu:text-foreground" aria-hidden />
       </PopoverTrigger>
       <PopoverContent align="end" sideOffset={8} className="w-[22rem] gap-4 rounded-2xl p-4">
         <div className="flex items-center gap-3">

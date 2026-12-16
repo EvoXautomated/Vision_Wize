@@ -6,7 +6,7 @@ import { useState } from "react"
 import { toast } from "sonner"
 import { ClientPicker } from "@/components/client-picker"
 import { ConfirmButton } from "@/components/confirm-button"
-import { NativeSelect } from "@/components/native-select"
+import { SelectField } from "@/components/select-field"
 import { FormField } from "@/components/form-field"
 import { Button } from "@/components/ui/button"
 import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog"
@@ -89,15 +89,10 @@ function AppointmentFields({ draft, duration, change, disabled }: {
         <FormField label={t.day}><Input name="date" type="date" disabled={disabled} value={draft.date} onChange={(e) => change({ date: e.target.value })} /></FormField>
         <FormField label={t.time}><Input name="time" type="time" step={900} disabled={disabled} value={draft.time} onChange={(e) => change({ time: e.target.value })} /></FormField>
         <FormField label={t.duration}>
-          <NativeSelect name="duration" disabled={disabled} value={duration} onChange={(e) => change({ duration: Number(e.target.value) })}>
-            {[...new Set([15, 20, 30, 45, 60, 90, duration])].sort((a, b) => a - b).map((m) => <option key={m} value={m}>{t.minutes(m)}</option>)}
-          </NativeSelect>
+          <SelectField name="duration" disabled={disabled} value={duration} onValueChange={(m) => change({ duration: m })} options={[...new Set([15, 20, 30, 45, 60, 90, duration])].sort((a, b) => a - b).map((m) => ({ value: m, label: t.minutes(m) }))} />
         </FormField>
         <FormField label={t.doctor}>
-          <NativeSelect name="doctorId" disabled={disabled} value={draft.doctorId} onChange={(e) => change({ doctorId: e.target.value })}>
-            <option value="">{t.anyDoctor}</option>
-            {doctors.map((u) => <option key={u.id} value={u.id}>{u.fullName}</option>)}
-          </NativeSelect>
+          <SelectField name="doctorId" disabled={disabled} value={draft.doctorId} onValueChange={(doctorId) => change({ doctorId })} options={[{ value: "", label: t.anyDoctor }, ...doctors.map((u) => ({ value: u.id, label: u.fullName }))]} />
         </FormField>
       </div>
       <FormField label={t.notes}><Textarea name="notes" autoComplete="off" rows={2} disabled={disabled} value={draft.notes} onChange={(e) => change({ notes: e.target.value })} /></FormField>

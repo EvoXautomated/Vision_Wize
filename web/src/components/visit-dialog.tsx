@@ -4,7 +4,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
 import Link from "next/link"
 import { useState } from "react"
 import { toast } from "sonner"
-import { NativeSelect } from "@/components/native-select"
+import { SelectField } from "@/components/select-field"
 import { FormField } from "@/components/form-field"
 import { Button } from "@/components/ui/button"
 import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog"
@@ -127,10 +127,7 @@ function VisitForm({ visit, onOpenChange }: { visit: Visit; onOpenChange: (o: bo
           {can("sales.read") && (
             <FormField label={t.visits.frame}><Input placeholder={t.visits.framePlaceholder} value={frame} onChange={(e) => setFrame(e.target.value)} /></FormField>
           )}
-          <FormField label={t.visits.seller}><NativeSelect value={sellerId} onChange={(e) => setSellerId(e.target.value)}>
-              <option value="">{t.visits.unassigned}</option>
-              {sellers.map((u) => <option key={u.id} value={u.id}>{u.fullName}</option>)}
-            </NativeSelect></FormField>
+          <FormField label={t.visits.seller}><SelectField value={sellerId} onValueChange={setSellerId} options={[{ value: "", label: t.visits.unassigned }, ...sellers.map((u) => ({ value: u.id, label: u.fullName }))]} /></FormField>
           <FormField label={t.visits.notes}><Textarea rows={2} value={notes} onChange={(e) => setNotes(e.target.value)} /></FormField>
         </div>
 
