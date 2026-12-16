@@ -11,7 +11,8 @@ Sistema por fases para una óptica de una sola tienda: **CRM de clientes (Fase 1
 
 - **Equipo y permisos**: dueño, recepción, médico y vendedora. Cada persona entra con su PIN de 4 dígitos (bloqueo tras 5 intentos). Los permisos se comprueban en la API y el dueño puede ajustarlos desde *Ajustes → Permisos*. Solo se puede entrar desde un **dispositivo autorizado**: el primero se autoriza solo con el primer PIN correcto y los demás con un código de un solo uso que genera el dueño en Ajustes → Equipo. `DEVICE_TRUST=false` lo desactiva (desarrollo, o para recuperar el acceso si se pierde el único dispositivo).
 - **Ficha de cliente**: datos de contacto, cumpleaños, preferencia de aviso, consentimiento de SMS y correo con fecha, vendedora, etiquetas, notas y un historial con todo lo ocurrido.
-- **Sin duplicados**: búsqueda por nombre (sin acentos), teléfono, correo o etiqueta; aviso al registrar si ya existe, y unión de fichas sin perder historial.
+- **Sin duplicados**: búsqueda por nombre (sin acentos), teléfono, correo o etiqueta; aviso al registrar si ya existe, y unión de fichas sin perder historial (dueño y recepción).
+- **Modo registro**: el cliente se registra solo en el iPad de la tienda (ver más abajo).
 - **Visitas**: recepción → examen → venta → lentes listos → entregado, con la pantalla *Hoy*. De cada examen se guarda **solo la fecha**: ni graduaciones ni diagnósticos.
 - **Agenda**: citas por semana, con confirmación al agendar y recordatorio 24 h antes.
 - **Seguimiento automático**: revisión anual (con segundo aviso), «lentes listos», bienvenida y cumpleaños. Si se corrige la fecha del examen, el aviso se recalcula. Las bajas se respetan siempre. Los clientes sin SMS ni correo con permiso pasan a la lista *Por llamar*.
@@ -19,6 +20,18 @@ Sistema por fases para una óptica de una sola tienda: **CRM de clientes (Fase 1
 - **Campañas** por SMS o correo a un grupo de clientes (etiquetas, vendedora, cumpleaños del mes, sin venir desde hace N meses, revisión vencida). Incluyen vista previa de cuántos las recibirán, contador de SMS, envío de prueba, confirmación y resultados (enviados, entregados, en cola, fallidos y bajas). Solo reciben quienes dieron su consentimiento y no se dieron de baja.
 - **Panel del dueño**: clientes, visitas, entregas, revisiones vencidas, citas, inasistencia, mensajes, vendedoras y etiquetas.
 - **Nada se borra del todo**: borrado lógico y registro de cambios (`AuditLog`).
+
+## Modo registro
+
+Para que el cliente se registre solo, alguien del equipo abre el menú de usuario → *Modo registro*. Se cierra su sesión y el iPad queda en `/registro`: cualquier otra pantalla de la app lleva de vuelta ahí, también al recargar o reabrir la app.
+
+El cliente ve tres pantallas, en español o en inglés: la bienvenida, *Sus datos* (nombre, apellidos, teléfono móvil o correo y, si quiere, fecha de nacimiento y cómo nos conoció) y *Avisos y privacidad* (las casillas de SMS y correo, sin marcar, con su texto legal). Al terminar ve «Gracias» y, a los 8 segundos, vuelve la bienvenida. Si deja el iPad a medias, al minuto sale «¿Sigue ahí?» y, 15 segundos después, la pantalla se vacía. Nunca ve si ya era cliente ni datos de otra ficha, y no se piden graduaciones, diagnósticos ni seguros.
+
+Su ficha entra al momento: en *Hoy* aparece bajo «Se registraron hoy» (nuevo, ya era cliente, cambios por confirmar o posible duplicado) y los avisos se resuelven desde la ficha. El quiosco solo funciona en un dispositivo autorizado y admite hasta 30 registros cada 10 minutos por iPad.
+
+Para salir: *Personal* → elegir a la persona y escribir su PIN. Un PIN correcto quita el modo registro y entra en la app.
+
+**Fijar el iPad con «Acceso guiado»**, para que el cliente no salga de la app: active *Ajustes → Accesibilidad → Acceso guiado* y ponga un código. Con la app abierta en el registro, un triple clic del botón superior (o del botón de inicio, en los iPad que lo tienen) empieza el acceso guiado; otro triple clic y el código lo terminan.
 
 ## Puesta en marcha (desarrollo)
 

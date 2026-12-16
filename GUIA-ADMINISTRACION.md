@@ -32,7 +32,7 @@ Todo lo de esta guía está en **Ajustes**, que solo ve el dueño, salvo donde s
 | Ver la montura y las compras | Recepción, vendedora |
 | Poner o corregir la fecha del examen | Médico |
 | Agendar, mover y cancelar citas | Recepción |
-| Unir fichas duplicadas | Solo el dueño |
+| Unir fichas duplicadas | Recepción |
 | Exportar clientes a Excel | Solo el dueño |
 | Enviar campañas | Solo el dueño |
 
