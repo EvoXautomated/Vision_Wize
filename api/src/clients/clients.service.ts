@@ -22,9 +22,12 @@ import {
   ConsentSource,
   ContactPref,
   Prisma,
+  RegistrationOutcome,
+  RegistrationResolution,
   Role,
   VisitStatus,
 } from '../generated/prisma/client.js';
+import { type RegistrationJson, toRegistrationJson } from '../kiosk/registration-json.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { SettingsService } from '../settings/settings.service.js';
 import {
@@ -71,8 +74,27 @@ export const toClientJson = (c: ClientRow) => ({
   source: c.source,
   extra: c.extra,
   tags: c.tags.map((t) => ({ id: t.tag.id, name: t.tag.name, color: t.tag.color })),
+  /** Alta del propio cliente en el iPad que el equipo aún no ha tocado. */
+  selfRegistered: !!c.selfRegisteredAt && !c.confirmedAt,
   createdAt: c.createdAt,
   updatedAt: c.updatedAt,
+});
+
+/**
+ * Misma regla que `visibleWhere` para una ficha ya cargada: quien no ve las de
+ * otras vendedoras ve las suyas y las autorregistradas que siguen sin vendedora.
+ */
+export const canSeeClient = (
+  c: { sellerId: string | null; selfRegisteredAt: Date | null },
+  user: AuthUser,
+  readAll: boolean,
+) => readAll || c.sellerId === user.id || (c.sellerId === null && c.selfRegisteredAt !== null);
+
+/** Avisos de posible duplicado abiertos entre dos fichas, en cualquier sentido. */
+const duplicatesBetween = (a: string, b: string): Prisma.SelfRegistrationWhereInput => ({
+  needsReview: true,
+  outcome: RegistrationOutcome.possible_duplicate,
+  OR: [{ clientId: a, duplicateOfId: b }, { clientId: b, duplicateOfId: a }],
 });
 
 /** Ficha de otra vendedora en un aviso de duplicado: nombre y vendedora, nada más. */
@@ -160,11 +182,14 @@ export class ClientsService {
 
   // ───────────── Visibilidad ─────────────
 
-  /** Filtro de fichas visibles para el usuario (la vendedora sin permiso ve solo las suyas). */
+  /**
+   * Filtro de fichas visibles para el usuario. La vendedora sin permiso ve las
+   * suyas y las autorregistradas que aún no tienen vendedora (`canSeeClient`).
+   */
   async visibleWhere(user: AuthUser): Promise<Prisma.ClientWhereInput> {
     const base = { deletedAt: null, mergedIntoId: null };
     if (!(await this.settings.can(user.role, 'clients.readAll'))) {
-      return { ...base, sellerId: user.id };
+      return { ...base, OR: [{ sellerId: user.id }, { sellerId: null, selfRegisteredAt: { not: null } }] };
     }
     return base;
   }
@@ -197,6 +222,7 @@ export class ClientsService {
     if (q) and.push(this.searchWhere(q));
     if (query.tag) and.push({ tags: { some: { tag: { name: { equals: query.tag, mode: 'insensitive' } } } } });
     if (query.sellerId) and.push({ sellerId: query.sellerId === 'none' ? null : query.sellerId });
+    if (query.review === '1') and.push({ registrations: { some: { needsReview: true } } });
     const today = toDate(shopDate())!;
     if (query.exam === 'overdue') and.push({ nextExamDue: { lte: today } });
     if (query.exam === 'due_soon') {
@@ -267,10 +293,9 @@ export class ClientsService {
     });
     // De una ficha que el usuario no puede ver (otra vendedora) solo se dice
     // que existe y de quién es, sin sus datos.
-    const visible = await this.visibleWhere(user);
-    const canSee = (c: ClientRow) => !('sellerId' in visible) || c.sellerId === user.id;
+    const readAll = await this.settings.can(user.role, 'clients.readAll');
     return rows.map((c) => ({
-      ...(canSee(c) ? toClientJson(c) : restrictedJson(c)),
+      ...(canSeeClient(c, user, readAll) ? toClientJson(c) : restrictedJson(c)),
       matches: [
         phone && c.phone === phone ? 'phone' : null,
         email && c.email === email ? 'email' : null,
@@ -368,6 +393,8 @@ export class ClientsService {
           ? searchKeyOf(dto.firstName ?? before.firstName, dto.lastName ?? before.lastName)
           : undefined,
       priorExamAt: dto.priorExamAt === undefined ? undefined : toDate(dto.priorExamAt),
+      // Una ficha autorregistrada deja de estar «sin confirmar» cuando el equipo la edita.
+      confirmedAt: before.selfRegisteredAt && !before.confirmedAt ? now : undefined,
     };
     // Consentimiento: fecha, texto mostrado y origen al darlo; retirarlo lo borra.
     if (dto.smsConsent !== undefined || dto.emailConsent !== undefined) {
@@ -400,6 +427,7 @@ export class ClientsService {
       if (dto.priorExamAt !== undefined) await this.recomputeExam(tx, id);
       const changes = diff(before as unknown as Record<string, unknown>, data as Record<string, unknown>);
       delete changes.searchKey;
+      delete changes.confirmedAt;
       if (dto.tags) {
         changes.tags = { from: before.tags.map((t) => t.tag.name), to: dto.tags };
       }
@@ -505,6 +533,18 @@ export class ClientsService {
         skipDuplicates: true,
       });
       await tx.clientTag.deleteMany({ where: { clientId: sourceId } });
+      // Autorregistro: el aviso de duplicado entre las dos queda resuelto y los
+      // registros de la ficha que se va pasan a la que queda.
+      const resolved = { needsReview: false, resolvedAt: new Date(), resolvedById: user.id };
+      await tx.selfRegistration.updateMany({
+        where: duplicatesBetween(targetId, sourceId),
+        data: { ...resolved, resolution: RegistrationResolution.merged },
+      });
+      await tx.selfRegistration.updateMany({ where: { clientId: sourceId }, data: { clientId: targetId } });
+      await tx.selfRegistration.updateMany({
+        where: { duplicateOfId: sourceId, needsReview: true },
+        data: { duplicateOfId: targetId },
+      });
       await tx.client.update({
         where: { id: sourceId },
         data: { mergedIntoId: targetId, deletedAt: new Date() },
@@ -558,6 +598,10 @@ export class ClientsService {
     await this.prisma.$transaction(async (tx) => {
       const familyId = await this.joinFamilies(tx, a.familyId, b.familyId);
       await tx.client.updateMany({ where: { id: { in: [a.id, b.id] } }, data: { familyId } });
+      await tx.selfRegistration.updateMany({
+        where: duplicatesBetween(a.id, b.id),
+        data: { needsReview: false, resolvedAt: new Date(), resolvedById: user.id, resolution: RegistrationResolution.family },
+      });
       await this.audit.log(user.id, 'client', a.id, 'family_link', { memberId: b.id, memberName: `${b.firstName} ${b.lastName}` }, tx);
       await this.audit.log(user.id, 'client', b.id, 'family_link', { memberId: a.id, memberName: `${a.firstName} ${a.lastName}` }, tx);
     });
@@ -588,6 +632,29 @@ export class ClientsService {
       await this.audit.log(user.id, 'client', c.id, 'family_unlink', {}, tx);
     });
     return this.family(clientId, user);
+  }
+
+  // ───────────── Autorregistro ─────────────
+
+  /** Nombre de las fichas de `ids` que el usuario puede ver (para `duplicateOf`). */
+  async visibleNames(ids: string[], user: AuthUser): Promise<Map<string, { id: string; fullName: string }>> {
+    if (!ids.length) return new Map();
+    const rows = await this.prisma.client.findMany({
+      where: { id: { in: ids }, ...(await this.visibleWhere(user)) },
+      select: { id: true, firstName: true, lastName: true },
+    });
+    return new Map(rows.map((c) => [c.id, { id: c.id, fullName: `${c.firstName} ${c.lastName}`.trim() }]));
+  }
+
+  /** Aviso del autorregistro abierto más reciente de una ficha (ya comprobada visible). */
+  async openRegistration(clientId: string, user: AuthUser): Promise<RegistrationJson | null> {
+    const r = await this.prisma.selfRegistration.findFirst({
+      where: { clientId, needsReview: true },
+      orderBy: { createdAt: 'desc' },
+    });
+    if (!r) return null;
+    const names = await this.visibleNames(r.duplicateOfId ? [r.duplicateOfId] : [], user);
+    return toRegistrationJson(r, (r.duplicateOfId && names.get(r.duplicateOfId)) || null);
   }
 
   // ───────────── Notas y línea de tiempo ─────────────
@@ -742,6 +809,12 @@ const FIELD_LABEL: Record<string, string> = {
   startsAt: 'hora de la cita',
 };
 
+const REGISTRATION_TITLE: Record<string, string> = {
+  applied: 'Se aplicaron los cambios del autorregistro',
+  dismissed: 'Se descartaron los cambios del autorregistro',
+  distinct: 'Se marcó como persona distinta',
+};
+
 function auditTitle(
   entity: string,
   action: string,
@@ -754,6 +827,7 @@ function auditTitle(
     if (action === 'merge') return `Se unió la ficha de ${String(changes.sourceName ?? 'otro cliente')}`;
     if (action === 'family_link') return `Vinculado en familia con ${String(changes.memberName ?? 'otro cliente')}`;
     if (action === 'family_unlink') return 'Salió de su familia';
+    if (action === 'registration') return REGISTRATION_TITLE[String(changes.resolution)] ?? null;
     if (action === 'update') {
       const fields = Object.keys(changes)
         .filter((k) => !/Consent(Text|Source)$/.test(k)) // van con su fecha

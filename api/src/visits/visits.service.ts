@@ -117,8 +117,18 @@ export class VisitsService {
         },
         include: visitInclude,
       });
-      if (!client.firstVisitAt) {
-        await tx.client.update({ where: { id: client.id }, data: { firstVisitAt: new Date() } });
+      const now = new Date();
+      const data: Prisma.ClientUncheckedUpdateInput = {};
+      if (!client.firstVisitAt) data.firstVisitAt = now;
+      if (client.selfRegisteredAt) {
+        // Abrirle la visita confirma la ficha autorregistrada, y si no tenía
+        // vendedora pasa a ser de la de la visita (deja de verse para las demás).
+        if (!client.confirmedAt) data.confirmedAt = now;
+        if (!client.sellerId && v.sellerId) data.sellerId = v.sellerId;
+      }
+      if (Object.keys(data).length) await tx.client.update({ where: { id: client.id }, data });
+      if (data.sellerId) {
+        await this.audit.log(user.id, 'client', client.id, 'update', { sellerId: { from: null, to: data.sellerId } }, tx);
       }
       await this.audit.log(user.id, 'visit', v.id, 'create', {}, tx);
       return v;

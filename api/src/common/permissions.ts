@@ -18,8 +18,8 @@ export const DEFAULT_PERMISSIONS = {
   'exam.write': [Role.doctor],
   /** Agendar, mover y cancelar citas. */
   'appointments.write': [Role.reception],
-  /** Unir fichas duplicadas. */
-  'clients.merge': [] as Role[],
+  /** Unir fichas duplicadas (recepción, para que los duplicados del quiosco no esperen al dueño). */
+  'clients.merge': [Role.reception],
   /** Exportar clientes a Excel/CSV. */
   'clients.export': [] as Role[],
   /** Enviar campañas. */

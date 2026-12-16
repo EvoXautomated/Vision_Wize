@@ -333,7 +333,8 @@ describe('unir fichas', () => {
     const third = await create(owner, { firstName: 'Hermana', lastName: 'Unida' });
     await owner.post(`/clients/${source.id}/family`, { memberId: third.id }).expect(201);
 
-    await reception.post(`/clients/${target.id}/merge`, { sourceId: source.id }).expect(403);
+    // Recepción puede unir por defecto; un rol sin el permiso, no.
+    await doctor.post(`/clients/${target.id}/merge`, { sourceId: source.id }).expect(403);
     const same = await owner.post(`/clients/${target.id}/merge`, { sourceId: target.id }).expect(400);
     expect(same.body.message).toBe('Elige dos fichas distintas');
     await owner.post(`/clients/${target.id}/merge`, { sourceId: 'no-existe' }).expect(404);

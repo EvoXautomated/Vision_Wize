@@ -18,3 +18,8 @@ export class KioskRegistrationDto {
   @ApiPropertyOptional() @IsOptional() @IsBoolean() smsConsent?: boolean;
   @ApiPropertyOptional() @IsOptional() @IsBoolean() emailConsent?: boolean;
 }
+
+export class ApplyRegistrationDto {
+  /** Aplicar aunque el teléfono o el correo ya sea de otro cliente («Aplicar de todos modos»). */
+  @ApiPropertyOptional() @IsOptional() @IsBoolean() force?: boolean;
+}

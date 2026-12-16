@@ -1,4 +1,4 @@
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { type Api, type Session, startApi } from './setup/api.js';
 
 let api: Api;
@@ -18,6 +18,11 @@ beforeAll(async () => {
   reception = await api.as('reception');
 });
 afterAll(() => api.close());
+// El límite de envíos (30 por dispositivo cada 10 minutos) se cuenta sobre los
+// registros del dispositivo: cada prueba empieza con el cupo entero.
+beforeEach(async () => {
+  await api.prisma.selfRegistration.updateMany({ where: { deviceId: { not: null } }, data: { deviceId: null } });
+});
 
 type Body = Record<string, unknown>;
 const body = {
@@ -254,6 +259,10 @@ describe('alta desde el quiosco', () => {
     const lastEn = await register({ firstName: 'Blanco', lastName: '  ', phone: phone() }, 'en').expect(400);
     expect(lastEn.body.message).toBe('Enter your last name');
     await register({ firstName: 'Mal', lastName: 'Fecha', phone: phone(), birthDate: '12/04/1985' }).expect(400);
+    for (const birthDate of ['1985-13-01', '1985-02-30', '1985-00-10']) {
+      const bad = await register({ firstName: 'Mal', lastName: 'Fecha', phone: phone(), birthDate }).expect(400);
+      expect(bad.body.message).toBe('Fecha con formato aaaa-mm-dd');
+    }
     expect(await api.prisma.client.count()).toBe(count);
   });
 
@@ -285,5 +294,222 @@ describe('alta desde el quiosco', () => {
       data: { createdAt: new Date(Date.now() - 11 * 60_000) },
     });
     await ok({ firstName: 'Uno', lastName: 'Más', phone: phone() });
+  });
+});
+
+describe('el equipo y los registros', () => {
+  let ana: Session, luz: Session, doctor: Session;
+  beforeAll(async () => {
+    ana = await api.as('ana');
+    luz = await api.as('luz');
+    doctor = await api.as('doctor');
+  });
+
+  type Reg = { id: string; outcome: string; needsReview: boolean; client: { id: string; fullName: string }; duplicateOf: unknown };
+  const ficha = async (id: string, who: Session = reception) => (await who.get(`/clients/${id}`).expect(200)).body;
+  const reg = (id: string) => api.prisma.selfRegistration.findUniqueOrThrow({ where: { id } });
+  const titles = async (id: string) =>
+    (await reception.get(`/clients/${id}/timeline`).expect(200)).body.map((i: { title: string }) => i.title);
+  /** Ficha creada por recepción y el aviso de un cambio de teléfono pendiente sobre ella. */
+  const pendingPhone = async (name: string, extra: Body = {}, kiosk: Body = {}) => {
+    const [firstName, lastName] = name.split(' ');
+    const email = `${firstName.toLowerCase()}.${lastName.toLowerCase()}@example.com`;
+    const a = phone();
+    const b = phone();
+    const made = (await reception.post('/clients', { firstName, lastName, phone: a, email, ...extra }).expect(201)).body;
+    await ok({ firstName, lastName, phone: b, email, ...kiosk });
+    const r = await lastRegistration();
+    expect(r).toMatchObject({ clientId: made.id, outcome: 'matched', needsReview: true });
+    return { made, a, b, reg: r };
+  };
+  /** Ficha antigua y una nueva del quiosco con el mismo teléfono y otro nombre. */
+  const duplicatePair = async (lastName: string) => {
+    const tel = phone();
+    const old = (await reception.post('/clients', { firstName: 'Antigua', lastName, phone: tel }).expect(201)).body;
+    await ok({ firstName: 'Nueva', lastName, phone: tel });
+    const r = await lastRegistration();
+    expect(r).toMatchObject({ outcome: 'possible_duplicate', duplicateOfId: old.id, needsReview: true });
+    return { old, fresh: { id: r.clientId }, reg: r };
+  };
+
+  it('Hoy lista los registros del día con su caso', async () => {
+    await api.prisma.selfRegistration.deleteMany();
+    const tel = phone();
+    await ok({ firstName: 'Hoy', lastName: 'Nueva', phone: tel });
+    const [first] = await clientsNamed('hoy nueva');
+    await ok({ firstName: 'Hoy', lastName: 'Duplicada', phone: tel });
+    const [second] = await clientsNamed('hoy duplicada');
+    const res = await reception.get('/today').expect(200);
+    expect(res.body.registrations).toEqual([
+      {
+        id: expect.any(String), createdAt: expect.any(String), outcome: 'created', needsReview: false, pending: {},
+        duplicateOf: null, client: { id: first.id, fullName: 'Hoy Nueva' },
+      },
+      {
+        id: expect.any(String), createdAt: expect.any(String), outcome: 'possible_duplicate', needsReview: true, pending: {},
+        duplicateOf: { id: first.id, fullName: 'Hoy Nueva' }, client: { id: second.id, fullName: 'Hoy Duplicada' },
+      },
+    ]);
+  });
+
+  it('la ficha dice que está sin confirmar hasta que el equipo la toca', async () => {
+    await ok({ firstName: 'Sin', lastName: 'Confirmar', phone: phone() });
+    const [c] = await clientsNamed('sin confirmar');
+    expect((await ficha(c.id)).selfRegistered).toBe(true);
+    await reception.patch(`/clients/${c.id}`, { address: 'Calle 1' }).expect(200);
+    expect((await ficha(c.id)).selfRegistered).toBe(false);
+    const log = await api.prisma.auditLog.findFirstOrThrow({ where: { entityId: c.id, action: 'update' } });
+    expect(Object.keys(log.changes as Body)).toEqual(['address']);
+
+    await ok({ firstName: 'Con', lastName: 'Visita', phone: phone() });
+    const [v] = await clientsNamed('con visita');
+    expect((await ficha(v.id)).selfRegistered).toBe(true);
+    await reception.post('/visits', { clientId: v.id }).expect(201);
+    expect((await ficha(v.id)).selfRegistered).toBe(false);
+    // Una ficha hecha por el equipo nunca está «sin confirmar».
+    const made = (await reception.post('/clients', { firstName: 'Del', lastName: 'Equipo', phone: phone() }).expect(201)).body;
+    expect(made.selfRegistered).toBe(false);
+  });
+
+  it('aplicar los cambios cambia el teléfono y guarda el consentimiento con su fecha original', async () => {
+    const { made, b, reg: r } = await pendingPhone('Aplica Cambio', {}, { smsConsent: true });
+    const pending = r.pending as { smsConsent: { at: string; text: string } };
+    expect((await ficha(made.id)).registration).toEqual({
+      id: r.id, createdAt: r.createdAt.toISOString(), outcome: 'matched', needsReview: true,
+      pending: { phone: `1${b}`, smsConsent: true }, duplicateOf: null,
+    });
+    await reception.post(`/self-registrations/${r.id}/apply`).expect(204);
+    const after = await ficha(made.id);
+    expect(after).toMatchObject({
+      phone: `1${b}`, smsConsentSource: 'kiosk', smsConsentAt: pending.smsConsent.at, smsConsentText: pending.smsConsent.text,
+      registration: null, selfRegistered: false,
+    });
+    expect(await reg(r.id)).toMatchObject({ needsReview: false, resolution: 'applied', resolvedById: api.ids.reception });
+    expect((await reg(r.id)).resolvedAt).not.toBeNull();
+    const log = await api.prisma.auditLog.findFirstOrThrow({ where: { entityId: made.id, action: 'registration' } });
+    expect(log).toMatchObject({ actorId: api.ids.reception, changes: { resolution: 'applied', smsConsentSource: { from: null, to: 'kiosk' } } });
+    expect(await titles(made.id)).toContain('Se aplicaron los cambios del autorregistro');
+    // Ya está cerrado: otra vez no se puede.
+    const again = await reception.post(`/self-registrations/${r.id}/apply`).expect(404);
+    expect(again.body.message).toBe('Aviso no encontrado');
+    await reception.post('/self-registrations/no-existe/apply').expect(404);
+  });
+
+  it('aplicar un teléfono que ya es de otro cliente da 409 y deja el aviso abierto', async () => {
+    const { made, b, reg: r } = await pendingPhone('Quiere Numero');
+    // Entretanto, el número pasa a ser de otro cliente.
+    await reception.post('/clients', { firstName: 'Ocupa', lastName: 'Numero', phone: b, force: true }).expect(201);
+    const res = await reception.post(`/self-registrations/${r.id}/apply`).expect(409);
+    expect(res.body.message).toBe('Ese teléfono o correo ya es de otro cliente');
+    expect(res.body.duplicates).toHaveLength(1);
+    expect((await ficha(made.id)).registration).toMatchObject({ id: r.id, needsReview: true });
+    await reception.post(`/self-registrations/${r.id}/apply`, { force: true }).expect(204);
+    expect(await ficha(made.id)).toMatchObject({ phone: `1${b}`, registration: null });
+    await reception.post(`/self-registrations/${r.id}/apply`, { force: 'sí' }).expect(400);
+  });
+
+  it('aplicar un teléfono nuevo sin consentimiento retira el que había para el anterior', async () => {
+    const { made, b, reg: r } = await pendingPhone('Retira Consentimiento', { smsConsent: true, emailConsent: true });
+    expect(r.pending).toEqual({ phone: `1${b}` });
+    await reception.post(`/self-registrations/${r.id}/apply`).expect(204);
+    const after = await ficha(made.id);
+    expect(after).toMatchObject({ phone: `1${b}`, smsConsentAt: null, smsConsentText: null, smsConsentSource: null, emailConsentSource: 'checkin' });
+    const log = await api.prisma.auditLog.findFirstOrThrow({ where: { entityId: made.id, action: 'registration' } });
+    expect(log.changes).toMatchObject({ resolution: 'applied', smsConsentAt: { to: null } });
+  });
+
+  it('descartar pierde el consentimiento que viajaba con el cambio', async () => {
+    const { made, a, reg: r } = await pendingPhone('Descarta Consentimiento', {}, { smsConsent: true });
+    await reception.post(`/self-registrations/${r.id}/dismiss`).expect(204);
+    expect(await ficha(made.id)).toMatchObject({ phone: `1${a}`, smsConsentAt: null, registration: null });
+  });
+
+  it('cuando ana abre la visita de un autorregistrado sin vendedora, la ficha pasa a ser suya', async () => {
+    await ok({ firstName: 'Para', lastName: 'Ana', phone: phone() });
+    const [c] = await clientsNamed('para ana');
+    await luz.get(`/clients/${c.id}`).expect(200);
+    const visit = (await ana.post('/visits', { clientId: c.id }).expect(201)).body;
+    expect(visit.seller.id).toBe(api.ids.ana);
+    expect((await ficha(c.id, ana)).seller.id).toBe(api.ids.ana);
+    await luz.get(`/clients/${c.id}`).expect(404);
+    // Una ficha del equipo sin vendedora sigue igual al abrirle la visita.
+    const made = (await reception.post('/clients', { firstName: 'Sin', lastName: 'Dueña', phone: phone() }).expect(201)).body;
+    await reception.post('/visits', { clientId: made.id, sellerId: api.ids.luz }).expect(201);
+    expect((await ficha(made.id)).seller).toBeNull();
+  });
+
+  it('descartar cierra el aviso sin tocar la ficha', async () => {
+    const { made, a, reg: r } = await pendingPhone('Descarta Aviso');
+    await doctor.post(`/self-registrations/${r.id}/dismiss`).expect(403);
+    await reception.post(`/self-registrations/${r.id}/distinct`).expect(400);
+    await reception.post(`/self-registrations/${r.id}/dismiss`).expect(204);
+    expect(await ficha(made.id)).toMatchObject({ phone: `1${a}`, registration: null });
+    expect(await reg(r.id)).toMatchObject({ needsReview: false, resolution: 'dismissed', resolvedById: api.ids.reception });
+    expect(await titles(made.id)).toContain('Se descartaron los cambios del autorregistro');
+  });
+
+  it('son personas distintas cierra el aviso de duplicado', async () => {
+    const { fresh, old, reg: r } = await duplicatePair('Distinta');
+    expect((await ficha(fresh.id)).registration).toMatchObject({
+      outcome: 'possible_duplicate', duplicateOf: { id: old.id, fullName: 'Antigua Distinta' },
+    });
+    const bad = await reception.post(`/self-registrations/${r.id}/dismiss`).expect(400);
+    expect(bad.body.message).toBe('Este aviso no admite esa acción');
+    const en = await reception.post(`/self-registrations/${r.id}/apply`).set('accept-language', 'en').expect(400);
+    expect(en.body.message).toBe('This notice doesn’t allow that action');
+    await reception.post(`/self-registrations/${r.id}/distinct`).expect(204);
+    expect(await reg(r.id)).toMatchObject({ needsReview: false, resolution: 'distinct' });
+    expect((await ficha(fresh.id)).registration).toBeNull();
+    expect(await titles(fresh.id)).toContain('Se marcó como persona distinta');
+  });
+
+  it('unir las fichas cierra el aviso y mueve los registros', async () => {
+    const { fresh, old, reg: r } = await duplicatePair('Unida');
+    await doctor.post(`/clients/${old.id}/merge`, { sourceId: fresh.id }).expect(403);
+    await reception.post(`/clients/${old.id}/merge`, { sourceId: fresh.id }).expect(201);
+    const regs = await api.prisma.selfRegistration.findMany({ where: { clientId: old.id } });
+    expect(regs.map((x) => x.id)).toEqual([r.id]);
+    expect(regs[0]).toMatchObject({ needsReview: false, resolution: 'merged', resolvedById: api.ids.reception });
+    expect(await api.prisma.selfRegistration.count({ where: { clientId: fresh.id } })).toBe(0);
+    const after = await ficha(old.id);
+    expect(after).toMatchObject({ registration: null, selfRegistered: false });
+  });
+
+  it('vincular como familia cierra el aviso', async () => {
+    const { fresh, old, reg: r } = await duplicatePair('Familia');
+    await reception.post(`/clients/${old.id}/family`, { memberId: fresh.id }).expect(201);
+    expect(await reg(r.id)).toMatchObject({ needsReview: false, resolution: 'family', resolvedById: api.ids.reception });
+    expect((await ficha(fresh.id)).registration).toBeNull();
+  });
+
+  it('review=1 lista solo las fichas con aviso abierto', async () => {
+    const { fresh } = await duplicatePair('Revisar');
+    const res = await reception.get('/clients?review=1&limit=200').expect(200);
+    const open = await api.prisma.selfRegistration.findMany({ where: { needsReview: true }, select: { clientId: true } });
+    const ids = res.body.items.map((c: { id: string }) => c.id);
+    expect(ids).toContain(fresh.id);
+    expect(ids.sort()).toEqual([...new Set(open.map((o) => o.clientId))].sort());
+    expect(res.body.total).toBe(ids.length);
+  });
+
+  it('una vendedora ve en Hoy y en la ficha al cliente recién registrado sin vendedora', async () => {
+    const { fresh, old } = await duplicatePair('Vendedora');
+    const mine = (await ana.get('/today').expect(200)).body.registrations as Reg[];
+    const seen = mine.find((x) => x.client.id === fresh.id);
+    expect(seen).toMatchObject({ outcome: 'possible_duplicate', client: { fullName: 'Nueva Vendedora' } });
+    // La ficha antigua no es suya: el aviso no dice cuál es.
+    expect(seen?.duplicateOf).toBeNull();
+    expect((await ficha(fresh.id, ana)).registration.duplicateOf).toBeNull();
+    expect((await ficha(fresh.id)).registration.duplicateOf).toEqual({ id: old.id, fullName: 'Antigua Vendedora' });
+    expect(mine.some((x) => x.client.id === old.id)).toBe(false);
+    // Una ficha sin vendedora creada por recepción sigue sin verse.
+    await ana.get(`/clients/${old.id}`).expect(404);
+  });
+
+  it('doctor no puede resolver avisos', async () => {
+    const { reg: r } = await pendingPhone('Doctor Prohibido');
+    await doctor.post(`/self-registrations/${r.id}/apply`).expect(403);
+    await doctor.post(`/self-registrations/${r.id}/distinct`).expect(403);
+    expect(await reg(r.id)).toMatchObject({ needsReview: true, resolution: null });
   });
 });

@@ -80,6 +80,9 @@ const EN: Record<string, string> = {
   'Escriba sus apellidos': 'Enter your last name',
   'Escriba un teléfono o un correo': 'Enter a phone number or an email',
   'Falta el dato para ese aviso': 'That notice needs the matching contact detail',
+  // Avisos del autorregistro
+  'Aviso no encontrado': 'Notice not found',
+  'Este aviso no admite esa acción': 'This notice doesn’t allow that action',
 };
 
 /** Mensajes con datos dentro. */

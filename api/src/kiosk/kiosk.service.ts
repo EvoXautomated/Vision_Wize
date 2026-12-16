@@ -76,6 +76,10 @@ export class KioskService {
     }
     const searchKey = searchKeyOf(firstName, lastName);
     const birthDate = toDate(dto.birthDate);
+    // «1985-02-30» pasa el formato pero no existe: no se deja correr al 2 de marzo.
+    if (birthDate && (Number.isNaN(birthDate.getTime()) || ymd(birthDate) !== dto.birthDate)) {
+      throw new BadRequestException('Fecha con formato aaaa-mm-dd');
+    }
     const source = dto.source?.trim() || null;
     const texts = await this.clients.consentTexts(lang);
     const now = new Date();

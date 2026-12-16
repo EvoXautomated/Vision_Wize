@@ -101,7 +101,8 @@ export class ClientsController {
   @Can('clients.read')
   @Get(':id')
   async get(@Param('id') id: string, @CurrentUser() me: AuthUser) {
-    return toClientJson(await this.clients.findVisible(id, me));
+    const client = toClientJson(await this.clients.findVisible(id, me));
+    return { ...client, registration: await this.clients.openRegistration(id, me) };
   }
 
   @Can('clients.read')
