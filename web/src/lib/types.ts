@@ -162,3 +162,10 @@ export interface Device {
   lastSeenAt: string | null
   current: boolean
 }
+
+/** Lo que necesita la pantalla del quiosco (`GET /kiosk/config`), en el idioma pedido. Ningún dato de clientes. */
+export interface KioskConfig {
+  shop: string
+  consent: { sms: string; email: string }
+  sources: string[]
+}

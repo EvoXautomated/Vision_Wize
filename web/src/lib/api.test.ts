@@ -47,6 +47,18 @@ describe("api", () => {
     expect(init.headers).toEqual({ "Accept-Language": "en" })
   })
 
+  it("con `locale` pide en ese idioma sin tocar el de la app", async () => {
+    fetchMock.mockResolvedValueOnce(json({ ok: true }))
+    await api("/kiosk/config", "GET", undefined, { locale: "en" })
+    expect(lastCall()[1].headers).toEqual({ "Accept-Language": "en" })
+    fetchMock.mockResolvedValueOnce(new Response("<html>502</html>", { status: 502 }))
+    const failed = await api("/kiosk/registrations", "POST", {}, { locale: "en" }).then(() => new ApiError(0, ""), (e: ApiError) => e)
+    fetchMock.mockResolvedValueOnce(new Response("<html>502</html>", { status: 502 }))
+    const inApp = await api("/kiosk/registrations", "POST", {}).then(() => new ApiError(0, ""), (e: ApiError) => e)
+    expect(failed.message).not.toBe(inApp.message)
+    expect(document.documentElement.lang).toBe("es")
+  })
+
   it("devuelve texto o nada según la respuesta", async () => {
     fetchMock.mockResolvedValueOnce(new Response(null, { status: 204 }))
     await expect(api("/auth/logout", "POST")).resolves.toBeUndefined()
