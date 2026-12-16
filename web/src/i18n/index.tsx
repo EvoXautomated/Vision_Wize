@@ -65,6 +65,16 @@ export function I18nProvider({ initialLocale, children }: { initialLocale: Local
   return <I18nContext.Provider value={value}>{children}</I18nContext.Provider>
 }
 
+/**
+ * Un idioma propio para un subárbol (el del cliente en el registro), sin tocar la cookie
+ * ni <html lang> de la app del equipo. Lo controla quien lo pone: elegir idioma dentro
+ * llama a `onLocaleChange`, y el subárbol no se remonta al cambiar.
+ */
+export function I18nScope({ locale, onLocaleChange, children }: { locale: Locale; onLocaleChange: (l: Locale) => void; children: React.ReactNode }) {
+  const value = useMemo(() => ({ locale, setLocale: onLocaleChange, t: MESSAGES[locale], fmt: formatters(locale) }), [locale, onLocaleChange])
+  return <I18nContext.Provider value={value}>{children}</I18nContext.Provider>
+}
+
 function useI18n() {
   const ctx = use(I18nContext)
   if (!ctx) throw new Error("useI18n fuera de I18nProvider")

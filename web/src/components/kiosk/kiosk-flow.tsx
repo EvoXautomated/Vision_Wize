@@ -8,7 +8,7 @@ import { Segmented } from "@/components/appearance"
 import { BrandWordmark } from "@/components/brand"
 import { AlertDialog, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "@/components/ui/alert-dialog"
 import { Button } from "@/components/ui/button"
-import { I18nProvider, LOCALE_NAME, LOCALES, type Locale, useT } from "@/i18n"
+import { I18nScope, LOCALE_NAME, LOCALES, type Locale, useT } from "@/i18n"
 import { MESSAGES } from "@/i18n/dict"
 import { api, ApiError } from "@/lib/api"
 import { localYmd } from "@/lib/format"
@@ -34,7 +34,8 @@ const untrusted = (e: unknown) => e instanceof ApiError && e.status === 403 && e
 
 /**
  * Estado del registro de un cliente en el iPad. Los textos de dentro salen en el idioma
- * que eligió el cliente (un `I18nProvider` propio), sin tocar el de la app del equipo.
+ * que eligió el cliente (un `I18nScope` propio), sin tocar el de la app del equipo. Cambiar de
+ * idioma no remonta nada: la pantalla, su foco y su transición siguen.
  */
 function KioskFlowProvider({ children }: { children: React.ReactNode }) {
   const [core, setCore] = useState<Core>(INITIAL)
@@ -172,10 +173,10 @@ function KioskFlowProvider({ children }: { children: React.ReactNode }) {
         meta: { status, syncing, config: config.data, stage, idle },
       }}
     >
-      <I18nProvider key={locale} initialLocale={locale}>
+      <I18nScope locale={locale} onLocaleChange={actions.setLocale}>
         {/* El idioma del cliente, no el de <html> (el de la app del equipo). */}
         <div lang={locale} className="contents">{children}</div>
-      </I18nProvider>
+      </I18nScope>
     </KioskContext>
   )
 }

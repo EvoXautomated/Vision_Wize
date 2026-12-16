@@ -208,3 +208,17 @@ test("si la API rechaza el registro, vuelve a la pantalla del contacto con el me
   await expect(page.getByRole("heading", { name: "¿Cómo le avisamos?" })).toBeVisible()
   await expect(page.getByRole("alert").filter({ hasText: "Teléfono no válido" })).toBeVisible()
 })
+
+test("al empezar en inglés el foco llega al título de la primera pantalla", async ({ page }) => {
+  await enterKiosk(page)
+  await page.getByRole("button", { name: "Continue in English" }).click()
+  const title = page.getByRole("heading", { name: "What’s your name?", level: 1 })
+  await expect(title).toBeVisible()
+  await expect(title).toBeFocused()
+  // Cambiar de idioma a mitad del registro tampoco remonta la pantalla: el foco no cae a <body>.
+  await page.getByLabel("First name", { exact: true }).fill("Lucía")
+  await page.getByRole("radio", { name: "Español" }).click()
+  await expect(page.getByRole("heading", { name: "¿Cómo se llama?", level: 1 })).toBeVisible()
+  await expect(page.getByRole("radio", { name: "Español" })).toBeFocused()
+  await expect(page.getByLabel("Nombre", { exact: true })).toHaveValue("Lucía")
+})
