@@ -5,7 +5,7 @@ import { AlertTriangleIcon } from "lucide-react"
 import Link from "next/link"
 import { useEffect, useRef, useState } from "react"
 import { toast } from "sonner"
-import { NativeSelect } from "@/components/native-select"
+import { SelectField } from "@/components/select-field"
 import { FormField } from "@/components/form-field"
 import { Button } from "@/components/ui/button"
 import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog"
@@ -161,16 +161,11 @@ function ClientFields({ f, set, errors, smsHint, emailHint, given }: ClientField
       <FormField label={t.email} error={errors.email}><Input name="email" type="email" autoComplete="off" spellCheck={false} value={f.email} onChange={(e) => set("email", e.target.value)} /></FormField>
       <FormField label={t.birthday}><Input name="birthDate" type="date" value={f.birthDate} onChange={(e) => set("birthDate", e.target.value)} /></FormField>
       <FormField label={t.seller}>
-        <NativeSelect name="sellerId" value={f.sellerId} onChange={(e) => set("sellerId", e.target.value)}>
-          <option value="">{t.unassigned}</option>
-          {sellers.map((u) => <option key={u.id} value={u.id}>{u.fullName}</option>)}
-        </NativeSelect>
+        <SelectField name="sellerId" value={f.sellerId} onValueChange={(v) => set("sellerId", v)} options={[{ value: "", label: t.unassigned }, ...sellers.map((u) => ({ value: u.id, label: u.fullName }))]} />
       </FormField>
       <FormField label={t.address} className="sm:col-span-2"><Input name="address" autoComplete="off" value={f.address} onChange={(e) => set("address", e.target.value)} /></FormField>
       <FormField label={t.contactPref}>
-        <NativeSelect name="contactPref" value={f.contactPref} onChange={(e) => set("contactPref", e.target.value as ContactPref)}>
-          {(Object.keys(all.common.contact) as ContactPref[]).map((k) => <option key={k} value={k}>{all.common.contact[k]}</option>)}
-        </NativeSelect>
+        <SelectField name="contactPref" value={f.contactPref} onValueChange={(v) => set("contactPref", v)} options={(Object.keys(all.common.contact) as ContactPref[]).map((k) => ({ value: k, label: all.common.contact[k] }))} />
       </FormField>
       <FormField label={t.tags}><Input name="tags" autoComplete="off" placeholder={t.tagsPlaceholder} value={f.tags} onChange={(e) => set("tags", e.target.value)} /></FormField>
       <FormField label={t.source}><Input name="source" autoComplete="off" value={f.source} onChange={(e) => set("source", e.target.value)} /></FormField>

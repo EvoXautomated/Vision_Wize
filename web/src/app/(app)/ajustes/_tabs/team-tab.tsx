@@ -5,7 +5,7 @@ import { PlusIcon } from "lucide-react"
 import { useState } from "react"
 import { toast } from "sonner"
 import { ConfirmButton } from "@/components/confirm-button"
-import { NativeSelect } from "@/components/native-select"
+import { SelectField } from "@/components/select-field"
 import { Badge } from "@/components/ui/badge"
 import { FormField } from "@/components/form-field"
 import { Button } from "@/components/ui/button"
@@ -83,9 +83,7 @@ function UserFields({ draft, onChange, pinLabel, children }: {
     <div className="grid gap-3">
       <FormField label={t.name}><Input name="fullName" autoComplete="off" value={draft.fullName} onChange={(e) => onChange({ fullName: e.target.value })} /></FormField>
       <FormField label={t.role}>
-        <NativeSelect name="role" value={draft.role} onChange={(e) => onChange({ role: e.target.value as Role })}>
-          {(Object.keys(common.role) as Role[]).map((r) => <option key={r} value={r}>{common.role[r]}</option>)}
-        </NativeSelect>
+        <SelectField name="role" value={draft.role} onValueChange={(role) => onChange({ role })} options={(Object.keys(common.role) as Role[]).map((r) => ({ value: r, label: common.role[r] }))} />
       </FormField>
       <FormField label={t.email}><Input name="email" type="email" autoComplete="off" spellCheck={false} value={draft.email} onChange={(e) => onChange({ email: e.target.value })} /></FormField>
       <FormField label={pinLabel}>

@@ -1,4 +1,4 @@
-import { expect, type Page } from "@playwright/test"
+import { expect, type Locator, type Page } from "@playwright/test"
 
 /** Equipo de la semilla de demostración (api/prisma/seed.ts). */
 export const TEAM = {
@@ -44,6 +44,14 @@ export const stamp = () => String(Date.now() + serial++).slice(-7)
 /** Diálogo abierto con ese título. */
 export const dialog = (page: Page, title: string) =>
   page.getByRole("dialog").filter({ has: page.getByRole("heading", { name: title, exact: true }) })
+
+/** Abre un desplegable y elige una opción; espera a que la lista termine de cerrarse. */
+export async function choose(field: Locator, option: string | RegExp) {
+  const list = field.page().getByRole("listbox")
+  await field.click()
+  await list.getByRole("option", { name: option, exact: true }).click()
+  await expect(list).toHaveCount(0)
+}
 
 /** Aviso breve que sale tras una acción. */
 export const toast = (page: Page, text: string | RegExp) => page.getByText(text).first()

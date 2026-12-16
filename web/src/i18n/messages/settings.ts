@@ -118,6 +118,8 @@ export const es = {
     clients: (n: number) => `${n} ${n === 1 ? "cliente" : "clientes"}`,
     /** Nombre visible de cada color; el identificador que se guarda no cambia. */
     colors: { slate: "gris", amber: "ámbar", sky: "celeste", emerald: "esmeralda", rose: "rosa", violet: "violeta" } as Record<string, string>,
+    colorOf: (name: string) => `Color de «${name}»`,
+    newColor: "Color de la etiqueta nueva",
     removeTitle: (name: string) => `¿Eliminar la etiqueta «${name}»?`,
     removeBody: (n: number) => `Se quita de ${n} ${n === 1 ? "cliente" : "clientes"}. No se puede deshacer.`,
     removeUnused: "No la tiene ningún cliente.",
@@ -270,6 +272,8 @@ export const en: typeof es = {
     description: "For sorting clients and choosing who to message.",
     clients: (n) => `${n} ${n === 1 ? "client" : "clients"}`,
     colors: { slate: "gray", amber: "amber", sky: "sky blue", emerald: "emerald", rose: "rose", violet: "violet" },
+    colorOf: (name) => `Color of “${name}”`,
+    newColor: "Color of the new tag",
     removeTitle: (name) => `Delete the tag “${name}”?`,
     removeBody: (n) => `It will be removed from ${n} ${n === 1 ? "client" : "clients"}. This can’t be undone.`,
     removeUnused: "No clients have this tag.",

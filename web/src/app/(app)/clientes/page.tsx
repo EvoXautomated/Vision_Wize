@@ -9,7 +9,7 @@ import { toast } from "sonner"
 import { NewClientDialog } from "@/components/client-form"
 import { Avatar, nameInitials } from "@/components/avatar"
 import { ExamBadge, TagBadge } from "@/components/badges"
-import { NativeSelect } from "@/components/native-select"
+import { SelectField } from "@/components/select-field"
 import { QueryStatus } from "@/components/query-status"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
@@ -54,7 +54,7 @@ export default function ClientsPage() {
     return () => clearTimeout(timer)
   }, [q, urlQ, setParams])
   // Cambiar un filtro vuelve a la primera página.
-  const filter = (key: string) => (e: React.ChangeEvent<HTMLSelectElement>) => setParams({ [key]: e.target.value, pagina: "" })
+  const filter = (key: string) => (value: string) => setParams({ [key]: value, pagina: "" })
   const goTo = (n: number) => setParams({ pagina: n ? String(n + 1) : "" })
   const debounced = urlQ
 
@@ -88,26 +88,34 @@ export default function ClientsPage() {
         </div>
       </div>
 
-      <div className="grid gap-2 sm:grid-cols-[1fr_auto_auto_auto]">
-        <div className="relative">
+      {/* En vertical el buscador ocupa su fila y los filtros van debajo; en horizontal, todo en una. */}
+      <div className="grid gap-2 sm:grid-cols-3 lg:grid-cols-[1fr_auto_auto_auto]">
+        <div className="relative sm:col-span-3 lg:col-span-1">
           <SearchIcon aria-hidden className="absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground" />
           <Input type="search" name="q" autoComplete="off" aria-label={t.searchLabel} className="pl-9" placeholder={t.searchPlaceholder} value={q} onChange={(e) => setQ(e.target.value)} />
         </div>
-        <NativeSelect value={tag} aria-label={t.tagFilter} onChange={filter("etiqueta")}>
-          <option value="">{t.allTags}</option>
-          {tags.data?.map((tg) => <option key={tg.id} value={tg.name}>{tg.name} ({tg.clients})</option>)}
-        </NativeSelect>
-        <NativeSelect value={exam} aria-label={t.examFilter} onChange={filter("revision")}>
-          <option value="">{t.anyExam}</option>
-          <option value="overdue">{t.examOverdue}</option>
-          <option value="due_soon">{t.examDueSoon}</option>
-        </NativeSelect>
+        <SelectField
+          className="lg:w-48"
+          value={tag}
+          aria-label={t.tagFilter}
+          onValueChange={filter("etiqueta")}
+          options={[{ value: "", label: t.allTags }, ...(tags.data ?? []).map((tg) => ({ value: tg.name, label: `${tg.name} (${tg.clients})` }))]}
+        />
+        <SelectField
+          className="lg:w-52"
+          value={exam}
+          aria-label={t.examFilter}
+          onValueChange={filter("revision")}
+          options={[{ value: "", label: t.anyExam }, { value: "overdue", label: t.examOverdue }, { value: "due_soon", label: t.examDueSoon }]}
+        />
         {can("clients.readAll") && sellers.length > 0 && (
-          <NativeSelect value={sellerId} aria-label={t.sellerFilter} onChange={filter("vendedora")}>
-            <option value="">{t.allSellers}</option>
-            {sellers.map((u) => <option key={u.id} value={u.id}>{u.fullName}</option>)}
-            <option value="none">{t.noSeller}</option>
-          </NativeSelect>
+          <SelectField
+            className="lg:w-52"
+            value={sellerId}
+            aria-label={t.sellerFilter}
+            onValueChange={filter("vendedora")}
+            options={[{ value: "", label: t.allSellers }, ...sellers.map((u) => ({ value: u.id, label: u.fullName })), { value: "none", label: t.noSeller }]}
+          />
         )}
       </div>
 

@@ -1,5 +1,5 @@
 import { expect, test, type Locator } from "@playwright/test"
-import { dialog, login, openSection, stamp, switchUser, TEAM, toast } from "./helpers"
+import { choose, dialog, login, openSection, stamp, switchUser, TEAM, toast } from "./helpers"
 
 test("el dueño da de alta a una persona, que entra con su PIN, y luego la da de baja", async ({ page }) => {
   const person = { name: `Temporal ${stamp()}`, pin: "5731" }
@@ -8,7 +8,7 @@ test("el dueño da de alta a una persona, que entra con su PIN, y luego la da de
   await page.getByRole("button", { name: "Añadir persona" }).click()
   const add = dialog(page, "Añadir persona")
   await add.getByLabel("Nombre", { exact: true }).fill(person.name)
-  await add.getByLabel("Rol").selectOption({ label: "Recepción" })
+  await choose(add.getByLabel("Rol"), "Recepción")
   await expect(add.getByRole("button", { name: "Añadir" })).toBeDisabled()
   await add.getByLabel("PIN de 4 dígitos").fill(person.pin)
   await add.getByRole("button", { name: "Añadir" }).click()

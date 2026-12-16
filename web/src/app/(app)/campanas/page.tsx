@@ -5,7 +5,7 @@ import { MailIcon, MegaphoneIcon, MessageSquareIcon, PlusIcon, SendIcon } from "
 import { useEffect, useState } from "react"
 import { toast } from "sonner"
 import { FormField } from "@/components/form-field"
-import { NativeSelect } from "@/components/native-select"
+import { SelectField } from "@/components/select-field"
 import {
   AlertDialog,
   AlertDialogAction,
@@ -244,17 +244,18 @@ function CampaignEditor({ campaign, sellers, onClose }: { campaign: Campaign | n
           )}
           <div className="grid gap-3 sm:grid-cols-2">
             <FormField label={t.editor.seller}>
-              <NativeSelect value={segment.sellerId ?? ""} onChange={(e) => setSegment({ ...segment, sellerId: e.target.value || undefined })}>
-                <option value="">{t.editor.allSellers}</option>
-                {sellers.map((u) => <option key={u.id} value={u.id}>{u.fullName}</option>)}
-                <option value="none">{t.editor.noSeller}</option>
-              </NativeSelect>
+              <SelectField
+                value={segment.sellerId ?? ""}
+                onValueChange={(v) => setSegment({ ...segment, sellerId: v || undefined })}
+                options={[{ value: "", label: t.editor.allSellers }, ...sellers.map((u) => ({ value: u.id, label: u.fullName })), { value: "none", label: t.editor.noSeller }]}
+              />
             </FormField>
             <FormField label={t.editor.inactive}>
-              <NativeSelect value={segment.inactiveMonths ?? ""} onChange={(e) => setSegment({ ...segment, inactiveMonths: e.target.value ? Number(e.target.value) : undefined })}>
-                <option value="">{t.editor.inactiveAny}</option>
-                {[6, 12, 18, 24].map((m) => <option key={m} value={m}>{t.editor.months(m)}</option>)}
-              </NativeSelect>
+              <SelectField
+                value={segment.inactiveMonths ?? 0}
+                onValueChange={(m) => setSegment({ ...segment, inactiveMonths: m || undefined })}
+                options={[{ value: 0, label: t.editor.inactiveAny }, ...[6, 12, 18, 24].map((m) => ({ value: m, label: t.editor.months(m) }))]}
+              />
             </FormField>
           </div>
           <label className="flex items-center justify-between gap-3 text-sm">

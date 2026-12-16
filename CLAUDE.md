@@ -10,7 +10,7 @@ Monorepo: `api/` (NestJS + Prisma + PostgreSQL) y `web/` (Next.js + shadcn/ui, P
 ### Adaptaciones al proyecto (prevalecen sobre las guías)
 
 - La interfaz está en **español de EE. UU.**: mayúscula solo al inicio de títulos y botones (no Title Case), comillas «» o “”, y «…» en lugar de «...».
-- Público: una tienda con iPad. Los objetivos táctiles son grandes (`size="lg"`), se usa `<select>` nativo y se escribe en segunda persona de usted en los textos al cliente.
+- Público: una tienda con iPad. Los objetivos táctiles son grandes (`size="lg"`), los desplegables son `SelectField` (`web/src/components/select-field.tsx`, sobre `ui/select`; no `<select>` nativo) y se escribe en segunda persona de usted en los textos al cliente.
 - Las graduaciones, los diagnósticos y los seguros médicos nunca se guardan (contrato, cláusula 10.4).
 - Los SMS salen en GSM-7, sin tildes (`toGsm`): cuidar la longitud de los textos.
 
