@@ -1,7 +1,7 @@
 "use client"
 
 import { useQuery } from "@tanstack/react-query"
-import { BarChart3Icon, CalendarDaysIcon, ChevronDownIcon, LogOutIcon, MegaphoneIcon, PhoneIcon, SettingsIcon, SunIcon, TriangleAlertIcon, UsersIcon, WifiOffIcon, XIcon } from "lucide-react"
+import { BarChart3Icon, CalendarDaysIcon, ChevronDownIcon, LogOutIcon, MegaphoneIcon, MonitorSmartphoneIcon, PhoneIcon, SettingsIcon, SunIcon, TriangleAlertIcon, UsersIcon, WifiOffIcon, XIcon } from "lucide-react"
 import Link from "next/link"
 import { usePathname, useRouter } from "next/navigation"
 import { useEffect } from "react"
@@ -11,6 +11,7 @@ import { Button } from "@/components/ui/button"
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover"
 import { useT } from "@/i18n"
 import { api } from "@/lib/api"
+import { useKiosk } from "@/lib/kiosk"
 import { useSession } from "@/lib/session"
 import type { CallItem } from "@/lib/types"
 import { BrandMark, BrandWordmark } from "@/components/brand"
@@ -21,16 +22,25 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   const { user, loading, offline, retry, can } = useSession()
   const router = useRouter()
   const path = usePathname()
+  // Modo registro: manda a /registro antes que cualquier otra cosa y no pinta nada.
+  const kiosk = useKiosk()
   const calls = useQuery({
     queryKey: ["calls"],
     queryFn: () => api<CallItem[]>("/calls"),
-    enabled: !!user,
+    enabled: !!user && kiosk === false,
     refetchInterval: 60_000,
   })
 
   useEffect(() => {
-    if (!loading && !user && !offline) router.replace("/login")
-  }, [loading, user, offline, router])
+    if (kiosk) router.replace("/registro")
+  }, [kiosk, router])
+
+  useEffect(() => {
+    if (kiosk === false && !loading && !user && !offline) router.replace("/login")
+  }, [kiosk, loading, user, offline, router])
+
+  // Sin leer la marca (hidratación) o en modo registro no se pinta nada.
+  if (kiosk !== false) return null
 
   if (!user && offline && !loading) {
     return (
@@ -129,7 +139,7 @@ function WeakPinNotice() {
 /** Quién está usando la app, la apariencia del dispositivo y el cambio de usuario. */
 function UserMenu() {
   const t = useT()
-  const { user, logout } = useSession()
+  const { user, logout, enterKiosk } = useSession()
   const router = useRouter()
   if (!user) return null
   return (
@@ -168,6 +178,16 @@ function UserMenu() {
         >
           <LogOutIcon aria-hidden /> {t.shell.switchUser}
         </Button>
+        <div className="grid gap-1.5">
+          <Button
+            variant="outline"
+            size="lg"
+            onClick={() => { enterKiosk(); router.replace("/registro") }}
+          >
+            <MonitorSmartphoneIcon aria-hidden /> {t.shell.kioskMode}
+          </Button>
+          <p className="text-xs text-muted-foreground text-pretty">{t.shell.kioskHint}</p>
+        </div>
       </PopoverContent>
     </Popover>
   )

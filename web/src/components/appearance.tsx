@@ -7,14 +7,15 @@ import { LOCALE_NAME, LOCALES, useLocale, useT } from "@/i18n"
 import { cn } from "@/lib/utils"
 
 /** Grupo de opciones excluyentes, del tamaño de un dedo. */
-function Segmented<V extends string>({ label, value, onChange, options }: {
+export function Segmented<V extends string>({ label, value, onChange, options, className }: {
   label: string
   value: V | undefined
   onChange: (v: V) => void
   options: { value: V; label: string; icon?: React.ReactNode }[]
+  className?: string
 }) {
   return (
-    <div role="radiogroup" aria-label={label} className="grid auto-cols-fr grid-flow-col gap-1 rounded-xl bg-muted p-1">
+    <div role="radiogroup" aria-label={label} className={cn("grid auto-cols-fr grid-flow-col gap-1 rounded-xl bg-muted p-1", className)}>
       {options.map((o) => (
         <button
           key={o.value}

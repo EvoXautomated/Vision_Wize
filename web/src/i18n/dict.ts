@@ -4,6 +4,7 @@ import * as calls from "./messages/calls"
 import * as campaigns from "./messages/campaigns"
 import * as clients from "./messages/clients"
 import * as common from "./messages/common"
+import * as kiosk from "./messages/kiosk"
 import * as login from "./messages/login"
 import * as panel from "./messages/panel"
 import * as settings from "./messages/settings"
@@ -22,13 +23,13 @@ export const LOCALE_NAME: Record<Locale, string> = { es: "Español", en: "Englis
 export const isLocale = (v: unknown): v is Locale => LOCALES.includes(v as Locale)
 
 const es = {
-  common: common.es, shell: shell.es, login: login.es, today: today.es, clients: clients.es, agenda: agenda.es,
+  common: common.es, shell: shell.es, login: login.es, kiosk: kiosk.es, today: today.es, clients: clients.es, agenda: agenda.es,
   calls: calls.es, panel: panel.es, visits: visits.es, appointments: appointments.es, campaigns: campaigns.es, settings: settings.es,
 }
 export type Messages = typeof es
 
 const en: Messages = {
-  common: common.en, shell: shell.en, login: login.en, today: today.en, clients: clients.en, agenda: agenda.en,
+  common: common.en, shell: shell.en, login: login.en, kiosk: kiosk.en, today: today.en, clients: clients.en, agenda: agenda.en,
   calls: calls.en, panel: panel.en, visits: visits.en, appointments: appointments.en, campaigns: campaigns.en, settings: settings.en,
 }
 

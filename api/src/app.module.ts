@@ -13,6 +13,7 @@ import { DashboardModule } from './dashboard/dashboard.controller.js';
 import { validateEnv } from './common/env.js';
 import { PermissionsGuard } from './common/permissions.guard.js';
 import { HealthController } from './health/health.controller.js';
+import { KioskModule } from './kiosk/kiosk.module.js';
 import { MessagesModule } from './messages/messages.module.js';
 import { PrismaModule } from './prisma/prisma.module.js';
 import { SettingsModule } from './settings/settings.module.js';
@@ -39,6 +40,7 @@ import { VisitsModule } from './visits/visits.module.js';
     TodayModule,
     CampaignsModule,
     DashboardModule,
+    KioskModule,
   ],
   controllers: [HealthController],
   providers: [

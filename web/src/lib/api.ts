@@ -1,4 +1,5 @@
-import { currentLocale, currentMessages } from "@/i18n"
+import { currentLocale, currentMessages, type Locale } from "@/i18n"
+import { MESSAGES } from "@/i18n/dict"
 
 export const API_URL = process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:4000/v1"
 
@@ -19,9 +20,9 @@ export const deviceStore = {
 }
 
 /** Cabeceras de toda llamada: el dispositivo y el idioma en que la API debe redactar sus errores. */
-const deviceHeader = (): Record<string, string> => {
+const deviceHeader = (locale: Locale = currentLocale()): Record<string, string> => {
   const device = deviceStore.get()
-  return { "Accept-Language": currentLocale(), ...(device ? { "X-Device-Token": device } : {}) }
+  return { "Accept-Language": locale, ...(device ? { "X-Device-Token": device } : {}) }
 }
 
 /** Error de la API con el cuerpo completo (p. ej. `duplicates`, `mergedIntoId`). */
@@ -37,14 +38,15 @@ export class ApiError extends Error {
 
 type Method = "GET" | "POST" | "PATCH" | "PUT" | "DELETE"
 
-export async function api<T = unknown>(path: string, method: Method = "GET", body?: unknown): Promise<T> {
+/** `locale` pide la respuesta en otro idioma que el de la app (el quiosco, en el del cliente). */
+export async function api<T = unknown>(path: string, method: Method = "GET", body?: unknown, { locale }: { locale?: Locale } = {}): Promise<T> {
   const token = tokenStore.get()
   const res = await fetch(`${API_URL}${path}`, {
     method,
     headers: {
       ...(body !== undefined ? { "Content-Type": "application/json" } : {}),
       ...(token ? { Authorization: `Bearer ${token}` } : {}),
-      ...deviceHeader(),
+      ...deviceHeader(locale),
     },
     body: body !== undefined ? JSON.stringify(body) : undefined,
   })
@@ -56,7 +58,7 @@ export async function api<T = unknown>(path: string, method: Method = "GET", bod
   }
   if (!res.ok) {
     const data = await res.json().catch(() => ({}))
-    throw new ApiError(res.status, data.message ?? currentMessages().common.genericError, data)
+    throw new ApiError(res.status, data.message ?? MESSAGES[locale ?? currentLocale()].common.genericError, data)
   }
   if (res.status === 204) return undefined as T
   const type = res.headers.get("content-type") ?? ""

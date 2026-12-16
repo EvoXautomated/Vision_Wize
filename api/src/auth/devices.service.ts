@@ -17,6 +17,12 @@ export const DEVICE_NOT_TRUSTED = 'device_not_trusted';
 
 const sha = (v: string) => createHash('sha256').update(v).digest('hex');
 
+const notTrusted = () =>
+  new ForbiddenException({
+    message: 'Este dispositivo no está autorizado. Pide un código al dueño.',
+    code: DEVICE_NOT_TRUSTED,
+  });
+
 /**
  * Dispositivos de confianza. Un PIN de 4 dígitos no aguanta intentos desde
  * cualquier parte de internet: el equipo y el PIN solo se pueden usar desde un
@@ -56,10 +62,17 @@ export class DevicesService {
       return { deviceId: device.id, bootstrap: false };
     }
     if ((await this.prisma.device.count()) === 0) return { deviceId: null, bootstrap: true };
-    throw new ForbiddenException({
-      message: 'Este dispositivo no está autorizado. Pide un código al dueño.',
-      code: DEVICE_NOT_TRUSTED,
-    });
+    throw notTrusted();
+  }
+
+  /**
+   * Puerta del quiosco: exige un dispositivo autorizado. Sin token válido, o si
+   * aún no hay ninguno autorizado, se rechaza. Con DEVICE_TRUST=false devuelve null.
+   */
+  async require(token: string | undefined): Promise<string | null> {
+    const { deviceId, bootstrap } = await this.gate(token);
+    if (bootstrap) throw notTrusted();
+    return deviceId;
   }
 
   private async create(name: string) {

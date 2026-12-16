@@ -8,6 +8,6 @@ import { DevicesService } from './devices.service.js';
 @Module({
   controllers: [AuthController, DevicesController],
   providers: [AuthService, DevicesService],
-  exports: [AuthService],
+  exports: [AuthService, DevicesService],
 })
 export class AuthModule {}

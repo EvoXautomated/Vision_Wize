@@ -1,7 +1,7 @@
 export type Role = "owner" | "reception" | "doctor" | "seller"
 export type VisitStatus = "reception" | "exam" | "sale" | "ready" | "delivered" | "cancelled"
 export type ContactPref = "sms" | "email" | "call" | "none"
-export type ConsentSource = "checkin" | "edit" | "import" | "web"
+export type ConsentSource = "checkin" | "edit" | "import" | "web" | "kiosk"
 export type AppointmentStatus = "scheduled" | "confirmed" | "arrived" | "no_show" | "cancelled"
 
 export interface User {
@@ -57,6 +57,22 @@ export interface Client {
   matches?: ("phone" | "email" | "name")[]
   /** Aviso de duplicado de una ficha que este usuario no puede ver: llega sin sus datos. */
   restricted?: boolean
+  /** Se registró solo en el iPad y nadie del equipo ha confirmado la ficha todavía. */
+  selfRegistered: boolean
+  /** Aviso abierto del autorregistro; solo llega en `GET /clients/:id`. */
+  registration?: Registration | null
+}
+
+/** Un envío del modo registro tal como lo ve el equipo (espejo de `RegistrationJson` de la API). */
+export interface Registration {
+  id: string
+  createdAt: string
+  outcome: "created" | "matched" | "possible_duplicate"
+  needsReview: boolean
+  /** Lo que espera confirmación; los consentimientos llegan solo si viajan con el cambio. */
+  pending: { phone?: string; email?: string; smsConsent?: boolean; emailConsent?: boolean; resubscribe?: boolean }
+  /** Ficha candidata; null si no hay o si este usuario no puede verla. */
+  duplicateOf: { id: string; fullName: string } | null
 }
 
 /** Familia vinculada: los miembros que este usuario ve y cuántos más hay. */
@@ -161,4 +177,11 @@ export interface Device {
   createdAt: string
   lastSeenAt: string | null
   current: boolean
+}
+
+/** Lo que necesita la pantalla del quiosco (`GET /kiosk/config`), en el idioma pedido. Ningún dato de clientes. */
+export interface KioskConfig {
+  shop: string
+  consent: { sms: string; email: string }
+  sources: string[]
 }

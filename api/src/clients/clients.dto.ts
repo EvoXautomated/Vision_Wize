@@ -54,6 +54,8 @@ export class ListClientsQuery {
   @ApiPropertyOptional() @IsOptional() @IsString() sellerId?: string;
   @ApiPropertyOptional({ enum: ['overdue', 'due_soon'] })
   @IsOptional() @IsString() exam?: 'overdue' | 'due_soon';
+  /** `1`: solo las fichas con un aviso del autorregistro abierto. */
+  @ApiPropertyOptional() @IsOptional() @IsString() review?: string;
   @ApiPropertyOptional() @IsOptional() @Type(() => Number) @IsInt() @Min(1) @Max(200) limit?: number;
   @ApiPropertyOptional() @IsOptional() @Type(() => Number) @IsInt() @Min(0) offset?: number;
 }

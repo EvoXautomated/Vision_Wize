@@ -14,7 +14,7 @@ const DEFAULTS: Record<string, Role[]> = {
   "sales.read": ["reception", "seller"],
   "exam.write": ["doctor"],
   "appointments.write": ["reception"],
-  "clients.merge": [],
+  "clients.merge": ["reception"],
   "clients.export": [],
   "campaigns.send": [],
 }

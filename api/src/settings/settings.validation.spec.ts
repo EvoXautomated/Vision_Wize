@@ -18,6 +18,9 @@ describe('settingError', () => {
     ['messages', { templates: { ready: 5 } }],
     ['messages', { templates: { inventada: 'hola' } }],
     ['messages', { enabled: { ready: 'sí' } }],
+    ['kiosk', { sources: 'Google' }],
+    ['kiosk', { sources: ['Google', ''] }],
+    ['kiosk', { otra: 1 }],
     ['permissions', { 'clients.export': ['jefe'] }],
     ['permissions', { 'users.manage': ['seller'] }],
   ])('rechaza %s = %j', (key, value) => expect(settingError(key, value)).toEqual(expect.any(String)));

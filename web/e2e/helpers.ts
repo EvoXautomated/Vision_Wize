@@ -87,6 +87,15 @@ export async function switchUser(page: Page, who: { name: string; pin: string })
   await login(page, who)
 }
 
+/** Entra con esa persona y pasa el iPad a modo registro desde el menú de usuario. */
+export async function enterKiosk(page: Page, who: { name: string; pin: string } = TEAM.reception) {
+  await login(page, who)
+  await page.getByRole("button", { name: "Menú de usuario" }).click()
+  await page.getByRole("button", { name: "Modo registro" }).click()
+  await expect(page).toHaveURL(/\/registro$/)
+  await expect(page.getByRole("button", { name: "Comenzar" })).toBeVisible()
+}
+
 /** Registra un cliente desde «Clientes» y deja abierta su ficha. Devuelve el nombre completo. */
 export async function registerClient(page: Page, data: { firstName?: string; lastName: string; phone?: string; email?: string }) {
   const firstName = data.firstName ?? "Prueba"

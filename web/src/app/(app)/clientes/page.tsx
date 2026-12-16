@@ -1,7 +1,7 @@
 "use client"
 
 import { useQuery } from "@tanstack/react-query"
-import { DownloadIcon, PlusIcon, SearchIcon } from "lucide-react"
+import { DownloadIcon, ListChecksIcon, PlusIcon, SearchIcon } from "lucide-react"
 import Link from "next/link"
 import { usePathname, useRouter, useSearchParams } from "next/navigation"
 import { useCallback, useEffect, useState } from "react"
@@ -33,6 +33,7 @@ export default function ClientsPage() {
   const tag = search.get("etiqueta") ?? ""
   const exam = search.get("revision") ?? ""
   const sellerId = search.get("vendedora") ?? ""
+  const review = search.get("revisar") === "1"
   const page = Math.max(0, (Number(search.get("pagina")) || 1) - 1)
   const [q, setQ] = useState(urlQ)
   const [creating, setCreating] = useState(false)
@@ -63,6 +64,7 @@ export default function ClientsPage() {
   if (tag) params.set("tag", tag)
   if (exam) params.set("exam", exam)
   if (sellerId) params.set("sellerId", sellerId)
+  if (review) params.set("review", "1")
 
   const list = useQuery({
     queryKey: ["clients", params.toString()],
@@ -89,8 +91,8 @@ export default function ClientsPage() {
       </div>
 
       {/* En vertical el buscador ocupa su fila y los filtros van debajo; en horizontal, todo en una. */}
-      <div className="grid gap-2 sm:grid-cols-3 lg:grid-cols-[1fr_auto_auto_auto]">
-        <div className="relative sm:col-span-3 lg:col-span-1">
+      <div className="grid items-center gap-2 sm:grid-cols-4 lg:flex">
+        <div className="relative sm:col-span-4 lg:flex-1">
           <SearchIcon aria-hidden className="absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground" />
           <Input type="search" name="q" autoComplete="off" aria-label={t.searchLabel} className="pl-9" placeholder={t.searchPlaceholder} value={q} onChange={(e) => setQ(e.target.value)} />
         </div>
@@ -117,6 +119,14 @@ export default function ClientsPage() {
             options={[{ value: "", label: t.allSellers }, ...sellers.map((u) => ({ value: u.id, label: u.fullName })), { value: "none", label: t.noSeller }]}
           />
         )}
+        <Button
+          size="lg"
+          variant={review ? "secondary" : "outline"}
+          aria-pressed={review}
+          onClick={() => filter("revisar")(review ? "" : "1")}
+        >
+          <ListChecksIcon /> {t.toReview}
+        </Button>
       </div>
 
       <QueryStatus query={list} label={t.loadLabel} />

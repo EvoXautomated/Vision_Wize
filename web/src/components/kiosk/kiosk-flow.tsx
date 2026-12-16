@@ -1,0 +1,251 @@
+"use client"
+
+import { keepPreviousData, useMutation, useQuery } from "@tanstack/react-query"
+import { ShieldAlertIcon, WifiOffIcon } from "lucide-react"
+import { useRouter } from "next/navigation"
+import { useRef, useState } from "react"
+import { Segmented } from "@/components/appearance"
+import { BrandWordmark } from "@/components/brand"
+import { AlertDialog, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "@/components/ui/alert-dialog"
+import { Button } from "@/components/ui/button"
+import { I18nProvider, LOCALE_NAME, LOCALES, type Locale, useT } from "@/i18n"
+import { MESSAGES } from "@/i18n/dict"
+import { api, ApiError } from "@/lib/api"
+import { EMPTY_DRAFT, type KioskDraft, type KioskErrors, kioskBody, kioskErrors, kioskFailure, withConsent, withoutConsents } from "@/lib/kiosk"
+import type { KioskConfig } from "@/lib/types"
+import { useIdleReset } from "@/lib/use-idle-reset"
+import { type KioskActions, KioskContext, type KioskState, type KioskStatus, useKioskFlow } from "./kiosk-context"
+import { KioskConsent } from "./kiosk-consent"
+import { KioskDetails } from "./kiosk-details"
+import { KioskDone } from "./kiosk-done"
+import { bigButton } from "./kiosk-parts"
+import { KioskWelcome } from "./kiosk-welcome"
+
+type Core = Omit<KioskState, "saving" | "saveError">
+
+const INITIAL: Core = { step: "welcome", locale: "es", draft: EMPTY_DRAFT, errors: {}, name: "" }
+
+/** Orden en que se enfoca el primer error. */
+const FIELDS = ["firstName", "lastName", "phone", "email"] as const
+
+const untrusted = (e: unknown) => e instanceof ApiError && e.status === 403 && e.body.code === "device_not_trusted"
+
+/**
+ * Estado del registro de un cliente en el iPad. Los textos de dentro salen en el idioma
+ * que eligió el cliente (un `I18nProvider` propio), sin tocar el de la app del equipo.
+ */
+function KioskFlowProvider({ children }: { children: React.ReactNode }) {
+  const [core, setCore] = useState<Core>(INITIAL)
+  const form = useRef<HTMLFormElement>(null)
+  const { locale } = core
+
+  const config = useQuery({
+    queryKey: ["kiosk-config", locale],
+    queryFn: () => api<KioskConfig>("/kiosk/config", "GET", undefined, { locale }),
+    placeholderData: keepPreviousData,
+    staleTime: 5 * 60_000,
+    retry: (n, e) => !untrusted(e) && n < 2,
+  })
+  const status: KioskStatus = config.data ? "ready" : config.isPending ? "loading" : untrusted(config.error) ? "untrusted" : "offline"
+
+  /** Un envío en marcha (se marca antes de `mutate`: un doble toque no lee un estado viejo). */
+  const sending = useRef(false)
+  /** Cada reinicio abre una vuelta nueva: la respuesta de un envío de la vuelta anterior se ignora. */
+  const round = useRef(0)
+  const save = useMutation({
+    mutationFn: (d: KioskDraft) => api<{ ok: true }>("/kiosk/registrations", "POST", kioskBody(d), { locale }),
+    // Los datos del cliente no se quedan en la caché de mutaciones.
+    gcTime: 0,
+    onSettled: () => {
+      sending.current = false
+    },
+  })
+  // Mientras llega el texto legal del idioma nuevo, en pantalla sigue el anterior: no se envía hasta que coincidan.
+  const syncing = config.isPlaceholderData
+  const failure = save.error ? kioskFailure(save.error) : null
+  const texts = MESSAGES[locale].kiosk
+  const saveError = !failure
+    ? null
+    : failure.kind === "details" ? failure.message ?? texts.details.check
+    : failure.kind === "consent" ? failure.message
+    : failure.message ?? texts.consent.failed
+
+  const reset = () => {
+    round.current += 1
+    save.reset()
+    setCore(INITIAL)
+  }
+
+  const actions: KioskActions = {
+    setLocale: (l: Locale) => {
+      if (sending.current) return
+      save.reset()
+      // Lo aceptado fue el texto del otro idioma: las casillas se vuelven a marcar leyendo el nuevo.
+      setCore((s) => (s.locale === l ? s : { ...s, locale: l, draft: withoutConsents(s.draft) }))
+    },
+    start: () => setCore((s) => ({ ...s, step: "details" })),
+    update: (key, value) =>
+      setCore((s) => {
+        let draft: KioskDraft = { ...s.draft, [key]: value }
+        // Cada casilla guarda el texto legal que se veía al marcarla.
+        if (key === "smsConsent") draft = withConsent(draft, "sms", !!value, config.data?.consent.sms)
+        if (key === "emailConsent") draft = withConsent(draft, "email", !!value, config.data?.consent.email)
+        // Sin el dato, su casilla no puede quedar marcada.
+        if (!draft.phone.trim()) draft = withConsent(draft, "sms", false, undefined)
+        if (!draft.email.trim()) draft = withConsent(draft, "email", false, undefined)
+        // Los errores se van según se corrigen; no aparecen nuevos (ni cambian) mientras se escribe.
+        const now = kioskErrors(draft)
+        const errors: KioskErrors = Object.fromEntries(Object.entries(s.errors).filter(([k, v]) => now[k as keyof KioskErrors] === v))
+        return { ...s, draft, errors }
+      }),
+    next: () => {
+      const errors = kioskErrors(core.draft)
+      const first = FIELDS.find((f) => errors[f])
+      setCore((s) => ({ ...s, errors, step: first ? s.step : "consent" }))
+      if (first) form.current?.querySelector<HTMLElement>(`[name="${first}"]`)?.focus()
+      else {
+        save.reset()
+        // El texto legal que se va a leer, recién pedido: la pantalla puede llevar horas abierta.
+        void config.refetch()
+      }
+    },
+    back: () => {
+      if (sending.current) return
+      save.reset()
+      setCore((s) => ({ ...s, step: "details" }))
+    },
+    submit: () => {
+      if (sending.current || syncing) return
+      sending.current = true
+      const mine = round.current
+      save.mutate(core.draft, {
+        // Lo escrito no se queda en pantalla: solo el nombre para dar las gracias.
+        onSuccess: (_, d) => {
+          if (mine === round.current) setCore((s) => ({ ...s, step: "done", draft: EMPTY_DRAFT, name: d.firstName.trim() }))
+        },
+        onError: (e) => {
+          if (mine !== round.current) return
+          const f = kioskFailure(e)
+          // Algo de «Sus datos» no vale: se vuelve allí con el mensaje.
+          if (f.kind === "details") setCore((s) => ({ ...s, step: "details" }))
+          // El texto legal cambió: el nuevo a la vista y las casillas sin marcar.
+          if (f.kind === "consent") {
+            setCore((s) => ({ ...s, draft: withoutConsents(s.draft) }))
+            void config.refetch()
+          }
+        },
+      })
+    },
+    reset,
+    retry: () => void config.refetch(),
+  }
+
+  const idle = useIdleReset(core.step === "details" || core.step === "consent", reset)
+
+  return (
+    <KioskContext
+      value={{
+        state: { ...core, saving: save.isPending, saveError },
+        actions,
+        meta: { status, syncing, config: config.data, form, idle },
+      }}
+    >
+      <I18nProvider key={locale} initialLocale={locale}>
+        {/* El idioma del cliente, no el de <html> (el de la app del equipo). */}
+        <div lang={locale} className="contents">{children}</div>
+      </I18nProvider>
+    </KioskContext>
+  )
+}
+
+/** Cabecera: la marca y el idioma del cliente. */
+function KioskHeader() {
+  const { state, actions } = useKioskFlow()
+  const t = useT().kiosk
+  return (
+    <header className="flex items-center justify-between gap-6">
+      <BrandWordmark className="w-44" />
+      {/* En «Gracias» no se cambia de idioma (reiniciaría la cuenta); mientras se guarda, tampoco. */}
+      {state.step !== "done" && (
+        <fieldset disabled={state.saving} className="w-64 disabled:opacity-50">
+          <Segmented
+            label={t.language}
+            value={state.locale}
+            onChange={actions.setLocale}
+            options={LOCALES.map((l) => ({ value: l, label: LOCALE_NAME[l] }))}
+            className="[&>button]:h-12 [&>button]:text-base"
+          />
+        </fieldset>
+      )}
+    </header>
+  )
+}
+
+/** Lo que se ve si no se puede atender: iPad sin autorizar o sin conexión. Mientras carga, nada. */
+function KioskStatusMessage() {
+  const { meta, actions } = useKioskFlow()
+  const t = useT().kiosk
+  if (meta.status !== "untrusted" && meta.status !== "offline") return null
+  const Icon = meta.status === "untrusted" ? ShieldAlertIcon : WifiOffIcon
+  return (
+    <section role="alert" className="flex max-w-xl flex-col items-center gap-6 text-center">
+      <Icon aria-hidden className="size-14 text-muted-foreground" />
+      <p className="text-2xl font-medium text-balance">{meta.status === "untrusted" ? t.untrusted : t.offline}</p>
+      {meta.status === "offline" && (
+        <Button variant="outline" size="lg" className={bigButton} onClick={actions.retry}>{t.retry}</Button>
+      )}
+    </section>
+  )
+}
+
+/** «¿Sigue ahí?»: tras un minuto quieto, 15 segundos para seguir antes de borrar la pantalla. */
+function KioskIdleWarning() {
+  const { state, meta: { idle } } = useKioskFlow()
+  const t = useT().kiosk.idle
+  return (
+    <AlertDialog open={idle.warning} onOpenChange={(open) => { if (!open) idle.stay() }}>
+      <AlertDialogContent lang={state.locale} className="gap-6 p-8 data-[size=default]:max-w-md data-[size=default]:sm:max-w-md">
+        <AlertDialogHeader className="place-items-center text-center sm:group-data-[size=default]/alert-dialog-content:place-items-center sm:group-data-[size=default]/alert-dialog-content:text-center">
+          <AlertDialogTitle className="text-2xl font-semibold">{t.title}</AlertDialogTitle>
+          <AlertDialogDescription className="text-lg tabular-nums">{t.body(idle.secondsLeft)}</AlertDialogDescription>
+        </AlertDialogHeader>
+        <AlertDialogFooter className="-mx-8 -mb-8 justify-center p-6 sm:justify-center">
+          <Button size="lg" className={bigButton} onClick={idle.stay}>{t.stay}</Button>
+        </AlertDialogFooter>
+      </AlertDialogContent>
+    </AlertDialog>
+  )
+}
+
+/** «Personal»: lleva al PIN. Va dentro del flujo, así que sale en el idioma del cliente. */
+function KioskStaff() {
+  const t = useT().kiosk
+  const router = useRouter()
+  return (
+    <footer className="flex justify-end">
+      <Button variant="ghost" size="lg" className="text-muted-foreground" onClick={() => router.push("/login")}>{t.staff}</Button>
+    </footer>
+  )
+}
+
+/**
+ * El registro del cliente en tres pantallas. Cada paso se pinta solo cuando le toca:
+ *
+ * <KioskFlow>
+ *   <KioskFlow.Header />
+ *   <KioskFlow.Status />
+ *   <KioskFlow.Welcome /> <KioskFlow.Details /> <KioskFlow.Consent /> <KioskFlow.Done />
+ *   <KioskFlow.IdleWarning />
+ *   <KioskFlow.Staff />
+ * </KioskFlow>
+ */
+export const KioskFlow = Object.assign(KioskFlowProvider, {
+  Header: KioskHeader,
+  Status: KioskStatusMessage,
+  Welcome: KioskWelcome,
+  Details: KioskDetails,
+  Consent: KioskConsent,
+  Done: KioskDone,
+  IdleWarning: KioskIdleWarning,
+  Staff: KioskStaff,
+})

@@ -39,6 +39,16 @@ export function settingError(key: string, value: unknown): string | null {
     return null;
   }
 
+  if (key === 'kiosk') {
+    const unknown = extra(value, DEFAULT_SETTINGS.kiosk);
+    if (unknown.length) return `Ajuste del registro desconocido: ${unknown[0]}`;
+    const { sources } = value;
+    if (sources !== undefined && (!Array.isArray(sources) || sources.length > 20 || sources.some((v) => !text(v, 120) || !(v as string).trim()))) {
+      return 'Las opciones de cómo nos conoció deben ser hasta 20 textos de hasta 120 caracteres';
+    }
+    return null;
+  }
+
   // messages
   const def = DEFAULT_SETTINGS.messages;
   const unknown = extra(value, def);

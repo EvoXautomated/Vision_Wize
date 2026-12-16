@@ -74,7 +74,7 @@ r = await rec(`/clients/${lucia.id}/family`); ok(r.b.members?.[0]?.id === pedro.
 r = await rec(`/clients/${lucia.id}/family`, 'POST', { memberId: pedro.id }); ok(r.s === 409, 'no se vincula dos veces');
 r = await ana(`/clients/${pedro.id}/family`); ok(r.b.members?.length === 0 && r.b.hidden === 1, 'la vendedora no ve familiares que no son suyos');
 r = await rec(`/clients/${dup.id}/family`, 'POST', { memberId: tomas.id }); ok(r.s === 201, 'otra familia en la ficha duplicada');
-r = await rec(`/clients/${pedro.id}/merge`, 'POST', { sourceId: dup.id }); ok(r.s === 403, 'recepción no une fichas');
+r = await doc(`/clients/${pedro.id}/merge`, 'POST', { sourceId: dup.id }); ok(r.s === 403, 'médico no une fichas');
 r = await owner(`/clients/${pedro.id}/merge`, 'POST', { sourceId: dup.id }); ok(r.b.email === 'pedro@example.com', 'dueño une fichas y completa datos');
 r = await owner(`/clients/${dup.id}`); ok(r.s === 409 && r.b.mergedIntoId === pedro.id, 'ficha unida redirige');
 r = await rec(`/clients/${pedro.id}/family`); ok(r.b.members?.map((m) => m.fullName).sort().join() === 'Lucía Ruiz,Tomás Ruiz', `al unir fichas se juntan las familias (${r.b.members?.map((m) => m.fullName)})`);

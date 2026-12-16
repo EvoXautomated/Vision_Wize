@@ -54,6 +54,10 @@ export const DEFAULT_SETTINGS = {
       review: 'Hola {nombre}, gracias por confiar en {optica}. ¿Nos deja su opinión en Google? {resena}',
     } as Record<string, string>,
   },
+  /** Modo registro del iPad: opciones de «¿Cómo nos conoció?». */
+  kiosk: {
+    sources: ['Recomendación', 'Redes sociales', 'Google', 'Pasaba por aquí', 'Otro'] as string[],
+  },
   /** Sobrescribe DEFAULT_PERMISSIONS: { 'clients.export': ['reception'] } */
   permissions: {} as Partial<Record<Permission, Role[]>>,
 };

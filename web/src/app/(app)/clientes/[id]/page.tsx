@@ -16,11 +16,12 @@ import { useEffect, useState } from "react"
 import { toast } from "sonner"
 import { AppointmentDialog } from "@/components/appointment-dialog"
 import { Avatar, nameInitials } from "@/components/avatar"
-import { ExamBadge, TagBadge } from "@/components/badges"
+import { ExamBadge, SelfRegisteredBadge, TagBadge } from "@/components/badges"
 import { EditClientDialog } from "@/components/client-form"
 import { FamilyCard } from "@/components/family-card"
 import { ClientPicker } from "@/components/client-picker"
 import { QueryStatus } from "@/components/query-status"
+import { RegistrationNotice } from "@/components/registration-notice"
 import { VisitDialog } from "@/components/visit-dialog"
 import {
   AlertDialog,
@@ -87,7 +88,8 @@ export default function ClientPage() {
   })
   const merge = useMutation({
     mutationFn: (sourceId: string) => api<Client>(`/clients/${id}/merge`, "POST", { sourceId }),
-    onSuccess: () => { setMergeSource(null); refresh(); qc.invalidateQueries({ queryKey: ["clients"] }); toast.success(t.merged) },
+    // Si la ficha unida tenía otro teléfono o correo, queda como «Cambios por confirmar» (también en «Hoy»).
+    onSuccess: () => { setMergeSource(null); refresh(); for (const queryKey of [["clients"], ["today"]]) qc.invalidateQueries({ queryKey }); toast.success(t.merged) },
     onError: (e) => toast.error(e.message),
   })
   const remove = useMutation({
@@ -113,6 +115,7 @@ export default function ClientPage() {
             <h1 className="text-2xl font-semibold">{c.fullName}</h1>
             <div className="mt-1 flex flex-wrap items-center gap-1.5">
               {c.tags.map((tg) => <TagBadge key={tg.id} tag={tg} />)}
+              {c.selfRegistered && <SelfRegisteredBadge />}
               {c.unsubscribedAt && <Badge variant="destructive">{t.unsubscribed}</Badge>}
             </div>
           </div>
@@ -127,6 +130,8 @@ export default function ClientPage() {
           {can("clients.delete") && <Button size="lg" variant="ghost" aria-label={t.deleteFile} onClick={() => setDeleting(true)}><Trash2Icon /></Button>}
         </div>
       </div>
+
+      <RegistrationNotice client={c} />
 
       <div className="grid gap-4 lg:grid-cols-[22rem_1fr]">
         <div className="grid content-start gap-4">

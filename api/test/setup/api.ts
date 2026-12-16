@@ -38,6 +38,8 @@ export interface Api {
   device(): string | undefined;
   /** Petición sin sesión (rutas públicas). `path` va sin el prefijo /v1. */
   anon(method: Method, path: string): request.Test;
+  /** Petición sin sesión del quiosco, con `X-Device-Token` (por defecto, el de `device()`). */
+  kiosk(method: Method, path: string, deviceToken?: string): request.Test;
   /** Petición a una ruta fuera de /v1 (salud). */
   raw(method: Method, path: string): request.Test;
   login(who: Who, pin?: string): request.Test;
@@ -116,6 +118,11 @@ export async function startApi(): Promise<Api> {
     ids,
     device: () => device,
     anon,
+    kiosk: (method, path, deviceToken) => {
+      const t = anon(method, path);
+      const dev = deviceToken ?? device;
+      return dev ? t.set('x-device-token', dev) : t;
+    },
     raw: (method, path) => request(server)[method](path),
     login,
     as,
