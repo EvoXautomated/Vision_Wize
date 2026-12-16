@@ -1,4 +1,5 @@
-import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
+import { AuditService } from '../src/audit/audit.service.js';
 import { type Api, type Session, startApi } from './setup/api.js';
 
 let api: Api;
@@ -333,14 +334,14 @@ describe('el equipo y los registros', () => {
   };
 
   it('Hoy lista los registros del día con su caso', async () => {
-    await api.prisma.selfRegistration.deleteMany();
     const tel = phone();
     await ok({ firstName: 'Hoy', lastName: 'Nueva', phone: tel });
     const [first] = await clientsNamed('hoy nueva');
     await ok({ firstName: 'Hoy', lastName: 'Duplicada', phone: tel });
     const [second] = await clientsNamed('hoy duplicada');
     const res = await reception.get('/today').expect(200);
-    expect(res.body.registrations).toEqual([
+    const ours = (res.body.registrations as Reg[]).filter((x) => [first.id, second.id].includes(x.client.id));
+    expect(ours).toEqual([
       {
         id: expect.any(String), createdAt: expect.any(String), outcome: 'created', needsReview: false, pending: {},
         duplicateOf: null, client: { id: first.id, fullName: 'Hoy Nueva' },
@@ -406,6 +407,53 @@ describe('el equipo y los registros', () => {
     await reception.post(`/self-registrations/${r.id}/apply`, { force: true }).expect(204);
     expect(await ficha(made.id)).toMatchObject({ phone: `1${b}`, registration: null });
     await reception.post(`/self-registrations/${r.id}/apply`, { force: 'sí' }).expect(400);
+  });
+
+  it('si el equipo ya puso el teléfono nuevo, aplicar guarda el consentimiento que viajaba con él', async () => {
+    const { made, b, reg: r } = await pendingPhone('Ya Puesto', { smsConsent: true }, { smsConsent: true });
+    const pending = r.pending as { smsConsent: { at: string; text: string } };
+    await api.prisma.client.update({ where: { id: made.id }, data: { phone: `1${b}` } });
+    await reception.post(`/self-registrations/${r.id}/apply`).expect(204);
+    expect(await ficha(made.id)).toMatchObject({
+      phone: `1${b}`, smsConsentSource: 'kiosk', smsConsentAt: pending.smsConsent.at, smsConsentText: pending.smsConsent.text,
+    });
+  });
+
+  it('si el equipo ya puso el teléfono nuevo y no viajaba consentimiento, se retira el del anterior', async () => {
+    const { made, b, reg: r } = await pendingPhone('Puesto Retirado', { smsConsent: true });
+    await api.prisma.client.update({ where: { id: made.id }, data: { phone: `1${b}` } });
+    await reception.post(`/self-registrations/${r.id}/apply`).expect(204);
+    expect(await ficha(made.id)).toMatchObject({ phone: `1${b}`, smsConsentAt: null, smsConsentSource: null });
+    // Pero si el equipo dio el consentimiento con el número nuevo ya puesto, se queda.
+    const other = await pendingPhone('Puesto Conservado');
+    await api.prisma.client.update({
+      where: { id: other.made.id },
+      data: { phone: `1${other.b}`, smsConsentAt: new Date(), smsConsentText: 'x', smsConsentSource: 'edit' },
+    });
+    await reception.post(`/self-registrations/${other.reg.id}/apply`).expect(204);
+    expect(await ficha(other.made.id)).toMatchObject({ phone: `1${other.b}`, smsConsentSource: 'edit' });
+  });
+
+  it('si el aviso se resuelve a la vez que se aplica, el teléfono no cambia', async () => {
+    const { made, a, reg: r } = await pendingPhone('Carrera Aviso', { smsConsent: true }, { smsConsent: true });
+    const audit = api.app.get(AuditService);
+    const log = audit.log.bind(audit);
+    // Justo cuando la ficha se edita, otra persona descarta el aviso por su lado.
+    const racing = async (...args: Parameters<AuditService['log']>) => {
+      if (args[3] === 'update' && args[2] === made.id) {
+        await api.prisma.selfRegistration.update({ where: { id: r.id }, data: { needsReview: false, resolution: 'dismissed' } });
+      }
+      return log(...args);
+    };
+    const spy = vi.spyOn(audit, 'log').mockImplementation(racing as unknown as AuditService['log']);
+    try {
+      await reception.post(`/self-registrations/${r.id}/apply`).expect(404);
+    } finally {
+      spy.mockRestore();
+    }
+    const after = await api.prisma.client.findUniqueOrThrow({ where: { id: made.id } });
+    expect(after).toMatchObject({ phone: `1${a}`, smsConsentSource: 'checkin' });
+    expect(await api.prisma.auditLog.count({ where: { entityId: made.id, action: { in: ['update', 'registration'] } } })).toBe(0);
   });
 
   it('aplicar un teléfono nuevo sin consentimiento retira el que había para el anterior', async () => {

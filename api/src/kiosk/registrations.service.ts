@@ -5,6 +5,7 @@ import type { AuthUser } from '../common/decorators.js';
 import type { Lang } from '../common/error-i18n.js';
 import { shopDate, shopDayRange } from '../common/tz.js';
 import {
+  type Client,
   ConsentSource,
   Prisma,
   RegistrationOutcome,
@@ -22,6 +23,29 @@ const CHANNELS = [
   { key: 'phone', consent: 'smsConsent', at: 'smsConsentAt', text: 'smsConsentText', source: 'smsConsentSource' },
   { key: 'email', consent: 'emailConsent', at: 'emailConsentAt', text: 'emailConsentText', source: 'emailConsentSource' },
 ] as const;
+
+/**
+ * Consentimientos al aplicar un dato nuevo: el consentimiento vale para el dato
+ * para el que se dio. El que viajaba con el cambio sustituye al de la ficha; si
+ * no viajaba ninguno, se retira el de la ficha, salvo que el equipo ya hubiera
+ * puesto ese mismo dato y dado el consentimiento después del registro (entonces
+ * consta que se dio para el dato nuevo).
+ */
+function consentChanges(before: Client, pending: PendingChanges, registeredAt: Date): Prisma.ClientUncheckedUpdateInput {
+  const data: Prisma.ClientUncheckedUpdateInput = {};
+  for (const ch of CHANNELS) {
+    const typed = pending[ch.key];
+    if (!typed) continue;
+    const given = pending[ch.consent];
+    const current = before[ch.at];
+    if (given) {
+      Object.assign(data, { [ch.at]: new Date(given.at), [ch.text]: given.text, [ch.source]: ConsentSource.kiosk });
+    } else if (current && !(before[ch.key] === typed && current > registeredAt)) {
+      Object.assign(data, { [ch.at]: null, [ch.text]: null, [ch.source]: null });
+    }
+  }
+  return data;
+}
 
 /** Lo que el equipo ve y resuelve de los registros del quiosco. */
 @Injectable()
@@ -58,29 +82,20 @@ export class RegistrationsService {
     if (r.outcome === RegistrationOutcome.possible_duplicate || !Object.keys(pending).length) {
       throw new BadRequestException('Este aviso no admite esa acción');
     }
-    const before = await this.prisma.client.findUniqueOrThrow({ where: { id: r.clientId } });
-    if (pending.phone || pending.email) {
-      // Mismas validaciones que editar la ficha: 409 si ya es de otro cliente.
-      await this.clients.update(r.clientId, { phone: pending.phone, email: pending.email, force }, user, lang);
-    }
-    // El consentimiento vale para el dato para el que se dio: el que viajaba con
-    // el cambio sustituye al de la ficha; si no viajaba ninguno, se retira.
-    const data: Prisma.ClientUncheckedUpdateInput = {};
-    for (const ch of CHANNELS) {
-      const typed = pending[ch.key];
-      if (!typed || typed === before[ch.key]) continue;
-      const given = pending[ch.consent];
-      if (given) {
-        Object.assign(data, { [ch.at]: new Date(given.at), [ch.text]: given.text, [ch.source]: ConsentSource.kiosk });
-      } else if (before[ch.at]) {
-        Object.assign(data, { [ch.at]: null, [ch.text]: null, [ch.source]: null });
-      }
-    }
-    await this.prisma.$transaction(async (tx) => {
+    // Todo en una transacción: si el cierre falla (otra persona lo resolvió a
+    // la vez), el teléfono o correo tampoco cambia.
+    const finish = async (tx: Prisma.TransactionClient, before: Client) => {
+      const data = consentChanges(before, pending, r.createdAt);
       if (Object.keys(data).length) await tx.client.update({ where: { id: r.clientId }, data });
       const changes = diff(before as unknown as Record<string, unknown>, data as Record<string, unknown>);
       await this.close(tx, r, RegistrationResolution.applied, user, changes);
-    });
+    };
+    if (pending.phone || pending.email) {
+      // Mismas validaciones que editar la ficha: 409 si ya es de otro cliente.
+      await this.clients.update(r.clientId, { phone: pending.phone, email: pending.email, force }, user, lang, { inTx: finish });
+    } else {
+      await this.prisma.$transaction(async (tx) => finish(tx, await tx.client.findUniqueOrThrow({ where: { id: r.clientId } })));
+    }
   }
 
   /** Descarta los cambios pendientes sin tocar la ficha (su consentimiento se pierde). */

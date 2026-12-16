@@ -371,7 +371,17 @@ export class ClientsService {
     return toClientJson(await this.findVisible(client.id, user));
   }
 
-  async update(id: string, dto: UpdateClientDto, user: AuthUser, lang: Lang = 'es') {
+  /**
+   * `inTx` corre dentro de la misma transacción, tras guardar la edición: si
+   * falla, la edición tampoco se guarda (lo usa «aplicar» del autorregistro).
+   */
+  async update(
+    id: string,
+    dto: UpdateClientDto,
+    user: AuthUser,
+    lang: Lang = 'es',
+    opts: { inTx?: (tx: Tx, before: ClientRow) => Promise<void> } = {},
+  ) {
     const before = await this.findVisible(id, user);
     if (dto.priorExamAt !== undefined && !(await this.settings.can(user.role, 'exam.write'))) {
       throw new ForbiddenException('No puedes cambiar la fecha del examen');
@@ -437,6 +447,7 @@ export class ClientsService {
       if (Object.keys(changes).length) {
         await this.audit.log(user.id, 'client', id, 'update', changes, tx);
       }
+      await opts.inTx?.(tx, before);
     });
     return toClientJson(await this.findVisible(id, user));
   }
