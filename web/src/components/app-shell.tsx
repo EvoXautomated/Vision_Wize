@@ -182,7 +182,7 @@ function UserMenu() {
           <Button
             variant="outline"
             size="lg"
-            onClick={async () => { await enterKiosk(); router.replace("/registro") }}
+            onClick={() => { enterKiosk(); router.replace("/registro") }}
           >
             <MonitorSmartphoneIcon aria-hidden /> {t.shell.kioskMode}
           </Button>

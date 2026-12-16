@@ -17,7 +17,7 @@ export interface KioskState {
   draft: KioskDraft
   errors: KioskErrors
   saving: boolean
-  /** Error del envío, ya redactado para el cliente. */
+  /** Error del envío, ya redactado para el cliente. Si algo de «Sus datos» no valía, se ve en ese paso. */
   saveError: string | null
   /** Nombre con el que se le da las gracias. */
   name: string

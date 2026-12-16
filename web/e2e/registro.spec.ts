@@ -1,9 +1,9 @@
 import { expect, type Page, test } from "@playwright/test"
-import { enterKiosk, login, openClient, openSection, stamp, TEAM } from "./helpers"
+import { enterKiosk, login, openClient, openSection, registerClient, stamp, TEAM, toast } from "./helpers"
 
 /*
  * Modo registro: el cliente se registra solo en el iPad. La API limita el
- * quiosco a 30 registros por dispositivo cada 10 minutos: aquí hay tres.
+ * quiosco a 30 registros por dispositivo cada 10 minutos: aquí hay cuatro.
  */
 
 /** Rellena «Sus datos» y pasa a «Avisos y privacidad». */
@@ -85,6 +85,66 @@ test("quien ya es cliente ve el mismo agradecimiento y no se duplica", async ({ 
   const fullName = `${who.firstName} ${who.lastName}`
   await expect(page.getByRole("link", { name: fullName })).toHaveCount(1)
   await openClient(page, fullName, who.lastName)
+})
+
+test("al unir un duplicado con otro teléfono, el número nuevo y su consentimiento quedan por confirmar", async ({ page }) => {
+  const n = stamp()
+  const lastName = `Unión ${n}`
+  const email = `union${n}@example.com`
+  await login(page, TEAM.reception)
+  const old = await registerClient(page, { firstName: "Antigua", lastName, phone: `305${n}`, email })
+  await page.getByRole("button", { name: "Menú de usuario" }).click()
+  await page.getByRole("button", { name: "Modo registro" }).click()
+  await expect(page).toHaveURL(/\/registro$/)
+
+  // Mismo correo, otro nombre y otro teléfono: posible duplicado.
+  await page.getByRole("button", { name: "Comenzar" }).click()
+  await page.getByLabel("Nombre", { exact: true }).fill("Nueva")
+  await page.getByLabel("Apellidos", { exact: true }).fill(lastName)
+  await page.getByLabel("Teléfono móvil").fill(`786${n}`)
+  await page.getByLabel("Correo", { exact: true }).fill(email)
+  await page.getByRole("button", { name: "Continuar" }).click()
+  await page.getByRole("checkbox", { name: "Quiero recibir mensajes de texto" }).click()
+  await page.getByRole("button", { name: "Terminar registro" }).click()
+  await expect(page.getByRole("heading", { name: "Gracias, Nueva." })).toBeVisible()
+
+  await page.getByRole("button", { name: "Personal" }).click()
+  await login(page, TEAM.reception)
+  await openClient(page, `Nueva ${lastName}`, lastName)
+  await expect(page.getByText(`Puede ser la misma persona que ${old}`)).toBeVisible()
+  await page.getByRole("button", { name: "Unir fichas" }).click()
+  await page.getByRole("alertdialog").getByRole("button", { name: "Unir fichas" }).click()
+
+  // Queda la ficha antigua con su teléfono; el otro, con el consentimiento, espera confirmación.
+  await expect(page.getByRole("heading", { name: old, level: 1 })).toBeVisible()
+  const notice = page.getByRole("region", { name: "El cliente escribió datos distintos al registrarse" })
+  await expect(notice).toBeVisible()
+  await expect(notice.getByText(/^Teléfono: .+ → .+$/)).toBeVisible()
+  await expect(notice.getByText("Aceptó recibir mensajes de texto")).toBeVisible()
+  await notice.getByRole("button", { name: "Aplicar cambios" }).click()
+  await expect(toast(page, "Cambios aplicados")).toBeVisible()
+  await expect(notice).toHaveCount(0)
+})
+
+test("si el texto legal cambió mientras tanto, se pide aceptar de nuevo", async ({ page }) => {
+  await enterKiosk(page)
+  await fillDetails(page, someone())
+  const sms = page.getByRole("checkbox", { name: "Quiero recibir mensajes de texto" })
+  await sms.click()
+  // La API contesta una vez que el texto que vio el cliente ya no es el vigente.
+  const message = "El texto del consentimiento cambió. Revíselo y vuelva a aceptar."
+  let sent: Record<string, unknown> = {}
+  await page.route("**/kiosk/registrations", async (route) => {
+    sent = route.request().postDataJSON()
+    await route.fulfill({ status: 409, contentType: "application/json", body: JSON.stringify({ statusCode: 409, message, code: "consent_changed" }) })
+  }, { times: 1 })
+  const config = page.waitForRequest("**/kiosk/config")
+  await page.getByRole("button", { name: "Terminar registro" }).click()
+  await config
+  expect(sent.smsConsentText).toMatch(/^Acepto recibir mensajes de texto/)
+  await expect(page.getByRole("alert").filter({ hasText: message })).toBeVisible()
+  await expect(page.getByRole("heading", { name: "Avisos y privacidad", level: 1 })).toBeVisible()
+  await expect(sms).not.toBeChecked()
 })
 
 test("la pantalla se vacía por inactividad", async ({ page }) => {

@@ -18,9 +18,19 @@ export const es = {
     birthDate: "Fecha de nacimiento",
     source: "¿Cómo nos conoció?",
     sourceNone: "Elegir una opción",
+    /** Las opciones de fábrica de «¿Cómo nos conoció?», por su valor (que se guarda en español). */
+    sourceLabels: {
+      Recomendación: "Recomendación",
+      "Redes sociales": "Redes sociales",
+      Google: "Google",
+      "Pasaba por aquí": "Pasaba por aquí",
+      Otro: "Otro",
+    } as Record<string, string>,
     optional: "Opcional",
     restart: "Empezar de nuevo",
     next: "Continuar",
+    /** Si la API rechaza algo de este paso y no dice qué. */
+    check: "Revise sus datos.",
   },
   errors: {
     firstName: "Escriba su nombre",
@@ -76,9 +86,17 @@ export const en: typeof es = {
     birthDate: "Date of birth",
     source: "How did you hear about us?",
     sourceNone: "Choose one",
+    sourceLabels: {
+      Recomendación: "Recommendation",
+      "Redes sociales": "Social media",
+      Google: "Google",
+      "Pasaba por aquí": "Walking by",
+      Otro: "Other",
+    },
     optional: "Optional",
     restart: "Start over",
     next: "Continue",
+    check: "Please check your details.",
   },
   errors: {
     firstName: "Enter your first name",

@@ -88,7 +88,8 @@ export default function ClientPage() {
   })
   const merge = useMutation({
     mutationFn: (sourceId: string) => api<Client>(`/clients/${id}/merge`, "POST", { sourceId }),
-    onSuccess: () => { setMergeSource(null); refresh(); qc.invalidateQueries({ queryKey: ["clients"] }); toast.success(t.merged) },
+    // Si la ficha unida tenía otro teléfono o correo, queda como «Cambios por confirmar» (también en «Hoy»).
+    onSuccess: () => { setMergeSource(null); refresh(); for (const queryKey of [["clients"], ["today"]]) qc.invalidateQueries({ queryKey }); toast.success(t.merged) },
     onError: (e) => toast.error(e.message),
   })
   const remove = useMutation({

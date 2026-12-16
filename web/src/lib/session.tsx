@@ -1,5 +1,6 @@
 "use client"
 
+import { useQueryClient } from "@tanstack/react-query"
 import { createContext, use, useCallback, useEffect, useState } from "react"
 import { api, ApiError, deviceStore, tokenStore } from "./api"
 import { kioskStore, useKiosk } from "./kiosk"
@@ -19,8 +20,8 @@ interface SessionValue {
   dismissWeakPin: () => void
   login: (userId: string, pin: string) => Promise<void>
   logout: () => Promise<void>
-  /** Cierra la sesión y deja el iPad en modo registro. */
-  enterKiosk: () => Promise<void>
+  /** Cierra la sesión y deja el iPad en modo registro, sin esperar a la API. */
+  enterKiosk: () => void
 }
 
 const SessionContext = createContext<SessionValue | null>(null)
@@ -89,18 +90,29 @@ export function SessionProvider({ children }: { children: React.ReactNode }) {
     setWeakPin(!!r.weakPin)
   }, [])
 
-  const logout = useCallback(async () => {
-    await api("/auth/logout", "POST").catch(() => undefined)
+  const queryClient = useQueryClient()
+
+  /** Sin sesión, nada del equipo se queda en memoria (fichas, «Hoy», agenda…). */
+  const forget = useCallback(() => {
     tokenStore.clear()
     setUser(null)
     setGrants([])
     setWeakPin(false)
-  }, [])
+    queryClient.clear()
+  }, [queryClient])
 
-  const enterKiosk = useCallback(async () => {
-    await logout()
+  const logout = useCallback(async () => {
+    await api("/auth/logout", "POST").catch(() => undefined)
+    forget()
+  }, [forget])
+
+  const enterKiosk = useCallback(() => {
+    // `api` lee el token al llamarlo: se puede borrar justo después, sin esperar a que la API conteste
+    // (con mala conexión, el iPad no se queda con la sesión abierta mientras tanto).
+    void api("/auth/logout", "POST").catch(() => undefined)
+    forget()
     kioskStore.set()
-  }, [logout])
+  }, [forget])
 
   const dismissWeakPin = useCallback(() => setWeakPin(false), [])
 

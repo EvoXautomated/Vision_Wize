@@ -11,7 +11,7 @@ import { Button } from "@/components/ui/button"
 import { I18nProvider, LOCALE_NAME, LOCALES, type Locale, useT } from "@/i18n"
 import { MESSAGES } from "@/i18n/dict"
 import { api, ApiError } from "@/lib/api"
-import { EMPTY_DRAFT, type KioskDraft, type KioskErrors, kioskBody, kioskErrors } from "@/lib/kiosk"
+import { EMPTY_DRAFT, type KioskDraft, type KioskErrors, kioskBody, kioskErrors, kioskFailure, withConsent, withoutConsents } from "@/lib/kiosk"
 import type { KioskConfig } from "@/lib/types"
 import { useIdleReset } from "@/lib/use-idle-reset"
 import { type KioskActions, KioskContext, type KioskState, type KioskStatus, useKioskFlow } from "./kiosk-context"
@@ -62,9 +62,13 @@ function KioskFlowProvider({ children }: { children: React.ReactNode }) {
   })
   // Mientras llega el texto legal del idioma nuevo, en pantalla sigue el anterior: no se envía hasta que coincidan.
   const syncing = config.isPlaceholderData
-  const saveError = save.error
-    ? save.error instanceof ApiError && save.error.status === 429 ? save.error.message : MESSAGES[locale].kiosk.consent.failed
-    : null
+  const failure = save.error ? kioskFailure(save.error) : null
+  const texts = MESSAGES[locale].kiosk
+  const saveError = !failure
+    ? null
+    : failure.kind === "details" ? failure.message ?? texts.details.check
+    : failure.kind === "consent" ? failure.message
+    : failure.message ?? texts.consent.failed
 
   const reset = () => {
     round.current += 1
@@ -76,15 +80,19 @@ function KioskFlowProvider({ children }: { children: React.ReactNode }) {
     setLocale: (l: Locale) => {
       if (sending.current) return
       save.reset()
-      setCore((s) => ({ ...s, locale: l }))
+      // Lo aceptado fue el texto del otro idioma: las casillas se vuelven a marcar leyendo el nuevo.
+      setCore((s) => (s.locale === l ? s : { ...s, locale: l, draft: withoutConsents(s.draft) }))
     },
     start: () => setCore((s) => ({ ...s, step: "details" })),
     update: (key, value) =>
       setCore((s) => {
-        const draft = { ...s.draft, [key]: value }
+        let draft: KioskDraft = { ...s.draft, [key]: value }
+        // Cada casilla guarda el texto legal que se veía al marcarla.
+        if (key === "smsConsent") draft = withConsent(draft, "sms", !!value, config.data?.consent.sms)
+        if (key === "emailConsent") draft = withConsent(draft, "email", !!value, config.data?.consent.email)
         // Sin el dato, su casilla no puede quedar marcada.
-        if (!draft.phone.trim()) draft.smsConsent = false
-        if (!draft.email.trim()) draft.emailConsent = false
+        if (!draft.phone.trim()) draft = withConsent(draft, "sms", false, undefined)
+        if (!draft.email.trim()) draft = withConsent(draft, "email", false, undefined)
         // Los errores se van según se corrigen; no aparecen nuevos (ni cambian) mientras se escribe.
         const now = kioskErrors(draft)
         const errors: KioskErrors = Object.fromEntries(Object.entries(s.errors).filter(([k, v]) => now[k as keyof KioskErrors] === v))
@@ -95,7 +103,11 @@ function KioskFlowProvider({ children }: { children: React.ReactNode }) {
       const first = FIELDS.find((f) => errors[f])
       setCore((s) => ({ ...s, errors, step: first ? s.step : "consent" }))
       if (first) form.current?.querySelector<HTMLElement>(`[name="${first}"]`)?.focus()
-      else save.reset()
+      else {
+        save.reset()
+        // El texto legal que se va a leer, recién pedido: la pantalla puede llevar horas abierta.
+        void config.refetch()
+      }
     },
     back: () => {
       if (sending.current) return
@@ -110,6 +122,17 @@ function KioskFlowProvider({ children }: { children: React.ReactNode }) {
         // Lo escrito no se queda en pantalla: solo el nombre para dar las gracias.
         onSuccess: (_, d) => {
           if (mine === round.current) setCore((s) => ({ ...s, step: "done", draft: EMPTY_DRAFT, name: d.firstName.trim() }))
+        },
+        onError: (e) => {
+          if (mine !== round.current) return
+          const f = kioskFailure(e)
+          // Algo de «Sus datos» no vale: se vuelve allí con el mensaje.
+          if (f.kind === "details") setCore((s) => ({ ...s, step: "details" }))
+          // El texto legal cambió: el nuevo a la vista y las casillas sin marcar.
+          if (f.kind === "consent") {
+            setCore((s) => ({ ...s, draft: withoutConsents(s.draft) }))
+            void config.refetch()
+          }
         },
       })
     },
