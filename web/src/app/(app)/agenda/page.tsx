@@ -1,96 +1,135 @@
 "use client"
 
 import { useQuery } from "@tanstack/react-query"
-import { addDays, format, isToday, startOfWeek } from "date-fns"
-import { ChevronLeftIcon, ChevronRightIcon, PlusIcon } from "lucide-react"
-import { useState } from "react"
+import { addDays, parseISO, startOfWeek } from "date-fns"
+import { CalendarDaysIcon, ChevronLeftIcon, ChevronRightIcon, PlusIcon } from "lucide-react"
+import { useState, useSyncExternalStore } from "react"
+import { AgendaGrid, STATUS_STYLE } from "@/components/agenda-grid"
 import { AppointmentDialog } from "@/components/appointment-dialog"
 import { QueryStatus } from "@/components/query-status"
 import { Button } from "@/components/ui/button"
+import { Calendar } from "@/components/ui/calendar"
+import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover"
 import { useFormat, useT } from "@/i18n"
 import { api } from "@/lib/api"
+import { localYmd } from "@/lib/format"
 import { useSession } from "@/lib/session"
 import type { Appointment } from "@/lib/types"
 import { cn } from "@/lib/utils"
 
-const ymd = (d: Date) => format(d, "yyyy-MM-dd")
+type View = "week" | "day"
+const VIEWS: View[] = ["week", "day"]
+
+/** En pantallas estrechas (iPad en vertical) siete columnas no caben bien: se abre por el día. */
+const WIDE = "(min-width: 1024px)"
+const subscribeWide = (onChange: () => void) => {
+  const query = window.matchMedia(WIDE)
+  query.addEventListener("change", onChange)
+  return () => query.removeEventListener("change", onChange)
+}
+const useWide = () => useSyncExternalStore(subscribeWide, () => window.matchMedia(WIDE).matches, () => true)
+
+/** Qué se abre en el diálogo: una cita que ya existe o una nueva en un día y hora. */
+type Editing = { appointment: Appointment } | { date?: string; time?: string }
 
 export default function AgendaPage() {
   const t = useT()
   const fmt = useFormat()
   const { can } = useSession()
-  const [weekStart, setWeekStart] = useState(() => startOfWeek(new Date(), { weekStartsOn: 1 }))
+  const wide = useWide()
+  const [chosenView, setView] = useState<View | null>(null)
+  const view = chosenView ?? (wide ? "week" : "day")
+  const [anchor, setAnchor] = useState(() => localYmd())
+  const [picking, setPicking] = useState(false)
   const [open, setOpen] = useState(false)
-  const [selected, setSelected] = useState<Appointment | undefined>()
-  const [day, setDay] = useState<string | undefined>()
-  const days = Array.from({ length: 7 }, (_, i) => addDays(weekStart, i))
-  const from = ymd(days[0])
-  const to = ymd(days[6])
+  const [editing, setEditing] = useState<Editing>({})
+  const edit = (next: Editing) => { setEditing(next); setOpen(true) }
+
+  const first = view === "week" ? startOfWeek(parseISO(anchor), { weekStartsOn: 1 }) : parseISO(anchor)
+  const days = Array.from({ length: view === "week" ? 7 : 1 }, (_, i) => addDays(first, i))
+  const from = localYmd(days[0])
+  const to = localYmd(days[days.length - 1])
+  const move = (dir: 1 | -1) => setAnchor(localYmd(addDays(parseISO(anchor), dir * days.length)))
+
   const appts = useQuery({
     queryKey: ["appointments", from, to],
     queryFn: () => api<Appointment[]>(`/appointments?from=${from}&to=${to}`),
     refetchInterval: 30_000,
   })
-
-  const byDay = (d: Date) =>
-    (appts.data ?? []).filter((a) => ymd(new Date(a.startsAt)) === ymd(d) && a.status !== "cancelled")
+  const canWrite = can("appointments.write")
 
   return (
     <div className="grid gap-4">
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2">
           <h1 className="mr-2 text-2xl font-semibold">{t.agenda.title}</h1>
-          <Button variant="outline" size="icon-lg" aria-label={t.agenda.previousWeek} onClick={() => setWeekStart(addDays(weekStart, -7))}><ChevronLeftIcon /></Button>
-          <Button variant="outline" size="lg" onClick={() => setWeekStart(startOfWeek(new Date(), { weekStartsOn: 1 }))}>{t.agenda.today}</Button>
-          <Button variant="outline" size="icon-lg" aria-label={t.agenda.nextWeek} onClick={() => setWeekStart(addDays(weekStart, 7))}><ChevronRightIcon /></Button>
-          <span className="text-muted-foreground">
-            {t.agenda.range(fmt.day(from, "dayMonth"), fmt.day(to))}
-          </span>
+          <Button variant="outline" size="icon-lg" aria-label={view === "week" ? t.agenda.previousWeek : t.agenda.previousDay} onClick={() => move(-1)}><ChevronLeftIcon /></Button>
+          <Button variant="outline" size="lg" onClick={() => setAnchor(localYmd())}>{t.agenda.today}</Button>
+          <Button variant="outline" size="icon-lg" aria-label={view === "week" ? t.agenda.nextWeek : t.agenda.nextDay} onClick={() => move(1)}><ChevronRightIcon /></Button>
+          <Popover open={picking} onOpenChange={setPicking}>
+            <PopoverTrigger
+              render={<Button variant="ghost" size="lg" className="font-medium first-letter:uppercase" />}
+              aria-label={`${view === "week" ? t.agenda.range(fmt.day(from, "dayMonth"), fmt.day(to)) : fmt.day(anchor, "dayLong")}. ${t.agenda.goToDate}`}
+            >
+              <CalendarDaysIcon aria-hidden className="text-muted-foreground" />
+              {view === "week" ? t.agenda.range(fmt.day(from, "dayMonth"), fmt.day(to)) : fmt.day(anchor, "dayLong")}
+            </PopoverTrigger>
+            <PopoverContent align="start" sideOffset={6} className="w-auto p-3">
+              <Calendar value={anchor} onSelect={(ymd) => { setAnchor(ymd); setPicking(false) }} autoFocus />
+            </PopoverContent>
+          </Popover>
         </div>
-        {can("appointments.write") && (
-          <Button size="lg" onClick={() => { setSelected(undefined); setDay(undefined); setOpen(true) }}><PlusIcon /> {t.agenda.newAppointment}</Button>
-        )}
+        <div className="flex items-center gap-2">
+          <div role="group" aria-label={t.agenda.view} className="flex rounded-lg border bg-muted/60 p-0.5">
+            {VIEWS.map((v) => (
+              <button
+                key={v}
+                type="button"
+                aria-pressed={view === v}
+                onClick={() => setView(v)}
+                className={cn(
+                  "h-10 rounded-md px-3.5 text-sm font-medium text-muted-foreground outline-none transition-[background-color,color,box-shadow] duration-200 ease-out-soft select-none hover:text-foreground focus-visible:ring-3 focus-visible:ring-ring/50",
+                  view === v && "bg-card text-foreground shadow-sm",
+                )}
+              >
+                {t.agenda.views[v]}
+              </button>
+            ))}
+          </div>
+          {canWrite && <Button size="lg" onClick={() => edit({})}><PlusIcon /> {t.agenda.newAppointment}</Button>}
+        </div>
       </div>
 
       <QueryStatus query={appts} label={t.agenda.queryLabel} />
 
-      <div className="grid gap-3 md:grid-cols-7">
-        {days.map((d) => {
-          const items = byDay(d)
-          return (
-            <section key={d.toISOString()} className={cn("flex min-h-48 flex-col gap-2 rounded-xl border bg-card p-2", isToday(d) && "border-primary")}>
-              <button
-                className="flex items-baseline justify-between rounded-md px-1 py-1 text-left hover:bg-muted disabled:hover:bg-transparent"
-                disabled={!can("appointments.write")}
-                onClick={() => { setSelected(undefined); setDay(ymd(d)); setOpen(true) }}
-              >
-                <span className="text-sm font-semibold capitalize">{fmt.day(ymd(d), "weekday")}</span>
-                <span className="text-xs text-muted-foreground">{items.length || ""}</span>
-              </button>
-              {items.map((a) => (
-                <button
-                  key={a.id}
-                  onClick={() => { setSelected(a); setOpen(true) }}
-                  className={cn(
-                    "rounded-lg border-l-4 bg-muted/50 p-2 text-left text-sm hover:bg-muted",
-                    a.status === "confirmed" ? "border-l-primary" : a.status === "arrived" ? "border-l-success" : a.status === "no_show" ? "border-l-destructive" : "border-l-muted-foreground/40",
-                  )}
-                >
-                  <span className="block font-medium tabular-nums">{fmt.time(a.startsAt)}</span>
-                  <span className="block truncate">{a.client.fullName}</span>
-                  <span className="block text-xs text-muted-foreground">{t.common.appointment[a.status]}{a.doctor ? ` · ${a.doctor.initials}` : ""}</span>
-                </button>
-              ))}
-            </section>
-          )
-        })}
-      </div>
-      <p className="text-xs text-muted-foreground">
-        {t.agenda.hint}
-      </p>
+      <AgendaGrid
+        key={view}
+        days={days}
+        appointments={appts.data ?? []}
+        onOpen={(appointment) => edit({ appointment })}
+        onSlot={canWrite ? (date, time) => edit({ date, time }) : undefined}
+        onDay={view === "week" ? (ymd) => { setAnchor(ymd); setView("day") } : undefined}
+      />
 
-      <AppointmentDialog open={open} onOpenChange={setOpen} appointment={selected} defaultDate={day} />
+      <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-2 text-xs text-muted-foreground">
+        <ul className="flex flex-wrap gap-x-4 gap-y-1">
+          {(Object.keys(STATUS_STYLE) as (keyof typeof STATUS_STYLE)[]).map((s) => (
+            <li key={s} className="flex items-center gap-1.5">
+              <span aria-hidden className={cn("size-2.5 rounded-full", STATUS_STYLE[s].dot)} />
+              {t.common.appointment[s]}
+            </li>
+          ))}
+        </ul>
+        <p>{canWrite ? t.agenda.hint : t.agenda.hintReadOnly}</p>
+      </div>
+
+      <AppointmentDialog
+        open={open}
+        onOpenChange={setOpen}
+        appointment={"appointment" in editing ? editing.appointment : undefined}
+        defaultDate={"appointment" in editing ? undefined : editing.date}
+        defaultTime={"appointment" in editing ? undefined : editing.time}
+      />
     </div>
   )
 }
-

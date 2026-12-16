@@ -6,26 +6,31 @@ import { useState } from "react"
 import { toast } from "sonner"
 import { ClientPicker } from "@/components/client-picker"
 import { ConfirmButton } from "@/components/confirm-button"
+import { DateField } from "@/components/date-field"
 import { SelectField } from "@/components/select-field"
 import { FormField } from "@/components/form-field"
+import { TimeField } from "@/components/time-field"
 import { Button } from "@/components/ui/button"
 import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog"
-import { Input } from "@/components/ui/input"
 import { Textarea } from "@/components/ui/textarea"
 import { useFormat, useT } from "@/i18n"
 import { api } from "@/lib/api"
+import { nextSlot, toHHmm } from "@/lib/agenda"
+import { localYmd } from "@/lib/format"
 import type { Appointment, Settings, User } from "@/lib/types"
 
 /** Agendar una cita nueva o mover/cancelar una existente. */
 type Who = { id: string; fullName: string }
 
 /** Agendar una cita (sin `appointment`) o ver y cambiar una que ya existe. */
-export function AppointmentDialog({ open, onOpenChange, client, appointment, defaultDate }: {
+export function AppointmentDialog({ open, onOpenChange, client, appointment, defaultDate, defaultTime }: {
   open: boolean
   onOpenChange: (o: boolean) => void
   client?: Who
   appointment?: Appointment
   defaultDate?: string
+  /** Hora ("HH:mm") con la que abre una cita nueva: el hueco que se tocó en la agenda. */
+  defaultTime?: string
 }) {
   const close = () => onOpenChange(false)
   return (
@@ -33,7 +38,7 @@ export function AppointmentDialog({ open, onOpenChange, client, appointment, def
       {!open ? null : appointment ? (
         <ExistingAppointment key={appointment.id} appointment={appointment} onClose={close} />
       ) : (
-        <NewAppointment key={`new-${defaultDate ?? ""}`} client={client} defaultDate={defaultDate} onClose={close} />
+        <NewAppointment key={`new-${defaultDate ?? ""}-${defaultTime ?? ""}`} client={client} defaultDate={defaultDate} defaultTime={defaultTime} onClose={close} />
       )}
     </Dialog>
   )
@@ -58,7 +63,7 @@ const appointmentBody = (d: Draft, duration: number) => ({
   notes: d.notes,
 })
 
-function useAppointmentDraft(initial: Draft) {
+function useAppointmentDraft(initial: Draft | (() => Draft)) {
   const [draft, setDraft] = useState(initial)
   const settings = useQuery({ queryKey: ["settings"], queryFn: () => api<Settings>("/settings") })
   const duration = draft.duration ?? settings.data?.appointmentMinutes ?? 30
@@ -86,8 +91,8 @@ function AppointmentFields({ draft, duration, change, disabled }: {
   return (
     <>
       <div className="grid grid-cols-2 gap-3">
-        <FormField label={t.day}><Input name="date" type="date" disabled={disabled} value={draft.date} onChange={(e) => change({ date: e.target.value })} /></FormField>
-        <FormField label={t.time}><Input name="time" type="time" step={900} disabled={disabled} value={draft.time} onChange={(e) => change({ time: e.target.value })} /></FormField>
+        <FormField label={t.day}><DateField name="date" disabled={disabled} value={draft.date} onValueChange={(date) => change({ date })} /></FormField>
+        <FormField label={t.time}><TimeField name="time" disabled={disabled} value={draft.time} onValueChange={(time) => change({ time })} /></FormField>
         <FormField label={t.duration}>
           <SelectField name="duration" disabled={disabled} value={duration} onValueChange={(m) => change({ duration: m })} options={[...new Set([15, 20, 30, 45, 60, 90, duration])].sort((a, b) => a - b).map((m) => ({ value: m, label: t.minutes(m) }))} />
         </FormField>
@@ -112,16 +117,20 @@ function ClientLine({ label, children }: { label?: string; children: React.React
 
 // ───────────── Cita nueva ─────────────
 
-function NewAppointment({ client, defaultDate, onClose }: { client?: Who; defaultDate?: string; onClose: () => void }) {
+/** Sin hora dada: para hoy, el siguiente cuarto de hora; para otro día, media mañana. */
+function startTime(date: string) {
+  if (date !== localYmd()) return "10:00"
+  const now = new Date()
+  return toHHmm(nextSlot(now.getHours() * 60 + now.getMinutes()))
+}
+
+function NewAppointment({ client, defaultDate, defaultTime, onClose }: { client?: Who; defaultDate?: string; defaultTime?: string; onClose: () => void }) {
   const t = useT().appointments
   const [who, setWho] = useState(client)
   const [picking, setPicking] = useState(false)
-  const { draft, duration, change } = useAppointmentDraft({
-    date: defaultDate ?? format(new Date(), "yyyy-MM-dd"),
-    time: "10:00",
-    duration: null,
-    doctorId: "",
-    notes: "",
+  const { draft, duration, change } = useAppointmentDraft(() => {
+    const date = defaultDate ?? localYmd()
+    return { date, time: defaultTime ?? startTime(date), duration: null, doctorId: "", notes: "" }
   })
   const invalidate = useInvalidateAppointments(who?.id)
   const save = useMutation({

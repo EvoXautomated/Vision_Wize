@@ -53,6 +53,23 @@ export async function choose(field: Locator, option: string | RegExp) {
   await expect(list).toHaveCount(0)
 }
 
+/** Abre el calendario de un campo de fecha y elige un día (yyyy-mm-dd), pasando de mes si hace falta. */
+export async function pickDate(field: Locator, ymd: string) {
+  const calendar = field.page().locator('[data-slot="calendar"]')
+  const day = calendar.locator(`[data-date="${ymd}"]`)
+  await field.click()
+  await expect(calendar).toBeVisible()
+  for (let i = 0; i < 12 && (await day.count()) === 0; i++) await calendar.getByRole("button", { name: "Mes siguiente" }).click()
+  await day.click()
+  await expect(calendar).toHaveCount(0)
+}
+
+/** Opción de la lista de horas para una hora de reloj: "16:30" → «4:30 p.m.». */
+export function clockOption(hhmm: string) {
+  const [h, m] = hhmm.split(":").map(Number)
+  return new RegExp(`^${((h + 11) % 12) + 1}:${String(m).padStart(2, "0")} ${h < 12 ? "a" : "p"}\\.`)
+}
+
 /** Aviso breve que sale tras una acción. */
 export const toast = (page: Page, text: string | RegExp) => page.getByText(text).first()
 

@@ -7,6 +7,7 @@ import { AlertTriangleIcon } from "lucide-react"
 import { Alert, AlertDescription } from "@/components/ui/alert"
 import { Badge } from "@/components/ui/badge"
 import { FormField } from "@/components/form-field"
+import { NumberField as NumberStepper } from "@/components/number-field"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
 import { Input } from "@/components/ui/input"
@@ -68,8 +69,8 @@ function MessagesForm({ settings, save }: { settings: Settings; save: ReturnType
           <div className="grid gap-3 sm:grid-cols-4">
             <NumberField label={t.examMonths} value={draft.examReminderMonths} onChange={(v) => setDraft({ ...draft, examReminderMonths: v })} />
             <NumberField label={t.secondReminderDays} value={draft.secondReminderDays} onChange={(v) => setDraft({ ...draft, secondReminderDays: v })} />
-            <NumberField label={t.sendFrom} value={m.sendFromHour} onChange={(v) => setM({ sendFromHour: v })} />
-            <NumberField label={t.sendTo} value={m.sendToHour} onChange={(v) => setM({ sendToHour: v })} />
+            <NumberField label={t.sendFrom} max={24} value={m.sendFromHour} onChange={(v) => setM({ sendFromHour: v })} />
+            <NumberField label={t.sendTo} max={24} value={m.sendToHour} onChange={(v) => setM({ sendToHour: v })} />
           </div>
           <label className="flex items-center justify-between gap-3 rounded-lg border p-3">
             <span>
@@ -186,8 +187,8 @@ function SmsCount({ text, kind, plain, signature, phone }: { text: string; kind:
   )
 }
 
-function NumberField({ label, value, onChange }: { label: string; value: number; onChange: (v: number) => void }) {
+function NumberField({ label, value, onChange, min = 0, max }: { label: string; value: number; onChange: (v: number) => void; min?: number; max?: number }) {
   return (
-    <FormField label={label}><Input type="number" inputMode="numeric" min={0} value={value} onChange={(e) => onChange(Number(e.target.value))} /></FormField>
+    <FormField label={label}><NumberStepper min={min} max={max} value={value} onValueChange={onChange} /></FormField>
   )
 }

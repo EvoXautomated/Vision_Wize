@@ -28,22 +28,20 @@ function SelectValue({ className, ...props }: SelectPrimitive.Value.Props) {
   )
 }
 
+/** Aspecto del campo que abre algo flotante (desplegable, calendario): lo comparten para que se vean iguales. */
+const fieldTriggerClass = cn(
+  // Solo cambian color, sombra y escala: el toque responde al instante y sin saltos.
+  "group/select-trigger flex h-10 w-full min-w-0 cursor-default items-center justify-between gap-2 rounded-lg border border-input bg-background pr-2.5 pl-3 text-left text-sm outline-none select-none",
+  "transition-[background-color,border-color,box-shadow,scale] duration-150 ease-out",
+  "hover:bg-accent/50 active:scale-[0.985] focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50",
+  "data-popup-open:border-ring data-popup-open:ring-3 data-popup-open:ring-ring/30",
+  "disabled:pointer-events-none disabled:opacity-50 aria-invalid:border-destructive aria-invalid:ring-3 aria-invalid:ring-destructive/20 data-placeholder:text-muted-foreground",
+  "dark:bg-input/30 dark:hover:bg-input/50 dark:aria-invalid:border-destructive/50 dark:aria-invalid:ring-destructive/40",
+)
+
 function SelectTrigger({ className, children, ...props }: SelectPrimitive.Trigger.Props) {
   return (
-    <SelectPrimitive.Trigger
-      data-slot="select-trigger"
-      className={cn(
-        // Solo cambian color, sombra y escala: el toque responde al instante y sin saltos.
-        "group/select-trigger flex h-10 w-full min-w-0 cursor-default items-center justify-between gap-2 rounded-lg border border-input bg-background pr-2.5 pl-3 text-left text-sm outline-none select-none",
-        "transition-[background-color,border-color,box-shadow,scale] duration-150 ease-out",
-        "hover:bg-accent/50 active:scale-[0.985] focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50",
-        "data-popup-open:border-ring data-popup-open:ring-3 data-popup-open:ring-ring/30",
-        "disabled:pointer-events-none disabled:opacity-50 aria-invalid:border-destructive aria-invalid:ring-3 aria-invalid:ring-destructive/20 data-placeholder:text-muted-foreground",
-        "dark:bg-input/30 dark:hover:bg-input/50 dark:aria-invalid:border-destructive/50 dark:aria-invalid:ring-destructive/40",
-        className
-      )}
-      {...props}
-    >
+    <SelectPrimitive.Trigger data-slot="select-trigger" className={cn(fieldTriggerClass, className)} {...props}>
       {children}
       <SelectPrimitive.Icon className="pointer-events-none flex shrink-0 text-muted-foreground transition-[rotate,color] duration-200 ease-out-soft group-data-popup-open/select-trigger:rotate-180 group-data-popup-open/select-trigger:text-foreground">
         <ChevronDownIcon className="size-4" />
@@ -146,6 +144,7 @@ function SelectSeparator({
 }
 
 export {
+  fieldTriggerClass,
   Select,
   SelectContent,
   SelectGroup,

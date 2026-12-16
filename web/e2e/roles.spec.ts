@@ -24,7 +24,7 @@ test("el médico pone la fecha del examen pero no ve la montura; la vendedora s�
   await switchUser(page, TEAM.doctor)
   await visit().click()
   const sheet = page.getByRole("dialog")
-  await expect(sheet.getByLabel("Fecha del examen")).toBeEditable()
+  await expect(sheet.getByLabel("Fecha del examen")).toBeEnabled()
   // Cláusula 10.4: solo la fecha.
   await expect(sheet.getByText("Solo la fecha. El sistema no guarda graduaciones ni diagnósticos.")).toBeVisible()
   await expect(sheet.getByLabel("Montura elegida o comprada")).toHaveCount(0)

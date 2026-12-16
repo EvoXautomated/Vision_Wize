@@ -5,6 +5,7 @@ import { AlertTriangleIcon } from "lucide-react"
 import Link from "next/link"
 import { useEffect, useRef, useState } from "react"
 import { toast } from "sonner"
+import { DateField } from "@/components/date-field"
 import { SelectField } from "@/components/select-field"
 import { FormField } from "@/components/form-field"
 import { Button } from "@/components/ui/button"
@@ -14,7 +15,7 @@ import { Switch } from "@/components/ui/switch"
 import { useFormat, useLocale, useT } from "@/i18n"
 import type { Messages } from "@/i18n/dict"
 import { api, ApiError } from "@/lib/api"
-import { formatPhone } from "@/lib/format"
+import { formatPhone, localYmd } from "@/lib/format"
 import { useSession } from "@/lib/session"
 import type { Client, ContactPref, User } from "@/lib/types"
 
@@ -159,7 +160,7 @@ function ClientFields({ f, set, errors, smsHint, emailHint, given }: ClientField
       <FormField label={t.lastName} error={errors.lastName}><Input name="lastName" autoComplete="off" aria-required value={f.lastName} onChange={(e) => set("lastName", e.target.value)} /></FormField>
       <FormField label={t.phone} error={errors.phone}><Input name="phone" type="tel" autoComplete="off" placeholder="(305) 555-0100…" value={f.phone} onChange={(e) => set("phone", e.target.value)} /></FormField>
       <FormField label={t.email} error={errors.email}><Input name="email" type="email" autoComplete="off" spellCheck={false} value={f.email} onChange={(e) => set("email", e.target.value)} /></FormField>
-      <FormField label={t.birthday}><Input name="birthDate" type="date" value={f.birthDate} onChange={(e) => set("birthDate", e.target.value)} /></FormField>
+      <FormField label={t.birthday}><DateField name="birthDate" startView="years" clearable max={localYmd()} value={f.birthDate} onValueChange={(v) => set("birthDate", v)} /></FormField>
       <FormField label={t.seller}>
         <SelectField name="sellerId" value={f.sellerId} onValueChange={(v) => set("sellerId", v)} options={[{ value: "", label: t.unassigned }, ...sellers.map((u) => ({ value: u.id, label: u.fullName }))]} />
       </FormField>
@@ -170,7 +171,7 @@ function ClientFields({ f, set, errors, smsHint, emailHint, given }: ClientField
       <FormField label={t.tags}><Input name="tags" autoComplete="off" placeholder={t.tagsPlaceholder} value={f.tags} onChange={(e) => set("tags", e.target.value)} /></FormField>
       <FormField label={t.source}><Input name="source" autoComplete="off" value={f.source} onChange={(e) => set("source", e.target.value)} /></FormField>
       {can("exam.write") && (
-        <FormField label={t.priorExam}><Input name="priorExamAt" type="date" value={f.priorExamAt} onChange={(e) => set("priorExamAt", e.target.value)} /></FormField>
+        <FormField label={t.priorExam}><DateField name="priorExamAt" clearable max={localYmd()} value={f.priorExamAt} onValueChange={(v) => set("priorExamAt", v)} /></FormField>
       )}
 
       <div className="grid gap-3 rounded-lg border p-3 sm:col-span-2">

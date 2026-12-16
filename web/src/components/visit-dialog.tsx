@@ -4,6 +4,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
 import Link from "next/link"
 import { useState } from "react"
 import { toast } from "sonner"
+import { DateField } from "@/components/date-field"
 import { SelectField } from "@/components/select-field"
 import { FormField } from "@/components/form-field"
 import { Button } from "@/components/ui/button"
@@ -113,10 +114,10 @@ function VisitForm({ visit, onOpenChange }: { visit: Visit; onOpenChange: (o: bo
 
         <div className="grid gap-4">
           <div className="grid gap-1.5">
-            <Label htmlFor="visit-exam-date" className="text-muted-foreground">{t.visits.examDate}</Label>
+            <Label id="visit-exam-date-label" htmlFor="visit-exam-date" className="text-muted-foreground">{t.visits.examDate}</Label>
             {can("exam.write") ? (
               <div className="flex gap-2">
-                <Input id="visit-exam-date" type="date" max={localYmd()} value={examDate} onChange={(e) => setExamDate(e.target.value)} />
+                <DateField id="visit-exam-date" clearable max={localYmd()} value={examDate} onValueChange={setExamDate} />
                 <Button variant="outline" onClick={() => setExamDate(localYmd())}>{t.visits.today}</Button>
               </div>
             ) : (

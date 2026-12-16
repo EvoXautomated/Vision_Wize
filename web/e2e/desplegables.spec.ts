@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test"
-import { choose, dialog, login, openSection, shopClock, stamp, TEAM, toast } from "./helpers"
+import { choose, clockOption, dialog, login, openSection, pickDate, shopClock, stamp, TEAM, toast } from "./helpers"
 
 test("los filtros de clientes se eligen en el desplegable y quedan en la dirección", async ({ page }) => {
   await login(page, TEAM.owner)
@@ -112,8 +112,8 @@ test("la duración y el médico de una cita se eligen y se guardan", async ({ pa
 
   await page.getByRole("button", { name: "Agendar", exact: true }).click()
   const fresh = dialog(page, "Agendar cita")
-  await fresh.getByLabel("Día").fill(shopClock(1).date)
-  await fresh.getByLabel("Hora").fill("08:15")
+  await pickDate(fresh.getByLabel("Día"), shopClock(1).date)
+  await choose(fresh.getByLabel("Hora"), clockOption("08:15"))
   await choose(fresh.getByLabel("Duración"), "45 min")
   await choose(fresh.getByLabel("Médico"), "Dr. Marco Díaz")
   await fresh.getByRole("button", { name: "Agendar", exact: true }).click()

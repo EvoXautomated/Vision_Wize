@@ -7,6 +7,7 @@ import { TagBadge } from "@/components/badges"
 import { QueryStatus } from "@/components/query-status"
 import { Card, CardContent, CardDescription, CardFooter, CardHeader } from "@/components/ui/card"
 import { Skeleton } from "@/components/ui/skeleton"
+import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip"
 import { useFormat, useT } from "@/i18n"
 import { api } from "@/lib/api"
 import { useSession } from "@/lib/session"
@@ -82,10 +83,13 @@ export default function PanelPage() {
               <div className="relative flex min-h-36 flex-1 items-end gap-2 border-b border-border">
                 {totalWeeks === 0 && <p className="absolute inset-0 flex items-center justify-center text-sm text-muted-foreground">{t.noVisits}</p>}
                 {weekly.map((w) => (
-                  <div key={w.week} className="flex flex-1 flex-col justify-end self-stretch" title={t.weekOf(fmt.day(w.week, "dayMonth"), w.visits)}>
-                    {w.visits > 0 && <span className="pb-1 text-center text-xs font-medium tabular-nums">{fmt.number(w.visits)}</span>}
-                    {w.visits > 0 && <div className="mx-auto w-full max-w-10 rounded-t-[4px] bg-brand-olive" style={{ height: `${(w.visits / maxWeek) * 82}%`, minHeight: 4 }} />}
-                  </div>
+                  <Tooltip key={w.week}>
+                    <TooltipTrigger render={<div className="flex flex-1 flex-col justify-end self-stretch" />}>
+                      {w.visits > 0 && <span className="pb-1 text-center text-xs font-medium tabular-nums">{fmt.number(w.visits)}</span>}
+                      {w.visits > 0 && <div className="mx-auto w-full max-w-10 rounded-t-[4px] bg-brand-olive" style={{ height: `${(w.visits / maxWeek) * 82}%`, minHeight: 4 }} />}
+                    </TooltipTrigger>
+                    <TooltipContent>{t.weekOf(fmt.day(w.week, "dayMonth"), w.visits)}</TooltipContent>
+                  </Tooltip>
                 ))}
               </div>
               <div className="mt-1.5 flex gap-2">

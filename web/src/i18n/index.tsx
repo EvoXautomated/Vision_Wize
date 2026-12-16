@@ -11,8 +11,8 @@ const DATE_LOCALE = { es: esLocale, en: enUS }
 
 /** Patrones de fecha con nombre: cada idioma ordena el día y el mes a su manera. En español la hora va con «a.m.»/«p.m.» (`aaaa`), como en el iPad. */
 const PATTERNS = {
-  es: { day: "d MMM yyyy", dayLong: "EEEE d 'de' MMMM", dayLongYear: "d 'de' MMMM 'de' yyyy", dateTimeYear: "d MMM yyyy, h:mm aaaa", dayShort: "EEE d MMM", dayMonth: "d MMM", weekday: "EEE d", monthYear: "MMM yyyy", month: "MMMM yyyy", dateTime: "EEE d MMM, h:mm aaaa", time: "h:mm aaaa" },
-  en: { day: "MMM d, yyyy", dayLong: "EEEE, MMMM d", dayLongYear: "MMMM d, yyyy", dateTimeYear: "MMM d, yyyy, h:mm a", dayShort: "EEE, MMM d", dayMonth: "MMM d", weekday: "EEE d", monthYear: "MMM yyyy", month: "MMMM yyyy", dateTime: "EEE, MMM d, h:mm a", time: "h:mm a" },
+  es: { day: "d MMM yyyy", dayLong: "EEEE d 'de' MMMM", dayLongYear: "d 'de' MMMM 'de' yyyy", dateTimeYear: "d MMM yyyy, h:mm aaaa", dayShort: "EEE d MMM", dayMonth: "d MMM", weekday: "EEE d", weekdayShort: "EEE", monthYear: "MMM yyyy", month: "MMMM yyyy", dateTime: "EEE d MMM, h:mm aaaa", time: "h:mm aaaa" },
+  en: { day: "MMM d, yyyy", dayLong: "EEEE, MMMM d", dayLongYear: "MMMM d, yyyy", dateTimeYear: "MMM d, yyyy, h:mm a", dayShort: "EEE, MMM d", dayMonth: "MMM d", weekday: "EEE d", weekdayShort: "EEE", monthYear: "MMM yyyy", month: "MMMM yyyy", dateTime: "EEE, MMM d, h:mm a", time: "h:mm a" },
 } satisfies Record<Locale, Record<string, string>>
 export type DatePattern = keyof (typeof PATTERNS)["es"]
 
@@ -24,6 +24,11 @@ function formatters(locale: Locale) {
     day: (ymd?: string | null, pattern: DatePattern = "day") => (ymd ? format(parseISO(ymd), p[pattern], l) : ""),
     dateTime: (iso: string, pattern: DatePattern = "dateTime") => format(new Date(iso), p[pattern], l),
     time: (iso: string) => format(new Date(iso), p.time, l),
+    /** "16:30" (hora de reloj, sin fecha) → "4:30 p. m." */
+    clock: (hhmm: string) => {
+      const [h, m] = hhmm.split(":").map(Number)
+      return format(new Date(2000, 0, 1, h, m), p.time, l)
+    },
     ago: (iso: string) => formatDistanceToNowStrict(new Date(iso), { ...l, addSuffix: true }),
     number: (n: number) => n.toLocaleString(locale === "es" ? "es-US" : "en-US"),
   }
@@ -70,6 +75,8 @@ function useI18n() {
 export const useT = () => useI18n().t
 /** Fechas y números en el idioma activo: `const fmt = useFormat()` y `fmt.day(ymd)`. */
 export const useFormat = () => useI18n().fmt
+/** El idioma para date-fns (nombres de meses y días), para lo que arma sus propias fechas. */
+export const useDateLocale = () => DATE_LOCALE[useI18n().locale]
 export function useLocale() {
   const { locale, setLocale } = useI18n()
   return { locale, setLocale }
