@@ -1,0 +1,243 @@
+import { BadRequestException, HttpException, HttpStatus, Injectable } from '@nestjs/common';
+import { AuditService, diff } from '../audit/audit.service.js';
+import { DevicesService } from '../auth/devices.service.js';
+import { ClientsService, consentData, searchKeyOf } from '../clients/clients.service.js';
+import type { Lang } from '../common/error-i18n.js';
+import { normalizeEmail, normalizePhone, toDate, ymd } from '../common/normalize.js';
+import {
+  type Client,
+  ConsentSource,
+  ContactPref,
+  Prisma,
+  RegistrationOutcome,
+} from '../generated/prisma/client.js';
+import { PrismaService } from '../prisma/prisma.service.js';
+import { SettingsService } from '../settings/settings.service.js';
+import { KioskRegistrationDto } from './kiosk.dto.js';
+import { classify } from './match.js';
+
+type Tx = Prisma.TransactionClient;
+
+/** Lo que espera a que el equipo lo confirme (`SelfRegistration.pending`). */
+export interface PendingChanges {
+  phone?: string;
+  email?: string;
+  smsConsent?: { at: string; text: string };
+  emailConsent?: { at: string; text: string };
+  resubscribe?: true;
+}
+
+/** Tope de envíos por dispositivo: contra un iPad olvidado en modo registro y alguien jugando. */
+export const KIOSK_LIMIT = { max: 30, windowMinutes: 10 };
+
+const live = { deletedAt: null, mergedIntoId: null } satisfies Prisma.ClientWhereInput;
+
+/** Cómo queda un canal (teléfono o correo) frente a la ficha existente. */
+type Channel = 'none' | 'same' | 'filled' | 'pending';
+
+@Injectable()
+export class KioskService {
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly devices: DevicesService,
+    private readonly clients: ClientsService,
+    private readonly settings: SettingsService,
+    private readonly audit: AuditService,
+  ) {}
+
+  /** Lo que necesita la pantalla del quiosco. Ningún dato de clientes. */
+  async config(deviceToken: string | undefined, lang: Lang) {
+    await this.devices.require(deviceToken);
+    const { business, kiosk } = await this.settings.all();
+    return {
+      shop: business.name,
+      consent: await this.clients.consentTexts(lang),
+      sources: kiosk.sources,
+    };
+  }
+
+  /**
+   * Alta desde el iPad. Responde siempre `{ ok: true }` con datos válidos, sea
+   * un cliente nuevo, la misma persona o un posible duplicado.
+   */
+  async register(dto: KioskRegistrationDto, deviceToken: string | undefined, lang: Lang): Promise<{ ok: true }> {
+    const deviceId = await this.devices.require(deviceToken);
+
+    const phone = normalizePhone(dto.phone);
+    if (phone && (phone.length < 11 || phone.length > 15)) throw new BadRequestException('Teléfono no válido');
+    const email = normalizeEmail(dto.email);
+    if (!phone && !email) throw new BadRequestException('Escriba un teléfono o un correo');
+    if ((dto.smsConsent && !phone) || (dto.emailConsent && !email)) {
+      throw new BadRequestException('Falta el dato para ese aviso');
+    }
+    const firstName = dto.firstName.trim();
+    const lastName = dto.lastName.trim();
+    const searchKey = searchKeyOf(firstName, lastName);
+    const birthDate = toDate(dto.birthDate);
+    const source = dto.source?.trim() || null;
+    const texts = await this.clients.consentTexts(lang);
+    const now = new Date();
+
+    await this.prisma.$transaction(async (tx) => {
+      const since = new Date(now.getTime() - KIOSK_LIMIT.windowMinutes * 60_000);
+      const recent = await tx.selfRegistration.count({ where: { deviceId, createdAt: { gte: since } } });
+      if (recent >= KIOSK_LIMIT.max) {
+        throw new HttpException('Demasiados registros seguidos. Avise al personal.', HttpStatus.TOO_MANY_REQUESTS);
+      }
+
+      // Dos envíos del mismo nombre (doble toque) se procesan uno tras otro.
+      await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${searchKey}))`;
+
+      const or: Prisma.ClientWhereInput[] = [{ searchKey }];
+      if (phone) or.push({ phone });
+      if (email) or.push({ email });
+      const candidates = await tx.client.findMany({
+        where: { ...live, OR: or },
+        orderBy: { updatedAt: 'desc' },
+        take: 50,
+      });
+      const match = classify(
+        { searchKey, phone, email, birthDate: ymd(birthDate) },
+        candidates.map((c) => ({ id: c.id, searchKey: c.searchKey, phone: c.phone, email: c.email, birthDate: ymd(c.birthDate) })),
+      );
+
+      // La baja vale por canal: un teléfono o correo dado de baja en cualquier ficha no recibe consentimiento.
+      const blocked = {
+        sms: !!dto.smsConsent && !!phone && (await this.unsubscribed(tx, { phone })),
+        email: !!dto.emailConsent && !!email && (await this.unsubscribed(tx, { email })),
+      };
+      const pending: PendingChanges = {};
+      if (blocked.sms || blocked.email) pending.resubscribe = true;
+      const via = { via: 'kiosk', deviceId };
+
+      if (match.kind === 'same') {
+        const client = candidates.find((c) => c.id === match.id)!;
+        const data = this.matchedChanges(client, dto, { phone, email, birthDate, source }, blocked, pending, texts, now);
+        if (Object.keys(data).length) {
+          await tx.client.update({ where: { id: client.id }, data });
+          const changes = diff(client as unknown as Record<string, unknown>, data as Record<string, unknown>);
+          await this.audit.log(null, 'client', client.id, 'update', { ...via, ...changes }, tx);
+        }
+        await this.record(tx, client.id, RegistrationOutcome.matched, null, pending, deviceId, lang);
+        return;
+      }
+
+      const consent = consentData(
+        { sms: !!dto.smsConsent && !blocked.sms, email: !!dto.emailConsent && !blocked.email },
+        null,
+        texts,
+        ConsentSource.kiosk,
+        now,
+      );
+      const client = await tx.client.create({
+        data: {
+          firstName,
+          lastName,
+          searchKey,
+          phone,
+          email,
+          birthDate,
+          source,
+          contactPref: phone ? ContactPref.sms : ContactPref.email,
+          selfRegisteredAt: now,
+          ...consent,
+        },
+      });
+      const duplicateOfId = match.kind === 'possible_duplicate' ? match.id : null;
+      await this.audit.log(null, 'client', client.id, 'create', {
+        ...via,
+        smsConsent: !!consent.smsConsentAt,
+        emailConsent: !!consent.emailConsentAt,
+        ...(duplicateOfId ? { duplicateOfId } : {}),
+      }, tx);
+      await this.record(
+        tx,
+        client.id,
+        duplicateOfId ? RegistrationOutcome.possible_duplicate : RegistrationOutcome.created,
+        duplicateOfId,
+        pending,
+        deviceId,
+        lang,
+      );
+    });
+    return { ok: true };
+  }
+
+  private async unsubscribed(tx: Tx, where: { phone: string } | { email: string }) {
+    return (await tx.client.count({ where: { ...live, ...where, unsubscribedAt: { not: null } } })) > 0;
+  }
+
+  /**
+   * Misma persona: rellena lo que la ficha no tenía; un teléfono o correo
+   * distinto (y el consentimiento que lo acompaña) queda en `pending`.
+   * Modifica `pending` y devuelve los cambios de la ficha.
+   */
+  private matchedChanges(
+    client: Client,
+    dto: KioskRegistrationDto,
+    input: { phone: string | null; email: string | null; birthDate: Date | null; source: string | null },
+    blocked: { sms: boolean; email: boolean },
+    pending: PendingChanges,
+    texts: { sms: string; email: string },
+    now: Date,
+  ): Prisma.ClientUncheckedUpdateInput {
+    const data: Prisma.ClientUncheckedUpdateInput = {};
+    const channel = (typed: string | null, current: string | null, key: 'phone' | 'email'): Channel => {
+      if (!typed) return 'none';
+      if (!current) {
+        data[key] = typed;
+        return 'filled';
+      }
+      if (current === typed) return 'same';
+      pending[key] = typed;
+      return 'pending';
+    };
+    const channels = {
+      sms: channel(input.phone, client.phone, 'phone'),
+      email: channel(input.email, client.email, 'email'),
+    };
+    if (input.birthDate && !client.birthDate) data.birthDate = input.birthDate;
+    if (input.source && !client.source) data.source = input.source;
+
+    // El quiosco no revierte una baja: queda como aviso para el personal.
+    if (client.unsubscribedAt && (dto.smsConsent || dto.emailConsent)) {
+      pending.resubscribe = true;
+      return data;
+    }
+    const given: { sms?: boolean; email?: boolean } = {};
+    for (const kind of ['sms', 'email'] as const) {
+      const wanted = kind === 'sms' ? dto.smsConsent : dto.emailConsent;
+      const has = kind === 'sms' ? client.smsConsentAt : client.emailConsentAt;
+      if (!wanted || has || blocked[kind]) continue;
+      if (channels[kind] === 'pending') {
+        pending[kind === 'sms' ? 'smsConsent' : 'emailConsent'] = { at: now.toISOString(), text: texts[kind] };
+      } else {
+        given[kind] = true;
+      }
+    }
+    Object.assign(data, consentData(given, client, texts, ConsentSource.kiosk, now));
+    return data;
+  }
+
+  private record(
+    tx: Tx,
+    clientId: string,
+    outcome: RegistrationOutcome,
+    duplicateOfId: string | null,
+    pending: PendingChanges,
+    deviceId: string | null,
+    lang: Lang,
+  ) {
+    return tx.selfRegistration.create({
+      data: {
+        clientId,
+        deviceId,
+        lang,
+        outcome,
+        duplicateOfId,
+        pending: pending as Prisma.InputJsonValue,
+        needsReview: outcome === RegistrationOutcome.possible_duplicate || Object.keys(pending).length > 0,
+      },
+    });
+  }
+}
