@@ -89,10 +89,10 @@ model SelfRegistration {
 }
 ```
 
-- [ ] **Step 1:** Editar el esquema como arriba (comentario de `kiosk`: «en el iPad de la tienda, por el propio cliente»).
-- [ ] **Step 2:** Generar la migración y el cliente. Run: `cd api && npx prisma migrate dev --name self_registration && npx tsc --noEmit`. Expected: migración creada, sin errores de tipos.
-- [ ] **Step 3:** Run: `npm test`. Expected: PASS (nada usa aún lo nuevo).
-- [ ] **Step 4:** Commit: `Autorregistro: tabla de registros y marca de ficha sin confirmar`.
+- [x] **Step 1:** Editar el esquema como arriba (comentario de `kiosk`: «en el iPad de la tienda, por el propio cliente»).
+- [x] **Step 2:** Generar la migración y el cliente. Run: `cd api && npx prisma migrate dev --name self_registration && npx tsc --noEmit`. Expected: migración creada, sin errores de tipos.
+- [x] **Step 3:** Run: `npm test`. Expected: PASS (nada usa aún lo nuevo).
+- [x] **Step 4:** Commit: `Autorregistro: tabla de registros y marca de ficha sin confirmar`.
 
 ---
 
@@ -118,7 +118,7 @@ export function classify(input: KioskIdentity, candidates: Candidate[]): Match;
 
 Regla: «fuerte» = mismo `searchKey` **y** (mismo teléfono, o mismo correo, o misma fecha de nacimiento), comparando solo valores no nulos. Exactamente una fuerte → `same`. Ninguna candidata → `new`. Cualquier otro caso → `possible_duplicate` con la candidata más parecida: primero las fuertes, luego mismo teléfono, luego mismo correo, luego mismo nombre; a igualdad, la primera de la lista.
 
-- [ ] **Step 1: Pruebas que fallan** (`describe('classify')`), con `input = { searchKey: 'maria gonzalez', phone: '13055550101', email: 'maria@example.com', birthDate: '1985-04-12' }`:
+- [x] **Step 1: Pruebas que fallan** (`describe('classify')`), con `input = { searchKey: 'maria gonzalez', phone: '13055550101', email: 'maria@example.com', birthDate: '1985-04-12' }`:
   - `sin candidatas → new`
   - `mismo nombre y teléfono → same`
   - `mismo nombre y correo → same`
@@ -128,10 +128,10 @@ Regla: «fuerte» = mismo `searchKey` **y** (mismo teléfono, o mismo correo, o 
   - `mismo nombre, candidata sin teléfono, correo ni fecha → possible_duplicate` (nulos no cuentan como coincidencia)
   - `dos fuertes → possible_duplicate` con la primera
   - `una con mismo correo y otra con mismo teléfono, ambas con otro nombre → possible_duplicate` con la del teléfono
-- [ ] **Step 2:** Run: `cd api && npx vitest run src/kiosk/match.spec.ts`. Expected: FAIL (módulo inexistente).
-- [ ] **Step 3:** Implementar `classify`.
-- [ ] **Step 4:** Run: el mismo comando. Expected: PASS (9 pruebas).
-- [ ] **Step 5:** Commit: `Autorregistro: regla de coincidencia con fichas existentes`.
+- [x] **Step 2:** Run: `cd api && npx vitest run src/kiosk/match.spec.ts`. Expected: FAIL (módulo inexistente).
+- [x] **Step 3:** Implementar `classify`.
+- [x] **Step 4:** Run: el mismo comando. Expected: PASS (9 pruebas).
+- [x] **Step 5:** Commit: `Autorregistro: regla de coincidencia con fichas existentes`.
 
 ---
 
@@ -195,7 +195,7 @@ Comportamiento de `register` (dentro de una transacción):
 6. **Baja por canal (en los tres casos):** si alguna ficha viva con ese mismo teléfono tiene `unsubscribedAt`, no se guarda el consentimiento de SMS y el registro lleva `pending.resubscribe = true` y `needsReview: true`; lo mismo con el correo.
 7. Toda auditoría del quiosco: `actorId: null`, y en `changes` `via: 'kiosk'` y `deviceId`.
 
-- [ ] **Step 1: Pruebas que fallan** en `api/test/kiosk.test.ts` (arnés `startApi`, `api.kiosk`). `const body = { firstName: 'María', lastName: 'González', phone: '(305) 555-0101', email: 'maria@example.com', birthDate: '1985-04-12', smsConsent: true }`:
+- [x] **Step 1: Pruebas que fallan** en `api/test/kiosk.test.ts` (arnés `startApi`, `api.kiosk`). `const body = { firstName: 'María', lastName: 'González', phone: '(305) 555-0101', email: 'maria@example.com', birthDate: '1985-04-12', smsConsent: true }`:
   - `config da el nombre, los textos y las opciones sin datos de clientes`: 200, `consent.sms` empieza por «Acepto recibir mensajes de texto de Mi Óptica», `sources` con 5 elementos; con `accept-language: en`, «I agree to receive text messages».
   - `sin dispositivo autorizado no hay config ni registro`: sin cabecera y con token inventado → 403 con `code: 'device_not_trusted'` en ambas rutas.
   - `un cliente nuevo crea su ficha sin confirmar`: 201 `{ ok: true }` exacto; la ficha tiene `phone: '13055550101'`, `smsConsentSource: 'kiosk'`, `smsConsentText` con el texto, `emailConsentAt: null`, `selfRegisteredAt` no nulo, `confirmedAt: null`, `sellerId: null`; registro `outcome: 'created'`, `needsReview: false`; auditoría `create` con `actorId: null` y `changes.via: 'kiosk'`.
@@ -211,10 +211,10 @@ Comportamiento de `register` (dentro de una transacción):
   - `valida lo que escribe el cliente`: sin teléfono ni correo → 400; teléfono `555-0101` → 400; `smsConsent: true` sin teléfono → 400; sin apellido → 400; en todos, `client.count()` no cambia.
   - `dos envíos a la vez dejan una sola ficha`: `Promise.all` de dos POST iguales con un nombre nuevo → 201 ambos, 1 ficha, registros `created` y `matched`.
   - `corta tras 30 registros en 10 minutos`: insertar 30 `SelfRegistration` del dispositivo con `prisma` → el siguiente POST da 429 y no crea ficha.
-- [ ] **Step 2:** Run: `cd api && npx vitest run test/kiosk.test.ts`. Expected: FAIL (404 en las rutas).
-- [ ] **Step 3:** Implementar `DevicesService.require`, el ajuste `kiosk.sources`, DTO, servicio, controlador y módulo; registrar el módulo; añadir a `error-i18n.ts` las traducciones: «Too many sign-ups in a row. Please ask the staff.», «Enter a phone number or an email», «That notice needs the matching contact detail».
-- [ ] **Step 4:** Run: `npx vitest run test/kiosk.test.ts && npx tsc --noEmit`. Expected: PASS.
-- [ ] **Step 5:** Commit: `Autorregistro: rutas del quiosco con alta, coincidencia y límite`.
+- [x] **Step 2:** Run: `cd api && npx vitest run test/kiosk.test.ts`. Expected: FAIL (404 en las rutas).
+- [x] **Step 3:** Implementar `DevicesService.require`, el ajuste `kiosk.sources`, DTO, servicio, controlador y módulo; registrar el módulo; añadir a `error-i18n.ts` las traducciones: «Too many sign-ups in a row. Please ask the staff.», «Enter a phone number or an email», «That notice needs the matching contact detail».
+- [x] **Step 4:** Run: `npx vitest run test/kiosk.test.ts && npx tsc --noEmit`. Expected: PASS.
+- [x] **Step 5:** Commit: `Autorregistro: rutas del quiosco con alta, coincidencia y límite`.
 
 ---
 
@@ -262,7 +262,7 @@ Comportamiento:
 - **Visibilidad:** `visibleWhere` para quien no tiene `clients.readAll` pasa a `{ ...base, OR: [{ sellerId: user.id }, { sellerId: null, selfRegisteredAt: { not: null } }] }`. Revisar `duplicates()` (su `canSee` asume `'sellerId' in visible`): extraer `canSeeClient(c, user, readAll)` con la misma regla.
 - Auditoría: `apply`, `dismiss` y `distinct` anotan en `client` con `action: 'registration'` y `{ resolution }`; añadir su texto a la línea de tiempo de la ficha («Se aplicaron los cambios del autorregistro», «Se descartaron los cambios del autorregistro», «Se marcó como persona distinta»).
 
-- [ ] **Step 1: Pruebas que fallan** (ampliar `api/test/kiosk.test.ts`):
+- [x] **Step 1: Pruebas que fallan** (ampliar `api/test/kiosk.test.ts`):
   - `Hoy lista los registros del día con su caso`: tras un alta nueva y un duplicado, `GET /today` de recepción trae 2 en `registrations` con `outcome`, `needsReview` y `client.fullName`.
   - `la ficha dice que está sin confirmar hasta que el equipo la toca`: `selfRegistered: true`; tras `PATCH` de recepción → `false`. Otra ficha: tras `POST /visits` → `false`.
   - `aplicar los cambios cambia el teléfono y guarda el consentimiento con su fecha original`: tras `apply`, `phone` = B, `smsConsentSource: 'kiosk'`, `smsConsentAt` = `pending.smsConsent.at`, `registration: null`, auditoría `registration` con `actorId` de recepción.
@@ -277,11 +277,11 @@ Comportamiento:
   - `review=1 lista solo las fichas con aviso abierto`.
   - `una vendedora ve en Hoy y en la ficha al cliente recién registrado sin vendedora`: `ana` ve el registro y `GET /clients/:id` da 200; un cliente sin vendedora creado por recepción sigue dando 404 a `ana`.
   - `doctor no puede resolver avisos`: 403 en `apply`.
-- [ ] **Step 2:** Run: `cd api && npx vitest run test/kiosk.test.ts`. Expected: FAIL.
-- [ ] **Step 3:** Implementar lo descrito; traducciones nuevas en `error-i18n.ts` («This notice doesn’t allow that action»).
-- [ ] **Step 4:** Run: `npx tsc --noEmit && npm run test:cov`. Expected: PASS, cobertura sobre el suelo. Ajustar las pruebas existentes que afirmaban que recepción no puede unir fichas.
-- [ ] **Step 5:** Run la prueba de humo: `node scripts/smoke.mjs` contra una base nueva. Expected: termina sin errores.
-- [ ] **Step 6:** Commit: `Autorregistro: el equipo ve los registros de hoy y resuelve los avisos`.
+- [x] **Step 2:** Run: `cd api && npx vitest run test/kiosk.test.ts`. Expected: FAIL.
+- [x] **Step 3:** Implementar lo descrito; traducciones nuevas en `error-i18n.ts` («This notice doesn’t allow that action»).
+- [x] **Step 4:** Run: `npx tsc --noEmit && npm run test:cov`. Expected: PASS, cobertura sobre el suelo. Ajustar las pruebas existentes que afirmaban que recepción no puede unir fichas.
+- [x] **Step 5:** Run la prueba de humo: `node scripts/smoke.mjs` contra una base nueva. Expected: termina sin errores.
+- [x] **Step 6:** Commit: `Autorregistro: el equipo ve los registros de hoy y resuelve los avisos`.
 
 ---
 
@@ -309,11 +309,11 @@ Comportamiento:
 - `/login`: si `kioskStore.get()` muestra además el botón «Volver al registro» (→ `/registro`). Entrar con PIN limpia la marca.
 - `/registro`: si `kioskStore.get()` es falso y no hay sesión → `/login`; si es falso y hay sesión → `/`. El botón «Personal» lleva a `/login`.
 
-- [ ] **Step 1: Prueba que falla** `web/src/lib/kiosk.test.ts`: `set()` → `get()` true y `localStorage["optica.kiosk"] === "1"`; `clear()` → false.
-- [ ] **Step 2:** Run: `cd web && npx vitest run src/lib/kiosk.test.ts`. Expected: FAIL.
-- [ ] **Step 3:** Implementar almacén, sesión, redirecciones, botón del menú y marco de `/registro`. Añadir `kiosk` al diccionario en los dos idiomas (`dict.test` exige paridad).
-- [ ] **Step 4:** Run: `npm test && npx tsc --noEmit && npx eslint src`. Expected: PASS.
-- [ ] **Step 5:** Commit: `Modo registro: el iPad queda en la pantalla de registro hasta que alguien entra con su PIN`.
+- [x] **Step 1: Prueba que falla** `web/src/lib/kiosk.test.ts`: `set()` → `get()` true y `localStorage["optica.kiosk"] === "1"`; `clear()` → false.
+- [x] **Step 2:** Run: `cd web && npx vitest run src/lib/kiosk.test.ts`. Expected: FAIL.
+- [x] **Step 3:** Implementar almacén, sesión, redirecciones, botón del menú y marco de `/registro`. Añadir `kiosk` al diccionario en los dos idiomas (`dict.test` exige paridad).
+- [x] **Step 4:** Run: `npm test && npx tsc --noEmit && npx eslint src`. Expected: PASS.
+- [x] **Step 5:** Commit: `Modo registro: el iPad queda en la pantalla de registro hasta que alguien entra con su PIN`.
 
 ---
 
@@ -349,12 +349,12 @@ Reglas:
 - Campos: `autoComplete="off"`, `autoCorrect="off"`, `spellCheck={false}`; teléfono `inputMode="tel"`; correo `inputMode="email"` y `autoCapitalize="none"`; nombre y apellidos `autoCapitalize="words"`.
 - Diseño para 1180×820 sin desplazamiento en cada paso; dos columnas de campos; todos los controles `size="lg"`.
 
-- [ ] **Step 1: Prueba que falla** `use-idle-reset.test.ts` con temporizadores falsos: sin actividad 60 s → `warning` true y `secondsLeft` 15; 15 s más → `onReset` llamado una vez; actividad antes de 60 s reinicia la cuenta; `stay()` quita el aviso; con `active: false` nunca avisa.
-- [ ] **Step 2:** Run: `cd web && npx vitest run src/lib/use-idle-reset.test.ts`. Expected: FAIL.
-- [ ] **Step 3:** Implementar el hook, el flujo y los textos en ambos idiomas.
-- [ ] **Step 4:** Run: `npm test && npx tsc --noEmit && npx eslint src`. Expected: PASS.
-- [ ] **Step 5:** Comprobar en el navegador a 1180×820 (API y web en marcha): alta completa en español y en inglés, validaciones, «Empezar de nuevo», aviso de inactividad. Revisar los archivos contra `web-design-guidelines`.
-- [ ] **Step 6:** Commit: `Modo registro: el cliente se registra solo en tres pantallas`.
+- [x] **Step 1: Prueba que falla** `use-idle-reset.test.ts` con temporizadores falsos: sin actividad 60 s → `warning` true y `secondsLeft` 15; 15 s más → `onReset` llamado una vez; actividad antes de 60 s reinicia la cuenta; `stay()` quita el aviso; con `active: false` nunca avisa.
+- [x] **Step 2:** Run: `cd web && npx vitest run src/lib/use-idle-reset.test.ts`. Expected: FAIL.
+- [x] **Step 3:** Implementar el hook, el flujo y los textos en ambos idiomas.
+- [x] **Step 4:** Run: `npm test && npx tsc --noEmit && npx eslint src`. Expected: PASS.
+- [x] **Step 5:** Comprobar en el navegador a 1180×820 (API y web en marcha): alta completa en español y en inglés, validaciones, «Empezar de nuevo», aviso de inactividad. Revisar los archivos contra `web-design-guidelines`.
+- [x] **Step 6:** Commit: `Modo registro: el cliente se registra solo en tres pantallas`.
 
 ---
 
@@ -377,11 +377,11 @@ Textos:
 
 Tras cada acción, invalidar `["today"]`, `["client", id]` y la lista de clientes. «Unir fichas» conserva la ficha antigua (`POST /clients/{duplicateOf.id}/merge` con `sourceId` = la nueva) y navega a ella.
 
-- [ ] **Step 1:** Añadir tipos y textos (ambos idiomas).
-- [ ] **Step 2:** Implementar la sección de «Hoy», la etiqueta, los avisos y el filtro.
-- [ ] **Step 3:** Run: `cd web && npm test && npx tsc --noEmit && npx eslint src`. Expected: PASS.
-- [ ] **Step 4:** Comprobar en el navegador a 1180×820 y en vertical: los cuatro casos en «Hoy», aplicar, descartar, unir, familia. Revisar contra `web-design-guidelines`.
-- [ ] **Step 5:** Commit: `El equipo ve quién se registró hoy y resuelve cambios y duplicados desde la ficha`.
+- [x] **Step 1:** Añadir tipos y textos (ambos idiomas).
+- [x] **Step 2:** Implementar la sección de «Hoy», la etiqueta, los avisos y el filtro.
+- [x] **Step 3:** Run: `cd web && npm test && npx tsc --noEmit && npx eslint src`. Expected: PASS.
+- [x] **Step 4:** Comprobar en el navegador a 1180×820 y en vertical: los cuatro casos en «Hoy», aplicar, descartar, unir, familia. Revisar contra `web-design-guidelines`.
+- [x] **Step 5:** Commit: `El equipo ve quién se registró hoy y resuelve cambios y duplicados desde la ficha`.
 
 ---
 
@@ -391,13 +391,13 @@ Tras cada acción, invalidar `["today"]`, `["client", id]` y la lista de cliente
 - Create: `web/e2e/registro.spec.ts`
 - Modify: `web/e2e/helpers.ts` (si hace falta un ayudante `enterKiosk(page)`), `README.md`
 
-- [ ] **Step 1: Pruebas** en `web/e2e/registro.spec.ts`:
+- [x] **Step 1: Pruebas** en `web/e2e/registro.spec.ts`:
   - `recepción activa el modo registro y la app deja de ser alcanzable sin PIN`: tras activar, `goto("/clientes")` y `goto("/")` acaban en `/registro`; recargar sigue en `/registro`; `localStorage["optica.token"]` es nulo.
   - `un cliente se registra y recepción lo ve en Hoy`: completar los dos pasos con un nombre único (`stamp()`), ver «Gracias», pulsar «Personal», entrar con el PIN de recepción, y en «Hoy» aparece bajo «Se registraron hoy» con «Nuevo»; su ficha muestra «Autorregistro · sin confirmar» y el consentimiento de SMS con origen del quiosco.
   - `quien ya es cliente ve el mismo agradecimiento y no se duplica`: registrar dos veces los mismos datos; la búsqueda en «Clientes» da una sola ficha.
   - `la pantalla se vacía por inactividad`: con `page.clock`, escribir un nombre, avanzar 60 s → «¿Sigue ahí?»; 15 s más → bienvenida y, al pulsar «Comenzar», el campo «Nombre» está vacío.
   - `sin dispositivo autorizado el registro no carga`: contexto sin `storageState` con la marca de modo registro puesta → `/registro` muestra el error de dispositivo y ningún formulario.
-- [ ] **Step 2:** Run: `npm --prefix web run test:e2e -- registro.spec.ts`. Expected: PASS.
-- [ ] **Step 3:** README: sección «Modo registro» (cómo se activa y se sale, qué ve el cliente) y cómo fijar el iPad con «Acceso guiado» (Ajustes → Accesibilidad → Acceso guiado; triple clic del botón superior para empezar y terminar). Actualizar la tabla de permisos (`clients.merge` incluye a recepción).
-- [ ] **Step 4: Comprobación completa.** Run: en `api/`, `npx tsc --noEmit && npm run test:cov && node scripts/smoke.mjs`; en `web/`, `npx tsc --noEmit && npx eslint src && npm test && npm run build && npm run test:e2e`. Expected: todo en verde.
-- [ ] **Step 5:** Commit: `Modo registro: pruebas de navegador y guía para fijar el iPad`.
+- [x] **Step 2:** Run: `npm --prefix web run test:e2e -- registro.spec.ts`. Expected: PASS.
+- [x] **Step 3:** README: sección «Modo registro» (cómo se activa y se sale, qué ve el cliente) y cómo fijar el iPad con «Acceso guiado» (Ajustes → Accesibilidad → Acceso guiado; triple clic del botón superior para empezar y terminar). Actualizar la tabla de permisos (`clients.merge` incluye a recepción).
+- [x] **Step 4: Comprobación completa.** Run: en `api/`, `npx tsc --noEmit && npm run test:cov && node scripts/smoke.mjs`; en `web/`, `npx tsc --noEmit && npx eslint src && npm test && npm run build && npm run test:e2e`. Expected: todo en verde.
+- [x] **Step 5:** Commit: `Modo registro: pruebas de navegador y guía para fijar el iPad`.
