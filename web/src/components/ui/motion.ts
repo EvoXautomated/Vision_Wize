@@ -26,10 +26,10 @@ export const draw = "motion-draw"
 /** Se asienta: de 1.08 a su tamaño, con opacidad, en --dur-slow. El aro de la bienvenida. */
 export const settle = "motion-settle"
 
-/** Barra que se vacía con `scaleX` 1 → 0, lineal (8 s; `animationDuration` lo cambia). Con «reducir movimiento» se queda llena. */
+/** Barra que se vacía con `scaleX` 1 → 0, lineal; la duración la pone quien la usa con `animationDuration`. Con «reducir movimiento» se queda llena. */
 export const drain = "motion-drain"
 
-/** Anillo SVG que se vacía (requiere pathLength={1}; 15 s, lineal). Con «reducir movimiento» se queda lleno. */
+/** Anillo SVG que se vacía (requiere pathLength={1} y `animationDuration`; lineal). Con «reducir movimiento» se queda lleno. */
 export const countdown = "motion-countdown"
 
 /** Fundido lento entre dos textos que comparten sitio (el saludo alterno de la bienvenida): solo opacidad, 700 ms (200 ms con «reducir movimiento»). */

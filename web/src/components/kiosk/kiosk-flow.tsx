@@ -199,7 +199,7 @@ function KioskFlowProvider({ children }: { children: React.ReactNode }) {
  * Cabecera: la marca y, a la derecha, el idioma (solo en las tres pantallas) y «Aa»
  * (en la bienvenida y las pantallas). Mientras carga no se pinta: la marca va al
  * centro (`KioskFlow.Status`). Con el teclado abierto se aparta (se funde y deja
- * su sitio al formulario, que solo tiene media pantalla).
+ * su sitio al formulario, que solo tiene media pantalla; `-mb-4` devuelve la separación de `main`).
  */
 function KioskHeader() {
   const { state, actions, meta: { dock, status } } = useKioskFlow()
@@ -211,7 +211,7 @@ function KioskHeader() {
     <header
       inert={hidden}
       aria-hidden={hidden || undefined}
-      className={cn(gutter, "flex min-h-12 shrink-0 flex-wrap items-center justify-between gap-x-4 gap-y-3 transition-opacity duration-quick ease-move", hidden && "h-0 min-h-0 overflow-hidden opacity-0")}
+      className={cn(gutter, "flex min-h-12 shrink-0 flex-wrap items-center justify-between gap-x-4 gap-y-3 transition-opacity duration-quick ease-move", hidden && "-mb-4 h-0 min-h-0 overflow-hidden opacity-0")}
     >
       <BrandWordmark className="w-36 shrink-0 sm:w-44" />
       {ready && state.step !== "done" && (
@@ -263,6 +263,7 @@ function TextSize() {
  * Lo que se desplaza: la pantalla, los avisos y «Personal». Deja libre por abajo
  * el alto del teclado y el de la barra de acciones acoplada, para que lo último se
  * pueda subir por encima y el campo enfocado se centre en lo que queda a la vista.
+ * El margen seguro de abajo lo pone la barra cuando la hay; si no, va aquí.
  */
 function KioskBody({ children }: { children: React.ReactNode }) {
   const { meta: { dock, scroller } } = useKioskFlow()
@@ -271,7 +272,7 @@ function KioskBody({ children }: { children: React.ReactNode }) {
     <div
       ref={scroller}
       className={cn(gutter, "flex min-h-0 flex-1 flex-col items-center overflow-x-hidden overflow-y-auto overscroll-contain scrollbar-none")}
-      style={{ paddingBottom: `calc(${covered}px + max(1rem, env(safe-area-inset-bottom)))`, scrollPaddingBottom: covered + 16, scrollPaddingTop: 16 }}
+      style={{ paddingBottom: dock.bar > 0 ? `calc(${covered}px + 1rem)` : `calc(${covered}px + max(1rem, env(safe-area-inset-bottom)))`, scrollPaddingBottom: covered + 16, scrollPaddingTop: 16 }}
     >
       {children}
     </div>

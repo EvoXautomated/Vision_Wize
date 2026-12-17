@@ -12,9 +12,6 @@ import { useKioskFlow } from "./kiosk-context"
  * a los 8 s, que cuenta la línea de abajo al vaciarse. Guarda al montarse el nombre
  * y el idioma con que se dan las gracias: mientras sale (es la misma pantalla, no
  * se vuelve a montar) el reinicio ya los ha borrado del estado y aquí no cambian.
- *
- * Los retrasos van en línea: las recetas fijan `animation` entera fuera de las capas
- * de Tailwind, y una utilidad `[animation-delay:…]` perdería contra ellas.
  */
 export function KioskDone() {
   const { state, actions } = useKioskFlow()

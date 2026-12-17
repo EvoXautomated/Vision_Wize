@@ -158,10 +158,12 @@ const DOUBLE_TAP_PX = 24
  * ya lo frena el flujo. Devuelve la limpieza.
  */
 function guardDoubleTap(bar: HTMLElement) {
-  let last: { at: number; x: number; y: number; button: Element | null } | null = null
+  let last: { at: number; x: number; y: number; button: Element } | null = null
   const onClick = (e: MouseEvent) => {
     if (e.detail === 0) return
     const button = e.target instanceof Element ? e.target.closest("button") : null
+    // Un toque en el relleno de la barra no hace nada: tampoco cuenta como primera mitad.
+    if (!button) return
     const ghost = last && button !== last.button && e.timeStamp - last.at < DOUBLE_TAP_MS && Math.hypot(e.clientX - last.x, e.clientY - last.y) < DOUBLE_TAP_PX
     if (ghost) {
       // En la captura: ni llega al botón ni envía el formulario.
@@ -208,8 +210,9 @@ export function StepBar({ ref }: { ref: (el: HTMLDivElement | null) => void }) {
       ref={measure}
       className={cn(
         gutter,
-        "fixed inset-x-0 z-10 border-t border-transparent bg-background/85 pt-4 pb-[max(1rem,env(safe-area-inset-bottom))] backdrop-blur-xl transition-[border-color] duration-quick ease-move",
-        dock.keyboard > 0 && "border-border",
+        "fixed inset-x-0 z-10 border-t border-transparent bg-background/85 pt-4 backdrop-blur-xl transition-[border-color] duration-quick ease-move",
+        // Encima del teclado no hay borde de pantalla que esquivar.
+        dock.keyboard > 0 ? "border-border pb-4" : "pb-[max(1rem,env(safe-area-inset-bottom))]",
       )}
       style={{ bottom: dock.keyboard }}
     >
