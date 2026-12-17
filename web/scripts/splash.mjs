@@ -10,6 +10,10 @@ const root = join(dirname(fileURLToPath(import.meta.url)), "..")
 const outDir = join(root, "public", "splash")
 const logo = `data:image/png;base64,${readFileSync(join(root, "public", "brand", "logo.png")).toString("base64")}`
 
+// Color de la marca en tema claro: --brand-logo = --brand-gold (src/styles/theme.css).
+// Como en components/brand.tsx, el PNG es una máscara pintada con ese color.
+const BRAND_LOGO = "oklch(0.647 0.093 78)"
+
 // Píxeles físicos (ancho × alto en vertical); el horizontal es el mismo par girado.
 const SIZES = [
   [1536, 2048],
@@ -35,10 +39,11 @@ try {
       `<!doctype html><meta charset="utf-8"><style>
         html,body{margin:0;height:100%;background:#f3f1e8}
         body{display:grid;place-items:center}
-        img{width:33.3333vw;height:auto;display:block}
-      </style><img src="${logo}" alt="">`,
+        div{width:33.3333vw;aspect-ratio:1200/234;background-color:${BRAND_LOGO};
+          mask-image:url(${logo});mask-position:center;mask-repeat:no-repeat;mask-size:contain}
+      </style><div></div>`,
     )
-    await page.evaluate(() => document.querySelector("img").decode())
+    await page.evaluate(() => document.fonts.ready)
     const png = await page.screenshot({ type: "png" })
     writeFileSync(join(outDir, `splash-${w}x${h}.png`), png)
     await context.close()
