@@ -141,6 +141,10 @@
     --border: oklch(0.7 0.02 92);
     --input: oklch(0.62 0.022 92);
   }
+  /* El registro fija su propio gris de apoyo: aquí también baja al del contraste alto. */
+  .kiosk {
+    --muted-foreground: oklch(0.36 0.025 113);
+  }
 }
 
 /* Pantallas de gama ancha: el dorado de la marca con más color. El oliva no cambia. */

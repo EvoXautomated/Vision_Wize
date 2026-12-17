@@ -10,9 +10,11 @@ const root = join(dirname(fileURLToPath(import.meta.url)), "..")
 const outDir = join(root, "public", "splash")
 const logo = `data:image/png;base64,${readFileSync(join(root, "public", "brand", "logo.png")).toString("base64")}`
 
-// Color de la marca en tema claro: --brand-logo = --brand-gold (src/styles/theme.css).
-// Como en components/brand.tsx, el PNG es una máscara pintada con ese color.
-const BRAND_LOGO = "oklch(0.647 0.093 78)"
+// Color de la marca en tema claro: --brand-logo = --brand-gold, leído de theme.css
+// (la primera declaración es la de :root en claro). Como en components/brand.tsx,
+// el PNG es una máscara pintada con ese color.
+const BRAND_LOGO = /--brand-gold:\s*([^;]+);/.exec(readFileSync(join(root, "src", "styles", "theme.css"), "utf8"))?.[1]
+if (!BRAND_LOGO) throw new Error("No encuentro --brand-gold en src/styles/theme.css")
 
 // Píxeles físicos (ancho × alto en vertical); el horizontal es el mismo par girado.
 const SIZES = [
@@ -43,7 +45,8 @@ try {
           mask-image:url(${logo});mask-position:center;mask-repeat:no-repeat;mask-size:contain}
       </style><div></div>`,
     )
-    await page.evaluate(() => document.fonts.ready)
+    // La máscara es una imagen: se espera a que esté decodificada antes de la captura.
+    await page.evaluate((src) => Object.assign(new Image(), { src }).decode(), logo)
     const png = await page.screenshot({ type: "png" })
     writeFileSync(join(outDir, `splash-${w}x${h}.png`), png)
     await context.close()

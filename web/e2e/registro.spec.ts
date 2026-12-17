@@ -1,5 +1,5 @@
 import { expect, type Page, test } from "@playwright/test"
-import { choose, enterKiosk, login,openClient, openSection, registerClient, stamp, TEAM, toast } from "./helpers"
+import { choose, enterKiosk, login, openClient, openSection, registerClient, stamp, TEAM, toast } from "./helpers"
 
 /*
  * Modo registro: el cliente se registra solo en el iPad. La API limita el
@@ -188,6 +188,9 @@ test("el teléfono toma formato al escribir y la fecha a medias no deja terminar
   await page.getByRole("textbox", { name: "Día" }).fill("31")
   await page.getByRole("button", { name: "Terminar registro" }).click()
   await expect(page.getByText("Fecha no válida")).toBeVisible()
+  // El mes y el año también llevan el error como descripción, no solo el día.
+  await expect(page.getByRole("combobox", { name: "Mes" })).toHaveAccessibleDescription("Fecha no válida")
+  await expect(page.getByRole("textbox", { name: "Año" })).toHaveAccessibleDescription("Fecha no válida")
   await expect(page.getByRole("heading", { name: "Un par de cosas más" })).toBeVisible()
   // Lo escrito sigue ahí y no salió nada.
   await expect(page.getByRole("textbox", { name: "Día" })).toHaveValue("31")
@@ -240,6 +243,28 @@ test("un doble toque en «Continuar» del contacto no se salta «Un par de cosas
   await expect(page.getByRole("heading", { name: "¿Cómo le avisamos?", level: 1 })).toBeVisible()
 })
 
+test("un doble toque en «Continuar» del nombre no valida la pantalla siguiente", async ({ page }) => {
+  await enterKiosk(page)
+  await page.getByRole("button", { name: "Continuar en español" }).click()
+  await page.getByLabel("Nombre", { exact: true }).fill("Lucía")
+  await page.getByLabel("Apellidos", { exact: true }).fill("Prueba")
+  await page.getByRole("button", { name: "Continuar" }).dblclick()
+  await expect(page.getByRole("heading", { name: "¿Cómo le avisamos?", level: 1 })).toBeVisible()
+  await settle(page)
+  await expect(page.getByRole("heading", { name: "¿Cómo le avisamos?", level: 1 })).toBeVisible()
+  await expect(page.getByText("Escriba un teléfono o un correo")).toHaveCount(0)
+})
+
+test("se puede escribir en el primer campo nada más entrar a la pantalla", async ({ page }) => {
+  await enterKiosk(page)
+  await page.getByRole("button", { name: "Continuar en español" }).click()
+  // Sin esperar a que la pantalla termine de entrar.
+  const first = page.getByLabel("Nombre", { exact: true })
+  await first.focus()
+  await page.keyboard.type("Lucía")
+  await expect(first).toHaveValue("Lucía")
+})
+
 test("un doble toque en «Atrás» del contacto no empieza de nuevo", async ({ page }) => {
   await enterKiosk(page)
   await page.getByRole("button", { name: "Continuar en español" }).click()
@@ -288,6 +313,8 @@ test("si la API rechaza el registro, vuelve a la pantalla del contacto con el me
   await page.getByRole("button", { name: "Terminar registro" }).click()
   await expect(page.getByRole("heading", { name: "¿Cómo le avisamos?" })).toBeVisible()
   await expect(page.getByRole("alert").filter({ hasText: "Teléfono no válido" })).toBeVisible()
+  // El título, que recibe el foco al volver, lleva el mensaje: así se lee en voz alta.
+  await expect(page.getByRole("heading", { name: "¿Cómo le avisamos?" })).toHaveAccessibleDescription("Teléfono no válido")
 })
 
 test("al empezar en inglés el foco llega al título de la primera pantalla", async ({ page }) => {
@@ -325,6 +352,18 @@ test("con el teclado abierto se ven el campo activo y el botón de avanzar", asy
   await expect.poll(async () => (await next.boundingBox())!.y + (await next.boundingBox())!.height).toBeLessThanOrEqual(420)
   await expect.poll(async () => (await field.boundingBox())!.y + (await field.boundingBox())!.height).toBeLessThan((await next.boundingBox())!.y)
   expect((await field.boundingBox())!.y).toBeGreaterThanOrEqual(0)
+})
+
+test("con el teclado abierto, un campo de la última pantalla sube a lo que queda a la vista", async ({ page }) => {
+  await fakeKeyboard(page, 400)
+  await enterKiosk(page)
+  await fillForm(page, someone())
+  const year = page.getByRole("textbox", { name: "Año" })
+  await year.click()
+  const finish = page.getByRole("button", { name: "Terminar registro" })
+  await expect.poll(async () => (await finish.boundingBox())!.y + (await finish.boundingBox())!.height).toBeLessThanOrEqual(420)
+  await expect.poll(async () => (await year.boundingBox())!.y + (await year.boundingBox())!.height).toBeLessThan((await finish.boundingBox())!.y)
+  expect((await year.boundingBox())!.y).toBeGreaterThanOrEqual(0)
 })
 
 test("Intro salta al campo siguiente y en el último cierra el teclado sin enviar", async ({ page }) => {
@@ -373,6 +412,24 @@ test("con «reducir movimiento» el registro completo funciona", async ({ page }
   await fillForm(page, who)
   await page.getByRole("button", { name: "Terminar registro" }).click()
   await expect(page.getByRole("heading", { name: `Gracias, ${who.firstName}.` })).toBeVisible()
+})
+
+test("con el contraste alto del sistema, el texto atenuado del registro se oscurece", async ({ page }) => {
+  await enterKiosk(page)
+  const color = () => page.evaluate(() => getComputedStyle([...document.querySelectorAll("main *")].find((e) => e.textContent === "Regístrese en un minuto")!).color)
+  const normal = await color()
+  await page.emulateMedia({ contrast: "more" })
+  expect(await color()).not.toBe(normal)
+})
+
+test("con «reducir movimiento» los botones no encogen al pulsar", async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: "reduce" })
+  await enterKiosk(page)
+  const start = page.getByRole("button", { name: "Continuar en español" })
+  await start.hover()
+  await page.mouse.down()
+  expect(await start.evaluate((el) => getComputedStyle(el).scale + getComputedStyle(el).transform)).not.toMatch(/0\.97/)
+  await page.mouse.up()
 })
 
 test("el texto atenuado del registro llega a 7:1", async ({ page }) => {

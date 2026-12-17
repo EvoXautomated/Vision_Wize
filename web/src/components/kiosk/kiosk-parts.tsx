@@ -24,16 +24,22 @@ export function StepForm({ children }: { children: React.ReactNode }) {
   return <div className="flex w-full justify-center">{children}</div>
 }
 
+/** El id del error de envío de la tarjeta: lo pone `StepCard` y lo lleva el mensaje de `StepActions`. */
+const SaveErrorIdContext = createContext<string | undefined>(undefined)
+
 /**
  * La tarjeta de una pantalla, con su título. El título recibe el foco al entrar
  * (`KioskSteps`) y, con el teclado abierto, se achica para dejar sitio a los campos.
+ * Si se volvió aquí con un error de envío, el título lo lleva como descripción: el
+ * mensaje ya está escrito al montarse y un `role="alert"` así no se anuncia solo.
  */
 export function StepCard({ title, className, children }: { title: string; className?: string; children: React.ReactNode }) {
-  const { meta: { dock } } = useKioskFlow()
+  const { state, meta: { dock } } = useKioskFlow()
+  const saveErrorId = useId()
   return (
     <section className={cn("grid w-full max-w-2xl gap-6 rounded-sheet bg-card p-5 text-card-foreground shadow-raised ring-1 ring-foreground/5 sm:p-9", className)}>
-      <h1 tabIndex={-1} className={cn("text-balance outline-none", dock.keyboard > 0 ? "text-xl font-semibold" : "text-step")}>{title}</h1>
-      {children}
+      <h1 tabIndex={-1} aria-describedby={state.saveError ? saveErrorId : undefined} className={cn("text-balance outline-none", dock.keyboard > 0 ? "text-xl font-semibold" : "text-step")}>{title}</h1>
+      <SaveErrorIdContext value={saveErrorId}>{children}</SaveErrorIdContext>
     </section>
   )
 }
@@ -133,7 +139,7 @@ export function StepActions({ children }: { children: React.ReactNode }) {
   const bar = use(StepBarContext)
   return (
     <>
-      <p role="alert" className="min-h-6 text-lg leading-6 text-destructive">{state.saveError}</p>
+      <p id={use(SaveErrorIdContext)} role="alert" className="min-h-6 text-lg leading-6 text-destructive">{state.saveError}</p>
       {bar && createPortal(children, bar)}
     </>
   )
@@ -152,10 +158,12 @@ const DOUBLE_TAP_PX = 24
  * ya lo frena el flujo. Devuelve la limpieza.
  */
 function guardDoubleTap(bar: HTMLElement) {
-  let last: { at: number; x: number; y: number; button: Element | null } | null = null
+  let last: { at: number; x: number; y: number; button: Element } | null = null
   const onClick = (e: MouseEvent) => {
     if (e.detail === 0) return
     const button = e.target instanceof Element ? e.target.closest("button") : null
+    // Un toque en el relleno de la barra no hace nada: tampoco cuenta como primera mitad.
+    if (!button) return
     const ghost = last && button !== last.button && e.timeStamp - last.at < DOUBLE_TAP_MS && Math.hypot(e.clientX - last.x, e.clientY - last.y) < DOUBLE_TAP_PX
     if (ghost) {
       // En la captura: ni llega al botón ni envía el formulario.
@@ -202,8 +210,9 @@ export function StepBar({ ref }: { ref: (el: HTMLDivElement | null) => void }) {
       ref={measure}
       className={cn(
         gutter,
-        "fixed inset-x-0 z-10 border-t border-transparent bg-background/85 pt-4 pb-[max(1rem,env(safe-area-inset-bottom))] backdrop-blur-xl transition-[border-color] duration-quick ease-move",
-        dock.keyboard > 0 && "border-border",
+        "fixed inset-x-0 z-10 border-t border-transparent bg-background/85 pt-4 backdrop-blur-xl transition-[border-color] duration-quick ease-move",
+        // Encima del teclado no hay borde de pantalla que esquivar.
+        dock.keyboard > 0 ? "border-border pb-4" : "pb-[max(1rem,env(safe-area-inset-bottom))]",
       )}
       style={{ bottom: dock.keyboard }}
     >

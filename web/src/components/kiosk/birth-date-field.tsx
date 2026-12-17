@@ -36,12 +36,13 @@ export function BirthDateField() {
         name="birthMonth"
         aria-label={d.month}
         aria-invalid={field.invalid || undefined}
+        aria-describedby={field.describedBy}
         className="min-w-38 grow basis-38 px-3 sm:px-4"
         value={draft.birthMonth}
         onValueChange={(v) => update("birthMonth", v)}
         options={[{ value: "", label: d.month }, ...monthNames(locale).map((label, i) => ({ value: String(i + 1), label }))]}
       />
-      <Input name="birthYear" inputMode="numeric" maxLength={4} autoComplete="off" enterKeyHint="done" aria-label={d.year} aria-invalid={field.invalid || undefined} placeholder={d.year} className={cn(bigField, "w-20 shrink-0 px-3 tabular-nums")} value={draft.birthYear} onChange={digits("birthYear")} />
+      <Input name="birthYear" inputMode="numeric" maxLength={4} autoComplete="off" autoCorrect="off" spellCheck={false} enterKeyHint="done" aria-label={d.year} aria-invalid={field.invalid || undefined} aria-describedby={field.describedBy} placeholder={d.year} className={cn(bigField, "w-20 shrink-0 px-3 tabular-nums")} value={draft.birthYear} onChange={digits("birthYear")} />
     </div>
   )
 }

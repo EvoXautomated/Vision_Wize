@@ -168,39 +168,42 @@
   to { stroke-dashoffset: 1; }
 }
 
-.motion-focus-in {
-  animation: motion-focus var(--dur-slow) var(--ease-enter) both;
-}
-.motion-fade-in {
-  animation: motion-fade var(--dur-base) var(--ease-enter) both;
-}
-.motion-stage-in {
-  animation: motion-stage-in-forward var(--dur-base) var(--ease-enter) 60ms both;
-}
-.motion-stage-in[data-dir="back"] {
-  animation-name: motion-stage-in-back;
-}
-.motion-stage-out {
-  animation: motion-stage-out-forward var(--dur-instant) var(--ease-exit) both;
-}
-.motion-stage-out[data-dir="back"] {
-  animation-name: motion-stage-out-back;
-}
-.motion-draw {
-  stroke-dasharray: 1;
-  animation: motion-draw var(--dur-slow) var(--ease-move) both;
-}
-.motion-settle {
-  animation: motion-settle var(--dur-slow) var(--ease-enter) both;
-}
-/* Las dos cuentas atrás (8 s en «Gracias», 15 s en «¿Sigue ahí?»): la duración la pone quien cuenta. */
-.motion-drain {
-  transform-origin: left;
-  animation: motion-drain 8s linear both;
-}
-.motion-countdown {
-  stroke-dasharray: 1;
-  animation: motion-countdown 15s linear both;
+/* En la capa de componentes: una utilidad (`[animation-delay:…]`) puede ajustar una receta. */
+@layer components {
+  .motion-focus-in {
+    animation: motion-focus var(--dur-slow) var(--ease-enter) both;
+  }
+  .motion-fade-in {
+    animation: motion-fade var(--dur-base) var(--ease-enter) both;
+  }
+  .motion-stage-in {
+    animation: motion-stage-in-forward var(--dur-base) var(--ease-enter) 60ms both;
+  }
+  .motion-stage-in[data-dir="back"] {
+    animation-name: motion-stage-in-back;
+  }
+  .motion-stage-out {
+    animation: motion-stage-out-forward var(--dur-instant) var(--ease-exit) both;
+  }
+  .motion-stage-out[data-dir="back"] {
+    animation-name: motion-stage-out-back;
+  }
+  .motion-draw {
+    stroke-dasharray: 1;
+    animation: motion-draw var(--dur-slow) var(--ease-move) both;
+  }
+  .motion-settle {
+    animation: motion-settle var(--dur-slow) var(--ease-enter) both;
+  }
+  /* Las dos cuentas atrás («Gracias» y «¿Sigue ahí?»): la duración la pone quien cuenta, con `animationDuration`. */
+  .motion-drain {
+    transform-origin: left;
+    animation: motion-drain linear both;
+  }
+  .motion-countdown {
+    stroke-dasharray: 1;
+    animation: motion-countdown linear both;
+  }
 }
 
 @media (prefers-reduced-motion: reduce) {
