@@ -15,6 +15,9 @@ export const focusIn = "motion-focus-in"
 /** Entra solo con opacidad en --dur-base: para lo que se va a tocar. */
 export const fadeIn = "motion-fade-in"
 
+/** Sacudida horizontal, una vez (--dur-slow): el PIN incorrecto. Con «reducir movimiento» no se mueve; el error se lee debajo. */
+export const shake = "motion-shake"
+
 /** Pantalla que entra del escenario: 24 px en horizontal según `data-dir="forward" | "back"`, retraso 60 ms. */
 export const stageIn = "motion-stage-in"
 

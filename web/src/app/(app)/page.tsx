@@ -1,19 +1,23 @@
 "use client"
 
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
-import { ArrowRightIcon, CalendarCheckIcon, PhoneIcon, PlusIcon, TabletSmartphoneIcon } from "lucide-react"
+import { ArrowRightIcon, CalendarCheckIcon, PhoneIcon, PlusIcon, StoreIcon, TabletSmartphoneIcon } from "lucide-react"
 import Link from "next/link"
 import { useState } from "react"
 import { toast } from "sonner"
+import { BrandArt } from "@/components/brand-art"
 import { ClientPicker } from "@/components/client-picker"
 import { QueryStatus } from "@/components/query-status"
 import { nextStep, useVisitStatus, VisitDialog } from "@/components/visit-dialog"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
+import { Empty, EmptyDescription, EmptyHeader, EmptyMedia, EmptyTitle } from "@/components/ui/empty"
+import { Skeleton } from "@/components/ui/skeleton"
 import { useFormat, useT } from "@/i18n"
 import { api } from "@/lib/api"
 import { formatPhone } from "@/lib/format"
+import { usePrefetch } from "@/lib/prefetch"
 import { registrationLabel } from "@/lib/registration"
 import { useSession } from "@/lib/session"
 import type { Appointment, Client, Registration, Settings, Visit, VisitStatus } from "@/lib/types"
@@ -34,6 +38,7 @@ export default function TodayPage() {
   const t = useT()
   const fmt = useFormat()
   const { user, can } = useSession()
+  const prefetch = usePrefetch()
   const today = useQuery({ queryKey: ["today"], queryFn: () => api<Today>("/today"), refetchInterval: 20_000 })
   const settings = useQuery({ queryKey: ["settings"], queryFn: () => api<Settings>("/settings"), enabled: can("settings.manage") })
   const missingBusiness = settings.data && (!settings.data.business.phone || settings.data.business.name === "Mi Óptica")
@@ -59,12 +64,13 @@ export default function TodayPage() {
   if (!user) return null
   const data = today.data
   const delivered = data?.visits.filter((v) => v.status === "delivered") ?? []
+  const inShop = data?.visits.some((v) => COLUMNS.includes(v.status)) ?? false
 
   return (
     <div className="grid gap-6">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h1 className="text-2xl font-semibold">{t.today.title}</h1>
+          <h1 className="text-step">{t.today.title}</h1>
           <p className="text-muted-foreground first-letter:uppercase">{data && fmt.day(data.date, "dayLong")}</p>
         </div>
         <div className="flex gap-2">
@@ -77,26 +83,43 @@ export default function TodayPage() {
         </div>
       </div>
 
-      <QueryStatus query={today} label={t.today.queryLabel} />
+      <QueryStatus query={today} label={t.today.queryLabel}>
+        {/* La forma del tablero: cuatro columnas. */}
+        <div className="grid gap-3 md:grid-cols-2 lg:grid-cols-4">
+          {COLUMNS.map((col) => <Skeleton key={col} className="h-40 rounded-2xl" />)}
+        </div>
+      </QueryStatus>
 
       {missingBusiness && (
-        <Link href="/ajustes" className="rounded-xl border border-warning bg-warning/10 p-4 text-sm">
+        <Link href="/ajustes" className="rounded-lg border border-warning bg-warning/10 p-4 text-sm">
           <b>{t.today.missingBusiness.strong}</b> {t.today.missingBusiness.rest}
         </Link>
       )}
 
+      {data && !inShop && (
+        <Empty className="min-h-40 rounded-2xl bg-muted/60 py-10">
+          <BrandArt.Empty />
+          <EmptyHeader>
+            <EmptyMedia variant="icon" className="size-12 rounded-2xl bg-primary/10 text-primary [&_svg:not([class*='size-'])]:size-6"><StoreIcon aria-hidden /></EmptyMedia>
+            <EmptyTitle className="text-lg">{t.today.emptyTitle}</EmptyTitle>
+            <EmptyDescription className="text-base text-pretty">{t.today.emptyHint}</EmptyDescription>
+          </EmptyHeader>
+        </Empty>
+      )}
+
+      {inShop && (
       <div className="grid gap-3 md:grid-cols-2 lg:grid-cols-4">
         {COLUMNS.map((col) => {
           const items = data?.visits.filter((v) => v.status === col) ?? []
           return (
-            <section key={col} className="flex min-h-40 flex-col gap-2 rounded-xl bg-muted/60 p-3">
+            <section key={col} className="flex min-h-40 flex-col gap-2 rounded-2xl bg-muted/60 p-3">
               <h2 className="flex items-center justify-between px-1 text-sm font-semibold">
                 {t.common.visit[col]} <span className="text-muted-foreground">{items.length}</span>
               </h2>
               {items.map((v) => {
                 const next = nextStep(v, user.role)
                 return (
-                  <Card key={v.id} size="sm">
+                  <Card key={v.id} size="sm" className="rounded-md">
                     <CardContent className="grid gap-2">
                       <button
                         type="button"
@@ -126,6 +149,7 @@ export default function TodayPage() {
           )
         })}
       </div>
+      )}
 
       <div className="grid gap-4 lg:grid-cols-3">
         <Card className="lg:col-span-2">
@@ -136,7 +160,7 @@ export default function TodayPage() {
               {data?.appointments.map((a) => (
                 <li key={a.id} className="flex flex-wrap items-center gap-3 py-3">
                   <span className="w-20 font-medium tabular-nums">{fmt.time(a.startsAt)}</span>
-                  <Link href={`/clientes/${a.client.id}`} className="flex-1 hover:underline">
+                  <Link href={`/clientes/${a.client.id}`} onPointerDown={() => prefetch.client(a.client.id)} className="flex-1 hover:underline">
                     {a.client.fullName}
                     <span className="block text-xs text-muted-foreground">{formatPhone(a.client.phone)}{a.notes ? ` · ${a.notes}` : ""}</span>
                   </Link>
@@ -164,7 +188,7 @@ export default function TodayPage() {
                     const label = registrationLabel(r)
                     return (
                       <li key={r.id}>
-                        <Link href={`/clientes/${r.client.id}`} aria-label={t.today.registrations.row(r.client.fullName, t.today.registrations.label[label])} className="flex min-h-11 items-center gap-3 py-2 hover:underline">
+                        <Link href={`/clientes/${r.client.id}`} onPointerDown={() => prefetch.client(r.client.id)} aria-label={t.today.registrations.row(r.client.fullName, t.today.registrations.label[label])} className="flex min-h-11 items-center gap-3 py-2 hover:underline">
                           <span className="shrink-0 text-sm text-muted-foreground tabular-nums">{fmt.time(r.createdAt)}</span>
                           <span className="min-w-0 flex-1 truncate">{r.client.fullName}</span>
                           <Badge variant={r.needsReview ? "default" : "outline"}>{t.today.registrations.label[label]}</Badge>

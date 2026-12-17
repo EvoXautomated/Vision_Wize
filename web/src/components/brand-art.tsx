@@ -10,7 +10,7 @@ type Art = (props: { className?: string }) => React.ReactNode
  * variable (`var(--brand-gold)`…). Mientras tanto cada hueco no pinta nada, y la
  * pantalla que lo lleva ya lo tiene en su sitio: añadir el arte no mueve nada.
  */
-const ART: { welcome: Art | null } = { welcome: null }
+const ART: { welcome: Art | null; empty: Art | null } = { welcome: null, empty: null }
 
 /**
  * Capa decorativa de la bienvenida, detrás del texto (`-z-10`: el contenedor la
@@ -36,9 +36,23 @@ function Welcome({ className }: { className?: string }) {
 }
 
 /**
+ * Dibujo de un estado vacío («Hoy», «Clientes»), 1:1, encima del título. Sin arte
+ * no pinta nada ni deja hueco: el estado vacío está compuesto para verse terminado sin él.
+ */
+function Empty({ className }: { className?: string }) {
+  const Drawing = ART.empty
+  if (!Drawing) return null
+  return (
+    <span aria-hidden className={cn("pointer-events-none block aspect-square w-40 text-primary", className)}>
+      <Drawing className="size-full" />
+    </span>
+  )
+}
+
+/**
  * <section className="relative isolate">
  *   <BrandArt.Welcome />
  *   …
  * </section>
  */
-export const BrandArt = { Welcome }
+export const BrandArt = { Welcome, Empty }

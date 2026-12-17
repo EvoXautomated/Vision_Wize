@@ -45,7 +45,7 @@ export default function PanelPage() {
     <div className="grid gap-5">
       <header className="flex flex-wrap items-end justify-between gap-x-4 gap-y-1">
         <div>
-          <h1 className="text-2xl font-semibold tracking-tight">{t.title}</h1>
+          <h1 className="text-step">{t.title}</h1>
           <p className="text-muted-foreground first-letter:uppercase">{fmt.day(data.date, "month")}</p>
         </div>
         <p className="text-sm text-muted-foreground tabular-nums">{t.updatedAt(fmt.time(new Date(d.dataUpdatedAt).toISOString()))}</p>
@@ -146,7 +146,8 @@ export default function PanelPage() {
             <CardDescription>{t.last30}</CardDescription>
           </CardHeader>
           <CardContent>
-            <dl className="grid grid-cols-4 divide-x divide-border">
+            {/* La segunda columna lleva la etiqueta más larga («SMS entregados»): algo más ancha para que no se corte. */}
+            <dl className="grid grid-cols-[1fr_1.35fr_1fr_1fr] divide-x divide-border">
               <Figure label={t.sent} value={fmt.number(m.sent30)} />
               <Figure label={t.delivered} value={fmt.number(m.delivered30)} />
               <Figure label={t.failed} value={fmt.number(m.failed30)} alert={m.failed30 > 0} />

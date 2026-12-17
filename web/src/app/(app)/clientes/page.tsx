@@ -1,29 +1,32 @@
 "use client"
 
 import { useQuery } from "@tanstack/react-query"
-import { DownloadIcon, ListChecksIcon, PlusIcon, SearchIcon } from "lucide-react"
+import { DownloadIcon, ListChecksIcon, PlusIcon, SearchIcon, UsersIcon } from "lucide-react"
 import Link from "next/link"
 import { usePathname, useRouter, useSearchParams } from "next/navigation"
-import { useCallback, useEffect, useState } from "react"
+import { useCallback, useEffect, useRef, useState } from "react"
 import { toast } from "sonner"
 import { NewClientDialog } from "@/components/client-form"
 import { Avatar, nameInitials } from "@/components/avatar"
 import { ExamBadge, TagBadge } from "@/components/badges"
+import { BrandArt } from "@/components/brand-art"
 import { SelectField } from "@/components/select-field"
 import { QueryStatus } from "@/components/query-status"
 import { Button } from "@/components/ui/button"
+import { Empty, EmptyDescription, EmptyHeader, EmptyMedia, EmptyTitle } from "@/components/ui/empty"
 import { Input } from "@/components/ui/input"
+import { Skeleton } from "@/components/ui/skeleton"
 import { useT } from "@/i18n"
 import { api, download } from "@/lib/api"
 import { formatPhone } from "@/lib/format"
+import { CLIENTS_PAGE as PAGE, usePrefetch } from "@/lib/prefetch"
 import { useSession } from "@/lib/session"
 import type { Client, Tag, User } from "@/lib/types"
-
-const PAGE = 50
 
 export default function ClientsPage() {
   const router = useRouter()
   const { can } = useSession()
+  const prefetch = usePrefetch()
   const t = useT().clients.list
   // La búsqueda, los filtros y la página viven en la URL: al volver de una
   // ficha se conservan, y se pueden guardar o compartir.
@@ -48,12 +51,19 @@ export default function ClientsPage() {
     router.replace(qs ? `${pathname}?${qs}` : pathname, { scroll: false })
   }, [search, pathname, router])
 
+  const pendingSearch = useRef<ReturnType<typeof setTimeout>>(undefined)
   useEffect(() => {
     const value = q.trim()
     if (value === urlQ) return
-    const timer = setTimeout(() => setParams({ q: value, pagina: "" }), 250)
-    return () => clearTimeout(timer)
+    pendingSearch.current = setTimeout(() => setParams({ q: value, pagina: "" }), 250)
+    return () => clearTimeout(pendingSearch.current)
   }, [q, urlQ, setParams])
+  // Abrir una ficha justo después de escribir: la búsqueda que iba a pasar a la URL se
+  // cancela, o su `replace` llegaría después y devolvería a la lista.
+  const open = (id: string) => {
+    clearTimeout(pendingSearch.current)
+    router.push(`/clientes/${id}`)
+  }
   // Cambiar un filtro vuelve a la primera página.
   const filter = (key: string) => (value: string) => setParams({ [key]: value, pagina: "" })
   const goTo = (n: number) => setParams({ pagina: n ? String(n + 1) : "" })
@@ -75,11 +85,13 @@ export default function ClientsPage() {
   const users = useQuery({ queryKey: ["users"], queryFn: () => api<User[]>("/users") })
   const sellers = users.data?.filter((u) => u.role === "seller") ?? []
   const total = list.data?.total ?? 0
+  const filtered = !!(tag || exam || sellerId || review)
+  const clear = () => { setQ(""); setParams({ q: "", etiqueta: "", revision: "", vendedora: "", revisar: "", pagina: "" }) }
 
   return (
     <div className="grid gap-4">
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <h1 className="text-2xl font-semibold">{t.title}</h1>
+        <h1 className="text-step">{t.title}</h1>
         <div className="flex gap-2">
           {can("clients.export") && (
             <Button variant="outline" size="lg" onClick={() => download("/clients/export.xlsx", t.exportFile).catch((e) => toast.error(e.message))}>
@@ -129,9 +141,31 @@ export default function ClientsPage() {
         </Button>
       </div>
 
-      <QueryStatus query={list} label={t.loadLabel} />
+      <QueryStatus query={list} label={t.loadLabel}>
+        {/* La forma de la tabla: cabecera y filas con avatar, nombre y revisión. */}
+        <div className="overflow-hidden rounded-2xl bg-card ring-1 ring-foreground/8 dark:ring-foreground/10">
+          <div className="h-10 border-b bg-muted/40" />
+          {[1, 0.8, 0.6, 0.4, 0.25].map((o) => (
+            <div key={o} style={{ opacity: o }} className="flex items-center gap-3 border-b p-3 last:border-b-0">
+              <Skeleton className="size-9 rounded-full" />
+              <Skeleton className="h-4 w-48" />
+              <Skeleton className="ml-auto h-6 w-24 rounded-full" />
+            </div>
+          ))}
+        </div>
+      </QueryStatus>
 
-      <div className="overflow-hidden rounded-2xl bg-card shadow-[0_1px_2px_oklch(0.2_0.02_205/0.05)] ring-1 ring-foreground/8 dark:shadow-none dark:ring-foreground/10">
+      {list.data && !list.data.items.length && !debounced && !filtered ? (
+        <Empty className="rounded-2xl border bg-card py-14">
+          <BrandArt.Empty />
+          <EmptyHeader>
+            <EmptyMedia variant="icon" className="size-12 rounded-2xl bg-primary/10 text-primary [&_svg:not([class*='size-'])]:size-6"><UsersIcon aria-hidden /></EmptyMedia>
+            <EmptyTitle className="text-lg">{t.empty}</EmptyTitle>
+            <EmptyDescription className="text-base text-pretty">{t.emptyHint}</EmptyDescription>
+          </EmptyHeader>
+        </Empty>
+      ) : list.data && (
+      <div className="overflow-hidden rounded-2xl bg-card ring-1 ring-foreground/8 dark:ring-foreground/10">
         <table className="w-full text-sm">
           <thead className="border-b bg-muted/40 text-left text-xs tracking-wide text-muted-foreground uppercase">
             <tr>
@@ -143,7 +177,7 @@ export default function ClientsPage() {
           </thead>
           <tbody className="divide-y">
             {list.data?.items.map((c) => (
-              <tr key={c.id} className="cursor-pointer transition-colors hover:bg-muted/40" onClick={() => router.push(`/clientes/${c.id}`)}>
+              <tr key={c.id} className="cursor-pointer transition-colors duration-instant hover:bg-muted/40 active:bg-muted/60" onPointerDown={() => prefetch.client(c.id)} onClick={() => open(c.id)}>
                 <td className="p-3">
                   <div className="flex items-center gap-3">
                     <Avatar soft initials={nameInitials(c.fullName)} className="size-9" />
@@ -163,10 +197,14 @@ export default function ClientsPage() {
             ))}
           </tbody>
         </table>
-        {list.data && !list.data.items.length && (
-          <p className="p-8 text-center text-muted-foreground">{debounced ? t.noMatch(debounced) : t.empty}</p>
+        {!list.data.items.length && (
+          <div className="grid justify-items-center gap-4 p-8 text-center text-muted-foreground">
+            <p>{debounced ? t.noMatch(debounced) : t.noFiltered}</p>
+            <Button variant="outline" size="lg" onClick={clear}>{t.clearFilters}</Button>
+          </div>
         )}
       </div>
+      )}
 
       {total > PAGE && (
         <div className="flex items-center justify-between text-sm text-muted-foreground">

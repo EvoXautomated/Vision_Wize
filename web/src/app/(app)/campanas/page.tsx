@@ -56,7 +56,7 @@ export default function CampaignsPage() {
     <div className="grid gap-4">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h1 className="text-2xl font-semibold">{t.title}</h1>
+          <h1 className="text-step">{t.title}</h1>
           <p className="text-muted-foreground">{t.subtitle}</p>
         </div>
         <Button size="lg" onClick={() => setEditing("new")}><PlusIcon /> {t.new}</Button>
@@ -72,7 +72,7 @@ export default function CampaignsPage() {
       <ul className="grid gap-3">
         {campaigns.data?.map((c) => (
           <li key={c.id}>
-            <button onClick={() => setEditing(c)} className="w-full rounded-xl border bg-card p-4 text-left transition hover:bg-muted/40">
+            <button onClick={() => setEditing(c)} className="w-full rounded-2xl border bg-card p-4 text-left transition hover:bg-muted/40">
               <div className="flex flex-wrap items-center gap-2">
                 {c.channel === "sms" ? <MessageSquareIcon className="size-4 text-muted-foreground" /> : <MailIcon className="size-4 text-muted-foreground" />}
                 <span className="font-medium">{c.name}</span>
