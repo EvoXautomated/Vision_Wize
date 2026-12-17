@@ -93,7 +93,7 @@ export async function enterKiosk(page: Page, who: { name: string; pin: string } 
   await page.getByRole("button", { name: "Menú de usuario" }).click()
   await page.getByRole("button", { name: "Modo registro" }).click()
   await expect(page).toHaveURL(/\/registro$/)
-  await expect(page.getByRole("button", { name: "Comenzar" })).toBeVisible()
+  await expect(page.getByRole("button", { name: "Continuar en español" })).toBeVisible()
 }
 
 /** Registra un cliente desde «Clientes» y deja abierta su ficha. Devuelve el nombre completo. */

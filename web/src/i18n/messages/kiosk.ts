@@ -2,20 +2,29 @@ export const es = {
   staff: "Personal",
   backToSignup: "Volver al registro",
   language: "Idioma",
+  textSize: "Letra más grande",
+  /** Nombre accesible de la barra de progreso. */
   step: (n: number, of: number) => `Paso ${n} de ${of}`,
   welcome: {
+    greeting: "Bienvenido",
     tagline: "Regístrese en un minuto",
-    start: "Comenzar",
+    /** Cada botón de idioma se escribe en su idioma. */
+    start: "Continuar en español",
   },
+  name: { title: "¿Cómo se llama?" },
+  contact: { title: "¿Cómo le avisamos?" },
+  extras: { title: "Un par de cosas más" },
   details: {
-    title: "Sus datos",
     firstName: "Nombre",
     lastName: "Apellidos",
     phone: "Teléfono móvil",
-    phonePlaceholder: "(305) 555-0100…",
+    phonePlaceholder: "(305) 555-0101",
     email: "Correo",
     emailPlaceholder: "nombre@correo.com…",
     birthDate: "Fecha de nacimiento",
+    day: "Día",
+    month: "Mes",
+    year: "Año",
     source: "¿Cómo nos conoció?",
     sourceNone: "Elegir una opción",
     /** Las opciones de fábrica de «¿Cómo nos conoció?», por su valor (que se guarda en español). */
@@ -28,8 +37,9 @@ export const es = {
     } as Record<string, string>,
     optional: "Opcional",
     restart: "Empezar de nuevo",
+    back: "Atrás",
     next: "Continuar",
-    /** Si la API rechaza algo de este paso y no dice qué. */
+    /** Si la API rechaza algún dato y no dice cuál. */
     check: "Revise sus datos.",
   },
   errors: {
@@ -38,16 +48,15 @@ export const es = {
     contact: "Escriba un teléfono o un correo",
     phone: "Teléfono no válido",
     email: "Correo no válido",
+    birthDate: "Fecha no válida",
   },
   consent: {
-    title: "Avisos y privacidad",
     sms: "Quiero recibir mensajes de texto",
     email: "Quiero recibir correos",
     needPhone: "Escriba un teléfono en el paso anterior",
     needEmail: "Escriba un correo en el paso anterior",
     privacy:
       "Usamos sus datos para atenderle y, solo si lo acepta, para enviarle avisos. No los vendemos ni los compartimos con terceros. Puede pedir que los corrijamos o eliminemos en cualquier momento.",
-    back: "Atrás",
     submit: "Terminar registro",
     saving: "Guardando…",
     failed: "No se pudo guardar. Inténtelo de nuevo o avise al personal.",
@@ -61,8 +70,14 @@ export const es = {
     body: (n: number) => `La pantalla se borrará en ${n} ${n === 1 ? "segundo" : "segundos"}.`,
     stay: "Seguir aquí",
   },
-  untrusted: "Este iPad no está autorizado. Avise al personal.",
-  offline: "No hay conexión. Avise al personal.",
+  untrusted: {
+    title: "Este iPad no está autorizado",
+    body: "Avise al personal para que lo autorice.",
+  },
+  offline: {
+    title: "No hay conexión",
+    body: "Avise al personal. Lo que escribió no se ha enviado.",
+  },
   retry: "Reintentar",
 }
 
@@ -70,20 +85,27 @@ export const en: typeof es = {
   staff: "Staff",
   backToSignup: "Back to sign-up",
   language: "Language",
+  textSize: "Larger text",
   step: (n, of) => `Step ${n} of ${of}`,
   welcome: {
+    greeting: "Welcome",
     tagline: "Sign up in a minute",
-    start: "Get started",
+    start: "Continue in English",
   },
+  name: { title: "What’s your name?" },
+  contact: { title: "How can we reach you?" },
+  extras: { title: "A couple more things" },
   details: {
-    title: "Your details",
     firstName: "First name",
     lastName: "Last name",
     phone: "Mobile phone",
-    phonePlaceholder: "(305) 555-0100…",
+    phonePlaceholder: "(305) 555-0101",
     email: "Email",
     emailPlaceholder: "name@email.com…",
     birthDate: "Date of birth",
+    day: "Day",
+    month: "Month",
+    year: "Year",
     source: "How did you hear about us?",
     sourceNone: "Choose one",
     sourceLabels: {
@@ -95,6 +117,7 @@ export const en: typeof es = {
     },
     optional: "Optional",
     restart: "Start over",
+    back: "Back",
     next: "Continue",
     check: "Please check your details.",
   },
@@ -104,16 +127,15 @@ export const en: typeof es = {
     contact: "Enter a phone number or an email",
     phone: "Invalid phone number",
     email: "Invalid email",
+    birthDate: "Invalid date",
   },
   consent: {
-    title: "Notifications and privacy",
     sms: "I want to receive text messages",
     email: "I want to receive emails",
     needPhone: "Enter a phone number in the previous step",
     needEmail: "Enter an email in the previous step",
     privacy:
       "We use your information to serve you and, only if you agree, to send you notifications. We don’t sell it or share it with third parties. You can ask us to correct or delete it at any time.",
-    back: "Back",
     submit: "Finish sign-up",
     saving: "Saving…",
     failed: "Couldn’t save. Please try again or ask the staff.",
@@ -127,7 +149,13 @@ export const en: typeof es = {
     body: (n) => `The screen will clear in ${n} ${n === 1 ? "second" : "seconds"}.`,
     stay: "I’m still here",
   },
-  untrusted: "This iPad isn’t authorized. Please ask the staff.",
-  offline: "No connection. Please ask the staff.",
+  untrusted: {
+    title: "This iPad isn’t authorized",
+    body: "Please ask the staff to authorize it.",
+  },
+  offline: {
+    title: "No connection",
+    body: "Please ask the staff. What you entered wasn’t sent.",
+  },
   retry: "Try again",
 }

@@ -10,7 +10,8 @@
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
     "test:cov": "vitest run --coverage",
-    "test:e2e": "playwright test"
+    "test:e2e": "playwright test",
+    "splash": "node scripts/splash.mjs"
   },
   "dependencies": {
     "@base-ui/react": "^1.9.0",

@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from "vitest"
 import { MESSAGES } from "@/i18n/dict"
-import { EMPTY_DRAFT, kioskBody, kioskErrors, kioskFailure, kioskStore, sourceLabel, useKiosk, withConsent, withoutConsents } from "./kiosk"
+import { birthDateOf, EMPTY_DRAFT, formatPhone, kioskBody, kioskErrors, kioskFailure, kioskStepErrors, kioskStore, sourceLabel, stepOfErrors, useKiosk, withConsent, withoutConsents } from "./kiosk"
 
 // `useKiosk` es un `useSyncExternalStore`: se capturan sus argumentos para probar la suscripción.
 const store$ = vi.hoisted(() => ({ args: [] as unknown[] }))
@@ -12,6 +12,10 @@ vi.mock("react", () => ({
 }))
 
 const store = new Map<string, string>()
+
+const TODAY = "2026-12-16"
+/** Un registro que pasa la validación. */
+const OK = { ...EMPTY_DRAFT, firstName: "Ana", lastName: "Pérez", phone: "(305) 555-0101" }
 
 beforeEach(() => {
   store.clear()
@@ -83,43 +87,43 @@ describe("kioskErrors", () => {
   const draft = (d: Partial<typeof EMPTY_DRAFT>) => ({ ...EMPTY_DRAFT, firstName: "Ana", lastName: "Pérez", phone: "(305) 555-0101", ...d })
 
   it("un registro completo no tiene errores", () => {
-    expect(kioskErrors(draft({}))).toEqual({})
-    expect(kioskErrors(draft({ phone: "", email: "ana@example.com" }))).toEqual({})
+    expect(kioskErrors(draft({}), TODAY)).toEqual({})
+    expect(kioskErrors(draft({ phone: "", email: "ana@example.com" }), TODAY)).toEqual({})
   })
 
   it("nombre y apellidos en blanco no valen", () => {
-    expect(kioskErrors(draft({ firstName: "  ", lastName: "" }))).toEqual({ firstName: "firstName", lastName: "lastName" })
+    expect(kioskErrors(draft({ firstName: "  ", lastName: "" }), TODAY)).toEqual({ firstName: "firstName", lastName: "lastName" })
   })
 
   it("pide un teléfono o un correo", () => {
-    expect(kioskErrors(draft({ phone: " ", email: "" }))).toEqual({ phone: "contact" })
+    expect(kioskErrors(draft({ phone: " ", email: "" }), TODAY)).toEqual({ phone: "contact" })
   })
 
   it("el teléfono: 10 dígitos o 11–15 con el país", () => {
-    expect(kioskErrors(draft({ phone: "+1 305 555 0101" }))).toEqual({})
-    expect(kioskErrors(draft({ phone: "+44 20 7946 0958" }))).toEqual({})
-    expect(kioskErrors(draft({ phone: "555-0101" }))).toEqual({ phone: "phone" })
-    expect(kioskErrors(draft({ phone: "1234567890123456" }))).toEqual({ phone: "phone" })
+    expect(kioskErrors(draft({ phone: "+1 305 555 0101" }), TODAY)).toEqual({})
+    expect(kioskErrors(draft({ phone: "+44 20 7946 0958" }), TODAY)).toEqual({})
+    expect(kioskErrors(draft({ phone: "555-0101" }), TODAY)).toEqual({ phone: "phone" })
+    expect(kioskErrors(draft({ phone: "1234567890123456" }), TODAY)).toEqual({ phone: "phone" })
   })
 
   it("el correo, con formato de correo", () => {
-    expect(kioskErrors(draft({ email: "ana@example" }))).toEqual({ email: "email" })
-    expect(kioskErrors(draft({ email: "ana@example..com" }))).toEqual({ email: "email" })
-    expect(kioskErrors(draft({ email: "ana@.example.com" }))).toEqual({ email: "email" })
-    expect(kioskErrors(draft({ email: "ana.perez+avisos@mail.example.com" }))).toEqual({})
+    expect(kioskErrors(draft({ email: "ana@example" }), TODAY)).toEqual({ email: "email" })
+    expect(kioskErrors(draft({ email: "ana@example..com" }), TODAY)).toEqual({ email: "email" })
+    expect(kioskErrors(draft({ email: "ana@.example.com" }), TODAY)).toEqual({ email: "email" })
+    expect(kioskErrors(draft({ email: "ana.perez+avisos@mail.example.com" }), TODAY)).toEqual({})
   })
 
   it("el teléfono sin letras, como en la API", () => {
-    expect(kioskErrors(draft({ phone: "305abc5550101" }))).toEqual({ phone: "phone" })
-    expect(kioskErrors(draft({ phone: "305.555.0101" }))).toEqual({})
+    expect(kioskErrors(draft({ phone: "305abc5550101" }), TODAY)).toEqual({ phone: "phone" })
+    expect(kioskErrors(draft({ phone: "305.555.0101" }), TODAY)).toEqual({})
   })
 
   it("los mismos largos máximos que la API", () => {
-    expect(kioskErrors(draft({ firstName: "a".repeat(80), lastName: "b".repeat(80) }))).toEqual({})
-    expect(kioskErrors(draft({ firstName: "a".repeat(81), lastName: "b".repeat(81) }))).toEqual({ firstName: "firstName", lastName: "lastName" })
+    expect(kioskErrors(draft({ firstName: "a".repeat(80), lastName: "b".repeat(80) }), TODAY)).toEqual({})
+    expect(kioskErrors(draft({ firstName: "a".repeat(81), lastName: "b".repeat(81) }), TODAY)).toEqual({ firstName: "firstName", lastName: "lastName" })
     // Diez dígitos, pero más de 30 caracteres.
-    expect(kioskErrors(draft({ phone: `305${" -".repeat(14)}5550101` }))).toEqual({ phone: "phone" })
-    expect(kioskErrors(draft({ email: `${"a".repeat(190)}@example.com` }))).toEqual({ email: "email" })
+    expect(kioskErrors(draft({ phone: `305${" -".repeat(14)}5550101` }), TODAY)).toEqual({ phone: "phone" })
+    expect(kioskErrors(draft({ email: `${"a".repeat(190)}@example.com` }), TODAY)).toEqual({ email: "email" })
   })
 })
 
@@ -178,7 +182,7 @@ describe("sourceLabel", () => {
 
 describe("kioskBody", () => {
   it("omite lo vacío y recorta espacios", () => {
-    expect(kioskBody({ ...EMPTY_DRAFT, firstName: " Ana ", lastName: "Pérez ", email: " ana@example.com ", emailConsent: true, emailConsentText: "Acepto correos", smsConsent: true, smsConsentText: "Acepto SMS" })).toEqual({
+    expect(kioskBody({ ...EMPTY_DRAFT, firstName: " Ana ", lastName: "Pérez ", email: " ana@example.com ", emailConsent: true, emailConsentText: "Acepto correos", smsConsent: true, smsConsentText: "Acepto SMS" }, TODAY)).toEqual({
       firstName: "Ana",
       lastName: "Pérez",
       email: "ana@example.com",
@@ -189,13 +193,13 @@ describe("kioskBody", () => {
 
   it("cada casilla marcada lleva el texto que se vio; sin marcar, ninguno", () => {
     const d = { ...EMPTY_DRAFT, firstName: "Ana", lastName: "Pérez", phone: "3055550101", email: "ana@example.com" }
-    expect(kioskBody(withConsent(d, "sms", true, "Acepto SMS"))).toEqual({
+    expect(kioskBody(withConsent(d, "sms", true, "Acepto SMS"), TODAY)).toEqual({
       firstName: "Ana", lastName: "Pérez", phone: "3055550101", smsConsent: true, smsConsentText: "Acepto SMS", email: "ana@example.com", emailConsent: false,
     })
   })
 
   it("lleva cada casilla con su dato, la fecha y el origen", () => {
-    expect(kioskBody({ ...EMPTY_DRAFT, firstName: "Ana", lastName: "Pérez", phone: "3055550101", smsConsent: false, birthDate: "1985-04-12", source: "Google" })).toEqual({
+    expect(kioskBody({ ...EMPTY_DRAFT, firstName: "Ana", lastName: "Pérez", phone: "3055550101", smsConsent: false, birthDay: "12", birthMonth: "4", birthYear: "1985", source: "Google" }, TODAY)).toEqual({
       firstName: "Ana",
       lastName: "Pérez",
       phone: "3055550101",
@@ -204,4 +208,51 @@ describe("kioskBody", () => {
       source: "Google",
     })
   })
+})
+
+describe("formatPhone", () => {
+  it.each([
+    ["3", "3"], ["305", "305"], ["3055", "(305) 5"], ["305555", "(305) 555"],
+    ["3055550101", "(305) 555-0101"], ["13055550101", "(305) 555-0101"],
+    ["(305) 555-0101", "(305) 555-0101"],
+  ])("%s → %s", (raw, out) => expect(formatPhone(raw)).toBe(out))
+  it("no toca un número internacional", () => {
+    expect(formatPhone("+52 55 1234 5678")).toBe("+52 55 1234 5678")
+    expect(formatPhone("52551234567")).toBe("52551234567")
+  })
+  it("lo que devuelve sigue pasando la validación", () => {
+    expect(kioskErrors({ ...OK, phone: formatPhone("3055550101") }, TODAY).phone).toBeUndefined()
+  })
+})
+
+describe("birthDateOf", () => {
+  const at = (birthDay: string, birthMonth: string, birthYear: string) => birthDateOf({ birthDay, birthMonth, birthYear }, "2026-12-16")
+  it("vacía es válida y no se manda", () => expect(at("", "", "")).toBe(""))
+  it("completa da aaaa-mm-dd", () => expect(at("5", "4", "1985")).toBe("1985-04-05"))
+  it("a medias, imposible o futura no vale", () => {
+    expect(at("5", "", "1985")).toBeNull()
+    expect(at("31", "2", "1990")).toBeNull()
+    expect(at("17", "12", "2026")).toBeNull()
+    expect(at("5", "4", "85")).toBeNull()
+    expect(at("5", "4", "0198")).toBeNull()
+  })
+  it("hoy vale", () => expect(at("16", "12", "2026")).toBe("2026-12-16"))
+})
+
+describe("validación por pantalla", () => {
+  it("cada pantalla solo ve sus campos", () => {
+    const d = { ...EMPTY_DRAFT, birthDay: "31", birthMonth: "2", birthYear: "1990" }
+    expect(Object.keys(kioskStepErrors("name", d, TODAY))).toEqual(["firstName", "lastName"])
+    expect(Object.keys(kioskStepErrors("contact", d, TODAY))).toEqual(["phone"])
+    expect(kioskStepErrors("extras", d, TODAY)).toEqual({ birthDate: "birthDate" })
+  })
+  it("stepOfErrors da la primera pantalla con error", () => {
+    expect(stepOfErrors({ email: "email", birthDate: "birthDate" })).toBe("contact")
+    expect(stepOfErrors({})).toBeNull()
+  })
+})
+
+it("kioskBody manda la fecha solo si es completa", () => {
+  expect(kioskBody({ ...OK, birthDay: "5", birthMonth: "4", birthYear: "1985" }, TODAY).birthDate).toBe("1985-04-05")
+  expect(kioskBody(OK, TODAY)).not.toHaveProperty("birthDate")
 })

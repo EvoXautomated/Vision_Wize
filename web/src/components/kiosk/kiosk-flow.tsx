@@ -1,42 +1,49 @@
 "use client"
 
 import { keepPreviousData, useMutation, useQuery } from "@tanstack/react-query"
-import { ShieldAlertIcon, WifiOffIcon } from "lucide-react"
 import { useRouter } from "next/navigation"
-import { useRef, useState } from "react"
+import { useEffect, useRef, useState } from "react"
 import { Segmented } from "@/components/appearance"
 import { BrandWordmark } from "@/components/brand"
 import { AlertDialog, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "@/components/ui/alert-dialog"
 import { Button } from "@/components/ui/button"
-import { I18nProvider, LOCALE_NAME, LOCALES, type Locale, useT } from "@/i18n"
+import { countdown, press } from "@/components/ui/motion"
+import { I18nScope, LOCALE_NAME, LOCALES, type Locale, useT } from "@/i18n"
 import { MESSAGES } from "@/i18n/dict"
 import { api, ApiError } from "@/lib/api"
-import { EMPTY_DRAFT, type KioskDraft, type KioskErrors, kioskBody, kioskErrors, kioskFailure, withConsent, withoutConsents } from "@/lib/kiosk"
+import { localYmd } from "@/lib/format"
+import { EMPTY_DRAFT, FORM_STEPS, type KioskDraft, type KioskErrors, type KioskFormStep, kioskBody, kioskErrors, kioskFailure, kioskStepErrors, STEP_FIELDS, stepOfErrors, withConsent, withoutConsents } from "@/lib/kiosk"
 import type { KioskConfig } from "@/lib/types"
-import { useIdleReset } from "@/lib/use-idle-reset"
-import { type KioskActions, KioskContext, type KioskState, type KioskStatus, useKioskFlow } from "./kiosk-context"
-import { KioskConsent } from "./kiosk-consent"
-import { KioskDetails } from "./kiosk-details"
-import { KioskDone } from "./kiosk-done"
-import { bigButton } from "./kiosk-parts"
-import { KioskWelcome } from "./kiosk-welcome"
+import { IDLE, useIdleReset } from "@/lib/use-idle-reset"
+import { useKeyboardInset } from "@/lib/use-keyboard-inset"
+import { cn } from "@/lib/utils"
+import { type KioskActions, KioskContext, type KioskState, type KioskStatus, type KioskStep, useKioskFlow } from "./kiosk-context"
+import { bigButton, gutter } from "./kiosk-parts"
+import { KioskStatusScreen } from "./kiosk-status"
+import { KioskSteps } from "./kiosk-steps"
 
 type Core = Omit<KioskState, "saving" | "saveError">
 
-const INITIAL: Core = { step: "welcome", locale: "es", draft: EMPTY_DRAFT, errors: {}, name: "" }
+const INITIAL: Core = { step: "welcome", dir: "forward", locale: "es", draft: EMPTY_DRAFT, errors: {}, thanks: null, large: false }
 
-/** Orden en que se enfoca el primer error. */
-const FIELDS = ["firstName", "lastName", "phone", "email"] as const
+const isFormStep = (step: KioskStep): step is KioskFormStep => step in STEP_FIELDS
+
+/** El control que se enfoca por cada error: la fecha, por el día. */
+const controlOf = (field: keyof KioskErrors) => (field === "birthDate" ? "birthDay" : field)
 
 const untrusted = (e: unknown) => e instanceof ApiError && e.status === 403 && e.body.code === "device_not_trusted"
 
 /**
  * Estado del registro de un cliente en el iPad. Los textos de dentro salen en el idioma
- * que eligió el cliente (un `I18nProvider` propio), sin tocar el de la app del equipo.
+ * que eligió el cliente (un `I18nScope` propio), sin tocar el de la app del equipo. Cambiar de
+ * idioma no remonta nada: la pantalla, su foco y su transición siguen.
  */
 function KioskFlowProvider({ children }: { children: React.ReactNode }) {
   const [core, setCore] = useState<Core>(INITIAL)
-  const form = useRef<HTMLFormElement>(null)
+  const stage = useRef<HTMLDivElement>(null)
+  const scroller = useRef<HTMLDivElement>(null)
+  const keyboard = useKeyboardInset()
+  const [bar, setBar] = useState(0)
   const { locale } = core
 
   const config = useQuery({
@@ -53,7 +60,8 @@ function KioskFlowProvider({ children }: { children: React.ReactNode }) {
   /** Cada reinicio abre una vuelta nueva: la respuesta de un envío de la vuelta anterior se ignora. */
   const round = useRef(0)
   const save = useMutation({
-    mutationFn: (d: KioskDraft) => api<{ ok: true }>("/kiosk/registrations", "POST", kioskBody(d), { locale }),
+    // La fecha de hoy, la del momento de enviar.
+    mutationFn: (d: KioskDraft) => api<{ ok: true }>("/kiosk/registrations", "POST", kioskBody(d, localYmd()), { locale }),
     // Los datos del cliente no se quedan en la caché de mutaciones.
     gcTime: 0,
     onSettled: () => {
@@ -76,6 +84,35 @@ function KioskFlowProvider({ children }: { children: React.ReactNode }) {
     setCore(INITIAL)
   }
 
+  const submit = () => {
+    if (sending.current || syncing) return
+    sending.current = true
+    const mine = round.current
+    save.mutate(core.draft, {
+      // Lo escrito no se queda en pantalla: solo el nombre para dar las gracias.
+      onSuccess: (_, d) => {
+        if (mine === round.current) setCore((s) => ({ ...s, step: "done", dir: "forward", draft: EMPTY_DRAFT, errors: {}, thanks: { name: d.firstName.trim(), locale: s.locale } }))
+      },
+      onError: (e) => {
+        if (mine !== round.current) return
+        const f = kioskFailure(e)
+        // Algún dato no vale: se vuelve a su pantalla (o a la del contacto, si aquí parecía bien) con el mensaje.
+        if (f.kind === "details") {
+          setCore((s) => {
+            const today = localYmd()
+            const step = stepOfErrors(kioskErrors(s.draft, today)) ?? "contact"
+            return { ...s, step, dir: "back", errors: kioskStepErrors(step, s.draft, today) }
+          })
+        }
+        // El texto legal cambió: el nuevo a la vista y las casillas sin marcar.
+        if (f.kind === "consent") {
+          setCore((s) => ({ ...s, draft: withoutConsents(s.draft) }))
+          void config.refetch()
+        }
+      },
+    })
+  }
+
   const actions: KioskActions = {
     setLocale: (l: Locale) => {
       if (sending.current) return
@@ -83,7 +120,10 @@ function KioskFlowProvider({ children }: { children: React.ReactNode }) {
       // Lo aceptado fue el texto del otro idioma: las casillas se vuelven a marcar leyendo el nuevo.
       setCore((s) => (s.locale === l ? s : { ...s, locale: l, draft: withoutConsents(s.draft) }))
     },
-    start: () => setCore((s) => ({ ...s, step: "details" })),
+    start: (l: Locale) => {
+      save.reset()
+      setCore((s) => ({ ...s, locale: l, draft: s.locale === l ? s.draft : withoutConsents(s.draft), step: "name", dir: "forward", errors: {} }))
+    },
     update: (key, value) =>
       setCore((s) => {
         let draft: KioskDraft = { ...s.draft, [key]: value }
@@ -94,123 +134,180 @@ function KioskFlowProvider({ children }: { children: React.ReactNode }) {
         if (!draft.phone.trim()) draft = withConsent(draft, "sms", false, undefined)
         if (!draft.email.trim()) draft = withConsent(draft, "email", false, undefined)
         // Los errores se van según se corrigen; no aparecen nuevos (ni cambian) mientras se escribe.
-        const now = kioskErrors(draft)
+        const now = kioskErrors(draft, localYmd())
         const errors: KioskErrors = Object.fromEntries(Object.entries(s.errors).filter(([k, v]) => now[k as keyof KioskErrors] === v))
         return { ...s, draft, errors }
       }),
     next: () => {
-      const errors = kioskErrors(core.draft)
-      const first = FIELDS.find((f) => errors[f])
-      setCore((s) => ({ ...s, errors, step: first ? s.step : "consent" }))
-      if (first) form.current?.querySelector<HTMLElement>(`[name="${first}"]`)?.focus()
-      else {
-        save.reset()
-        // El texto legal que se va a leer, recién pedido: la pantalla puede llevar horas abierta.
-        void config.refetch()
+      const { step, draft } = core
+      if (!isFormStep(step)) return
+      const errors = kioskStepErrors(step, draft, localYmd())
+      const first = STEP_FIELDS[step].find((f) => errors[f])
+      if (first) {
+        setCore((s) => ({ ...s, errors }))
+        stage.current?.querySelector<HTMLElement>(`[name="${controlOf(first)}"]`)?.focus()
+        return
       }
+      if (step === "extras") return submit()
+      save.reset()
+      const to = FORM_STEPS[FORM_STEPS.indexOf(step) + 1]
+      setCore((s) => ({ ...s, step: to, dir: "forward", errors: {} }))
+      // El texto legal que se va a leer, recién pedido: la pantalla puede llevar horas abierta.
+      if (to === "extras") void config.refetch()
     },
     back: () => {
       if (sending.current) return
+      const i = isFormStep(core.step) ? FORM_STEPS.indexOf(core.step) : 0
+      if (i === 0) return reset()
       save.reset()
-      setCore((s) => ({ ...s, step: "details" }))
+      setCore((s) => ({ ...s, step: FORM_STEPS[i - 1], dir: "back", errors: {} }))
     },
-    submit: () => {
-      if (sending.current || syncing) return
-      sending.current = true
-      const mine = round.current
-      save.mutate(core.draft, {
-        // Lo escrito no se queda en pantalla: solo el nombre para dar las gracias.
-        onSuccess: (_, d) => {
-          if (mine === round.current) setCore((s) => ({ ...s, step: "done", draft: EMPTY_DRAFT, name: d.firstName.trim() }))
-        },
-        onError: (e) => {
-          if (mine !== round.current) return
-          const f = kioskFailure(e)
-          // Algo de «Sus datos» no vale: se vuelve allí con el mensaje.
-          if (f.kind === "details") setCore((s) => ({ ...s, step: "details" }))
-          // El texto legal cambió: el nuevo a la vista y las casillas sin marcar.
-          if (f.kind === "consent") {
-            setCore((s) => ({ ...s, draft: withoutConsents(s.draft) }))
-            void config.refetch()
-          }
-        },
-      })
-    },
+    toggleLarge: () => setCore((s) => ({ ...s, large: !s.large })),
     reset,
     retry: () => void config.refetch(),
   }
 
-  const idle = useIdleReset(core.step === "details" || core.step === "consent", reset)
+  const idle = useIdleReset(isFormStep(core.step), reset)
+
+  // «Aa»: todo lo medido en rem crece a la vez. Solo para este cliente: se quita en `reset` y al salir.
+  useEffect(() => {
+    if (!core.large) return
+    const root = document.documentElement
+    root.style.fontSize = "125%"
+    return () => {
+      root.style.removeProperty("font-size")
+    }
+  }, [core.large])
 
   return (
     <KioskContext
       value={{
         state: { ...core, saving: save.isPending, saveError },
         actions,
-        meta: { status, syncing, config: config.data, form, idle },
+        meta: { status, syncing, config: config.data, stage, scroller, idle, dock: { keyboard, bar, setBar } },
       }}
     >
-      <I18nProvider key={locale} initialLocale={locale}>
+      <I18nScope locale={locale} onLocaleChange={actions.setLocale}>
         {/* El idioma del cliente, no el de <html> (el de la app del equipo). */}
         <div lang={locale} className="contents">{children}</div>
-      </I18nProvider>
+      </I18nScope>
     </KioskContext>
   )
 }
 
-/** Cabecera: la marca y el idioma del cliente. */
+/**
+ * Cabecera: la marca y, a la derecha, el idioma (solo en las tres pantallas) y «Aa»
+ * (en la bienvenida y las pantallas). Mientras carga no se pinta: la marca va al
+ * centro (`KioskFlow.Status`). Con el teclado abierto se aparta (se funde y deja
+ * su sitio al formulario, que solo tiene media pantalla).
+ */
 function KioskHeader() {
-  const { state, actions } = useKioskFlow()
+  const { state, actions, meta: { dock, status } } = useKioskFlow()
   const t = useT().kiosk
+  if (status === "loading") return null
+  const ready = status === "ready"
+  const hidden = dock.keyboard > 0
   return (
-    <header className="flex items-center justify-between gap-6">
-      <BrandWordmark className="w-44" />
-      {/* En «Gracias» no se cambia de idioma (reiniciaría la cuenta); mientras se guarda, tampoco. */}
-      {state.step !== "done" && (
-        <fieldset disabled={state.saving} className="w-64 disabled:opacity-50">
-          <Segmented
-            label={t.language}
-            value={state.locale}
-            onChange={actions.setLocale}
-            options={LOCALES.map((l) => ({ value: l, label: LOCALE_NAME[l] }))}
-            className="[&>button]:h-12 [&>button]:text-base"
-          />
-        </fieldset>
+    <header
+      inert={hidden}
+      aria-hidden={hidden || undefined}
+      className={cn(gutter, "flex min-h-12 shrink-0 flex-wrap items-center justify-between gap-x-4 gap-y-3 transition-opacity duration-quick ease-move", hidden && "h-0 min-h-0 overflow-hidden opacity-0")}
+    >
+      <BrandWordmark className="w-36 shrink-0 sm:w-44" />
+      {ready && state.step !== "done" && (
+        // En un teléfono, con la letra grande, bajan a una segunda línea.
+        <div className="ml-auto flex items-center gap-3">
+          {/* Mientras se guarda no se cambia de idioma. */}
+          {isFormStep(state.step) && (
+            <fieldset disabled={state.saving} className="disabled:opacity-50">
+              <Segmented
+                label={t.language}
+                value={state.locale}
+                onChange={actions.setLocale}
+                options={LOCALES.map((l) => ({ value: l, label: LOCALE_NAME[l] }))}
+                className="[&>button]:h-12 [&>button]:px-4 [&>button]:text-lg"
+              />
+            </fieldset>
+          )}
+          <TextSize />
+        </div>
       )}
     </header>
   )
 }
 
-/** Lo que se ve si no se puede atender: iPad sin autorizar o sin conexión. Mientras carga, nada. */
-function KioskStatusMessage() {
-  const { meta, actions } = useKioskFlow()
+/** «Aa»: letra más grande para este cliente. Pulsado, en el oliva de la marca. */
+function TextSize() {
+  const { state, actions } = useKioskFlow()
   const t = useT().kiosk
-  if (meta.status !== "untrusted" && meta.status !== "offline") return null
-  const Icon = meta.status === "untrusted" ? ShieldAlertIcon : WifiOffIcon
   return (
-    <section role="alert" className="flex max-w-xl flex-col items-center gap-6 text-center">
-      <Icon aria-hidden className="size-14 text-muted-foreground" />
-      <p className="text-2xl font-medium text-balance">{meta.status === "untrusted" ? t.untrusted : t.offline}</p>
-      {meta.status === "offline" && (
-        <Button variant="outline" size="lg" className={bigButton} onClick={actions.retry}>{t.retry}</Button>
+    <Button
+      variant="outline"
+      size="lg"
+      aria-pressed={state.large}
+      aria-label={t.textSize}
+      className={cn(
+        "h-14 w-16 gap-0 rounded-control font-semibold",
+        "aria-pressed:border-primary aria-pressed:bg-primary aria-pressed:text-primary-foreground aria-pressed:hover:bg-primary/90",
+        press,
       )}
-    </section>
+      onClick={actions.toggleLarge}
+    >
+      <span aria-hidden className="text-lg leading-none">A</span>
+      <span aria-hidden className="text-2xl leading-none">a</span>
+    </Button>
   )
 }
 
-/** «¿Sigue ahí?»: tras un minuto quieto, 15 segundos para seguir antes de borrar la pantalla. */
+/**
+ * Lo que se desplaza: la pantalla, los avisos y «Personal». Deja libre por abajo
+ * el alto del teclado y el de la barra de acciones acoplada, para que lo último se
+ * pueda subir por encima y el campo enfocado se centre en lo que queda a la vista.
+ */
+function KioskBody({ children }: { children: React.ReactNode }) {
+  const { meta: { dock, scroller } } = useKioskFlow()
+  const covered = dock.keyboard + dock.bar
+  return (
+    <div
+      ref={scroller}
+      className={cn(gutter, "flex min-h-0 flex-1 flex-col items-center overflow-x-hidden overflow-y-auto overscroll-contain scrollbar-none")}
+      style={{ paddingBottom: `calc(${covered}px + max(1rem, env(safe-area-inset-bottom)))`, scrollPaddingBottom: covered + 16, scrollPaddingTop: 16 }}
+    >
+      {children}
+    </div>
+  )
+}
+
+/** Lo que dura el anillo de «¿Sigue ahí?»: los segundos de gracia. */
+const GRACE_S = IDLE.graceMs / 1000
+
+/**
+ * «¿Sigue ahí?»: tras un minuto quieto, 15 segundos para seguir antes de borrar la
+ * pantalla. El número va dentro de un anillo que se vacía en ese tiempo. Lo que se
+ * lee en voz alta es el aviso tal como apareció, una vez; la cuenta no se anuncia.
+ */
 function KioskIdleWarning() {
   const { state, meta: { idle } } = useKioskFlow()
   const t = useT().kiosk.idle
   return (
     <AlertDialog open={idle.warning} onOpenChange={(open) => { if (!open) idle.stay() }}>
-      <AlertDialogContent lang={state.locale} className="gap-6 p-8 data-[size=default]:max-w-md data-[size=default]:sm:max-w-md">
+      <AlertDialogContent lang={state.locale} className="kiosk gap-6 p-8 data-[size=default]:max-w-md data-[size=default]:sm:max-w-md">
         <AlertDialogHeader className="place-items-center text-center sm:group-data-[size=default]/alert-dialog-content:place-items-center sm:group-data-[size=default]/alert-dialog-content:text-center">
-          <AlertDialogTitle className="text-2xl font-semibold">{t.title}</AlertDialogTitle>
-          <AlertDialogDescription className="text-lg tabular-nums">{t.body(idle.secondsLeft)}</AlertDialogDescription>
+          <span aria-hidden className="relative mb-2 grid size-24 place-items-center">
+            <svg viewBox="0 0 48 48" className="absolute inset-0 size-full -rotate-90">
+              <circle cx="24" cy="24" r="21" fill="none" strokeWidth="3" className="stroke-muted" />
+              <circle cx="24" cy="24" r="21" fill="none" strokeWidth="3" strokeLinecap="round" pathLength={1} className={cn("stroke-primary", countdown)} style={{ animationDuration: `${IDLE.graceMs}ms` }} />
+            </svg>
+            <span className="text-step tabular-nums">{idle.secondsLeft}</span>
+          </span>
+          <AlertDialogTitle className="text-step">{t.title}</AlertDialogTitle>
+          <AlertDialogDescription className="text-kiosk text-muted-foreground">
+            <span aria-hidden className="tabular-nums">{t.body(idle.secondsLeft)}</span>
+            <span className="sr-only">{t.body(GRACE_S)}</span>
+          </AlertDialogDescription>
         </AlertDialogHeader>
         <AlertDialogFooter className="-mx-8 -mb-8 justify-center p-6 sm:justify-center">
-          <Button size="lg" className={bigButton} onClick={idle.stay}>{t.stay}</Button>
+          <Button size="lg" className={cn(bigButton, press)} onClick={idle.stay}>{t.stay}</Button>
         </AlertDialogFooter>
       </AlertDialogContent>
     </AlertDialog>
@@ -219,33 +316,36 @@ function KioskIdleWarning() {
 
 /** «Personal»: lleva al PIN. Va dentro del flujo, así que sale en el idioma del cliente. */
 function KioskStaff() {
+  const { meta } = useKioskFlow()
   const t = useT().kiosk
   const router = useRouter()
+  // Mientras carga, solo la marca.
+  if (meta.status === "loading") return null
   return (
-    <footer className="flex justify-end">
-      <Button variant="ghost" size="lg" className="text-muted-foreground" onClick={() => router.push("/login")}>{t.staff}</Button>
+    <footer className="flex w-full shrink-0 justify-end pt-4">
+      <Button variant="ghost" size="lg" className="h-12 text-lg text-muted-foreground" onClick={() => router.push("/login")}>{t.staff}</Button>
     </footer>
   )
 }
 
 /**
- * El registro del cliente en tres pantallas. Cada paso se pinta solo cuando le toca:
+ * El registro del cliente: bienvenida, tres pantallas cortas y «Gracias».
  *
  * <KioskFlow>
  *   <KioskFlow.Header />
- *   <KioskFlow.Status />
- *   <KioskFlow.Welcome /> <KioskFlow.Details /> <KioskFlow.Consent /> <KioskFlow.Done />
+ *   <KioskFlow.Body>
+ *     <KioskFlow.Steps />
+ *     <KioskFlow.Status />
+ *     <KioskFlow.Staff />
+ *   </KioskFlow.Body>
  *   <KioskFlow.IdleWarning />
- *   <KioskFlow.Staff />
  * </KioskFlow>
  */
 export const KioskFlow = Object.assign(KioskFlowProvider, {
   Header: KioskHeader,
-  Status: KioskStatusMessage,
-  Welcome: KioskWelcome,
-  Details: KioskDetails,
-  Consent: KioskConsent,
-  Done: KioskDone,
+  Body: KioskBody,
+  Steps: KioskSteps,
+  Status: KioskStatusScreen,
   IdleWarning: KioskIdleWarning,
   Staff: KioskStaff,
 })
