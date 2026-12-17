@@ -20,7 +20,8 @@ export default function RegistroPage() {
 
   return (
     // Fija a la pantalla: el teclado en pantalla no empuja la página; lo que se desplaza es `KioskFlow.Body`.
-    <main className="fixed inset-0 flex flex-col gap-4 overflow-hidden pt-[max(1.5rem,env(safe-area-inset-top))]">
+    // `kiosk`: los colores del registro, con su texto a 7:1 (theme.css).
+    <main className="kiosk fixed inset-0 flex flex-col gap-4 overflow-hidden pt-[max(1.5rem,env(safe-area-inset-top))]">
       <KioskFlow>
         <KioskFlow.Header />
         <KioskFlow.Body>

@@ -1,29 +1,30 @@
 "use client"
 
 import { keepPreviousData, useMutation, useQuery } from "@tanstack/react-query"
-import { ShieldAlertIcon, WifiOffIcon } from "lucide-react"
 import { useRouter } from "next/navigation"
-import { useRef, useState } from "react"
+import { useEffect, useRef, useState } from "react"
 import { Segmented } from "@/components/appearance"
 import { BrandWordmark } from "@/components/brand"
 import { AlertDialog, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "@/components/ui/alert-dialog"
 import { Button } from "@/components/ui/button"
+import { countdown, press } from "@/components/ui/motion"
 import { I18nScope, LOCALE_NAME, LOCALES, type Locale, useT } from "@/i18n"
 import { MESSAGES } from "@/i18n/dict"
 import { api, ApiError } from "@/lib/api"
 import { localYmd } from "@/lib/format"
 import { EMPTY_DRAFT, type KioskDraft, type KioskErrors, type KioskFormStep, kioskBody, kioskErrors, kioskFailure, kioskStepErrors, STEP_FIELDS, stepOfErrors, withConsent, withoutConsents } from "@/lib/kiosk"
 import type { KioskConfig } from "@/lib/types"
-import { useIdleReset } from "@/lib/use-idle-reset"
+import { IDLE, useIdleReset } from "@/lib/use-idle-reset"
 import { useKeyboardInset } from "@/lib/use-keyboard-inset"
 import { cn } from "@/lib/utils"
 import { type KioskActions, KioskContext, type KioskState, type KioskStatus, type KioskStep, useKioskFlow } from "./kiosk-context"
 import { bigButton, gutter } from "./kiosk-parts"
+import { KioskStatusScreen } from "./kiosk-status"
 import { KioskSteps } from "./kiosk-steps"
 
 type Core = Omit<KioskState, "saving" | "saveError">
 
-const INITIAL: Core = { step: "welcome", dir: "forward", locale: "es", draft: EMPTY_DRAFT, errors: {}, name: "", large: false }
+const INITIAL: Core = { step: "welcome", dir: "forward", locale: "es", draft: EMPTY_DRAFT, errors: {}, thanks: null, large: false }
 
 /** Las pantallas con campos, en orden. */
 const FORM_STEPS = Object.keys(STEP_FIELDS) as KioskFormStep[]
@@ -82,7 +83,8 @@ function KioskFlowProvider({ children }: { children: React.ReactNode }) {
   const reset = () => {
     round.current += 1
     save.reset()
-    setCore(INITIAL)
+    // La «Gracias» que se va sigue mostrando su nombre hasta desaparecer; `start` lo borra.
+    setCore((s) => ({ ...INITIAL, thanks: s.thanks }))
   }
 
   const submit = () => {
@@ -92,7 +94,7 @@ function KioskFlowProvider({ children }: { children: React.ReactNode }) {
     save.mutate(core.draft, {
       // Lo escrito no se queda en pantalla: solo el nombre para dar las gracias.
       onSuccess: (_, d) => {
-        if (mine === round.current) setCore((s) => ({ ...s, step: "done", dir: "forward", draft: EMPTY_DRAFT, errors: {}, name: d.firstName.trim() }))
+        if (mine === round.current) setCore((s) => ({ ...s, step: "done", dir: "forward", draft: EMPTY_DRAFT, errors: {}, thanks: { name: d.firstName.trim(), locale: s.locale } }))
       },
       onError: (e) => {
         if (mine !== round.current) return
@@ -123,7 +125,7 @@ function KioskFlowProvider({ children }: { children: React.ReactNode }) {
     },
     start: (l: Locale) => {
       save.reset()
-      setCore((s) => ({ ...s, locale: l, draft: s.locale === l ? s.draft : withoutConsents(s.draft), step: "name", dir: "forward", errors: {} }))
+      setCore((s) => ({ ...s, locale: l, draft: s.locale === l ? s.draft : withoutConsents(s.draft), step: "name", dir: "forward", errors: {}, thanks: null }))
     },
     update: (key, value) =>
       setCore((s) => {
@@ -170,6 +172,16 @@ function KioskFlowProvider({ children }: { children: React.ReactNode }) {
 
   const idle = useIdleReset(isFormStep(core.step), reset)
 
+  // «Aa»: todo lo medido en rem crece a la vez. Solo para este cliente: se quita en `reset` y al salir.
+  useEffect(() => {
+    if (!core.large) return
+    const root = document.documentElement
+    root.style.fontSize = "125%"
+    return () => {
+      root.style.removeProperty("font-size")
+    }
+  }, [core.large])
+
   return (
     <KioskContext
       value={{
@@ -187,33 +199,66 @@ function KioskFlowProvider({ children }: { children: React.ReactNode }) {
 }
 
 /**
- * Cabecera: la marca y el idioma del cliente. Con el teclado abierto se aparta
- * (se funde y deja su sitio al formulario, que solo tiene media pantalla).
+ * Cabecera: la marca y, a la derecha, el idioma (solo en las tres pantallas) y «Aa»
+ * (en la bienvenida y las pantallas). Mientras carga no se pinta: la marca va al
+ * centro (`KioskFlow.Status`). Con el teclado abierto se aparta (se funde y deja
+ * su sitio al formulario, que solo tiene media pantalla).
  */
 function KioskHeader() {
-  const { state, actions, meta: { dock } } = useKioskFlow()
+  const { state, actions, meta: { dock, status } } = useKioskFlow()
   const t = useT().kiosk
+  if (status === "loading") return null
+  const ready = status === "ready"
   const hidden = dock.keyboard > 0
   return (
     <header
       inert={hidden}
       aria-hidden={hidden || undefined}
-      className={cn(gutter, "flex shrink-0 items-center justify-between gap-6 transition-opacity duration-quick ease-move", hidden && "h-0 overflow-hidden opacity-0")}
+      className={cn(gutter, "flex min-h-12 shrink-0 flex-wrap items-center justify-between gap-x-4 gap-y-3 transition-opacity duration-quick ease-move", hidden && "h-0 min-h-0 overflow-hidden opacity-0")}
     >
-      <BrandWordmark className="w-44" />
-      {/* En «Gracias» no se cambia de idioma (reiniciaría la cuenta); mientras se guarda, tampoco. */}
-      {state.step !== "done" && (
-        <fieldset disabled={state.saving} className="w-64 disabled:opacity-50">
-          <Segmented
-            label={t.language}
-            value={state.locale}
-            onChange={actions.setLocale}
-            options={LOCALES.map((l) => ({ value: l, label: LOCALE_NAME[l] }))}
-            className="[&>button]:h-12 [&>button]:text-base"
-          />
-        </fieldset>
+      <BrandWordmark className="w-36 shrink-0 sm:w-44" />
+      {ready && state.step !== "done" && (
+        // En un teléfono, con la letra grande, bajan a una segunda línea.
+        <div className="ml-auto flex items-center gap-3">
+          {/* Mientras se guarda no se cambia de idioma. */}
+          {isFormStep(state.step) && (
+            <fieldset disabled={state.saving} className="disabled:opacity-50">
+              <Segmented
+                label={t.language}
+                value={state.locale}
+                onChange={actions.setLocale}
+                options={LOCALES.map((l) => ({ value: l, label: LOCALE_NAME[l] }))}
+                className="[&>button]:h-12 [&>button]:px-4 [&>button]:text-lg"
+              />
+            </fieldset>
+          )}
+          <TextSize />
+        </div>
       )}
     </header>
+  )
+}
+
+/** «Aa»: letra más grande para este cliente. Pulsado, en el oliva de la marca. */
+function TextSize() {
+  const { state, actions } = useKioskFlow()
+  const t = useT().kiosk
+  return (
+    <Button
+      variant="outline"
+      size="lg"
+      aria-pressed={state.large}
+      aria-label={t.textSize}
+      className={cn(
+        "h-14 w-16 gap-0 rounded-control font-semibold",
+        "aria-pressed:border-primary aria-pressed:bg-primary aria-pressed:text-primary-foreground aria-pressed:hover:bg-primary/90",
+        press,
+      )}
+      onClick={actions.toggleLarge}
+    >
+      <span aria-hidden className="text-lg leading-none">A</span>
+      <span aria-hidden className="text-2xl leading-none">a</span>
+    </Button>
   )
 }
 
@@ -236,36 +281,36 @@ function KioskBody({ children }: { children: React.ReactNode }) {
   )
 }
 
-/** Lo que se ve si no se puede atender: iPad sin autorizar o sin conexión. Mientras carga, nada. */
-function KioskStatusMessage() {
-  const { meta, actions } = useKioskFlow()
-  const t = useT().kiosk
-  if (meta.status !== "untrusted" && meta.status !== "offline") return null
-  const Icon = meta.status === "untrusted" ? ShieldAlertIcon : WifiOffIcon
-  return (
-    <section role="alert" className="my-auto flex max-w-xl flex-col items-center gap-6 text-center">
-      <Icon aria-hidden className="size-14 text-muted-foreground" />
-      <p className="text-2xl font-medium text-balance">{meta.status === "untrusted" ? t.untrusted : t.offline}</p>
-      {meta.status === "offline" && (
-        <Button variant="outline" size="lg" className={bigButton} onClick={actions.retry}>{t.retry}</Button>
-      )}
-    </section>
-  )
-}
+/** Lo que dura el anillo de «¿Sigue ahí?»: los segundos de gracia. */
+const GRACE_S = IDLE.graceMs / 1000
 
-/** «¿Sigue ahí?»: tras un minuto quieto, 15 segundos para seguir antes de borrar la pantalla. */
+/**
+ * «¿Sigue ahí?»: tras un minuto quieto, 15 segundos para seguir antes de borrar la
+ * pantalla. El número va dentro de un anillo que se vacía en ese tiempo. Lo que se
+ * lee en voz alta es el aviso tal como apareció, una vez; la cuenta no se anuncia.
+ */
 function KioskIdleWarning() {
   const { state, meta: { idle } } = useKioskFlow()
   const t = useT().kiosk.idle
   return (
     <AlertDialog open={idle.warning} onOpenChange={(open) => { if (!open) idle.stay() }}>
-      <AlertDialogContent lang={state.locale} className="gap-6 p-8 data-[size=default]:max-w-md data-[size=default]:sm:max-w-md">
+      <AlertDialogContent lang={state.locale} className="kiosk gap-6 p-8 data-[size=default]:max-w-md data-[size=default]:sm:max-w-md">
         <AlertDialogHeader className="place-items-center text-center sm:group-data-[size=default]/alert-dialog-content:place-items-center sm:group-data-[size=default]/alert-dialog-content:text-center">
-          <AlertDialogTitle className="text-2xl font-semibold">{t.title}</AlertDialogTitle>
-          <AlertDialogDescription className="text-lg tabular-nums">{t.body(idle.secondsLeft)}</AlertDialogDescription>
+          <span aria-hidden className="relative mb-2 grid size-24 place-items-center">
+            <svg viewBox="0 0 48 48" className="absolute inset-0 size-full -rotate-90">
+              <circle cx="24" cy="24" r="21" fill="none" strokeWidth="3" className="stroke-muted" />
+              <circle cx="24" cy="24" r="21" fill="none" strokeWidth="3" strokeLinecap="round" pathLength={1} className={cn("stroke-primary", countdown)} style={{ animationDuration: `${IDLE.graceMs}ms` }} />
+            </svg>
+            <span className="text-step tabular-nums">{idle.secondsLeft}</span>
+          </span>
+          <AlertDialogTitle className="text-step">{t.title}</AlertDialogTitle>
+          <AlertDialogDescription className="text-kiosk text-muted-foreground">
+            <span aria-hidden className="tabular-nums">{t.body(idle.secondsLeft)}</span>
+            <span className="sr-only">{t.body(GRACE_S)}</span>
+          </AlertDialogDescription>
         </AlertDialogHeader>
         <AlertDialogFooter className="-mx-8 -mb-8 justify-center p-6 sm:justify-center">
-          <Button size="lg" className={bigButton} onClick={idle.stay}>{t.stay}</Button>
+          <Button size="lg" className={cn(bigButton, press)} onClick={idle.stay}>{t.stay}</Button>
         </AlertDialogFooter>
       </AlertDialogContent>
     </AlertDialog>
@@ -274,11 +319,14 @@ function KioskIdleWarning() {
 
 /** «Personal»: lleva al PIN. Va dentro del flujo, así que sale en el idioma del cliente. */
 function KioskStaff() {
+  const { meta } = useKioskFlow()
   const t = useT().kiosk
   const router = useRouter()
+  // Mientras carga, solo la marca.
+  if (meta.status === "loading") return null
   return (
     <footer className="flex w-full shrink-0 justify-end pt-4">
-      <Button variant="ghost" size="lg" className="text-muted-foreground" onClick={() => router.push("/login")}>{t.staff}</Button>
+      <Button variant="ghost" size="lg" className="h-12 text-lg text-muted-foreground" onClick={() => router.push("/login")}>{t.staff}</Button>
     </footer>
   )
 }
@@ -300,7 +348,7 @@ export const KioskFlow = Object.assign(KioskFlowProvider, {
   Header: KioskHeader,
   Body: KioskBody,
   Steps: KioskSteps,
-  Status: KioskStatusMessage,
+  Status: KioskStatusScreen,
   IdleWarning: KioskIdleWarning,
   Staff: KioskStaff,
 })

@@ -164,7 +164,7 @@ test("sin dispositivo autorizado el registro no carga", async ({ browser }) => {
   await context.addInitScript(() => localStorage.setItem("optica.kiosk", "1"))
   const page = await context.newPage()
   await page.goto("/registro")
-  await expect(page.getByRole("alert").filter({ hasText: "Este iPad no está autorizado. Avise al personal." })).toBeVisible()
+  await expect(page.getByRole("heading", { name: "Este iPad no está autorizado" })).toBeVisible()
   await expect(page.getByRole("button", { name: "Continuar en español" })).toHaveCount(0)
   await expect(page.getByRole("textbox")).toHaveCount(0)
   await context.close()
@@ -268,4 +268,62 @@ test("si el envío falla en «Un par de cosas más», el mensaje aparece sin mov
   await page.getByRole("button", { name: "Terminar registro" }).click()
   await expect(card.getByRole("alert").filter({ hasText: /\S/ })).toBeVisible()
   expect(await card.boundingBox()).toEqual(before)
+})
+
+test("«Aa» agranda la letra y el siguiente cliente la encuentra normal", async ({ page }) => {
+  await enterKiosk(page)
+  const size = () => page.evaluate(() => getComputedStyle(document.documentElement).fontSize)
+  expect(await size()).toBe("16px")
+  await page.getByRole("button", { name: "Letra más grande" }).click()
+  expect(await size()).toBe("20px")
+  await page.getByRole("button", { name: "Continue in English" }).click()
+  await expect(page.getByRole("heading", { name: "What’s your name?" })).toBeVisible()
+  await page.getByRole("button", { name: "Start over" }).click()
+  await expect(page.getByRole("button", { name: "Continuar en español" })).toBeVisible()
+  expect(await size()).toBe("16px")
+  await page.getByRole("button", { name: "Continuar en español" }).click()
+  await expect(page.getByRole("heading", { name: "¿Cómo se llama?" })).toBeVisible()
+})
+
+test("con «reducir movimiento» el registro completo funciona", async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: "reduce" })
+  await enterKiosk(page)
+  const who = someone()
+  await fillForm(page, who)
+  await page.getByRole("button", { name: "Terminar registro" }).click()
+  await expect(page.getByRole("heading", { name: `Gracias, ${who.firstName}.` })).toBeVisible()
+})
+
+test("el texto atenuado del registro llega a 7:1", async ({ page }) => {
+  await enterKiosk(page)
+  const ratio = await page.evaluate(() => {
+    const rgb = (css: string) => {
+      const c = document.createElement("canvas").getContext("2d")!
+      c.fillStyle = css; c.fillRect(0, 0, 1, 1)
+      return [...c.getImageData(0, 0, 1, 1).data].slice(0, 3).map((v) => { const s = v / 255; return s <= 0.03928 ? s / 12.92 : ((s + 0.055) / 1.055) ** 2.4 })
+    }
+    const lum = (css: string) => { const [r, g, b] = rgb(css); return 0.2126 * r + 0.7152 * g + 0.0722 * b }
+    const el = [...document.querySelectorAll("main *")].find((e) => e.textContent === "Regístrese en un minuto")!
+    const a = lum(getComputedStyle(el).color), b = lum(getComputedStyle(document.body).backgroundColor)
+    return (Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05)
+  })
+  expect(ratio).toBeGreaterThanOrEqual(7)
+})
+
+test("la «Gracias» que sale sigue con su nombre y su idioma mientras se funde", async ({ page }) => {
+  await page.clock.install()
+  await enterKiosk(page)
+  await page.getByRole("button", { name: "Continue in English" }).click()
+  await page.getByLabel("First name", { exact: true }).fill("Lucía")
+  await page.getByLabel("Last name", { exact: true }).fill("Prueba")
+  await page.getByRole("button", { name: "Continue" }).click()
+  await page.getByLabel("Mobile phone").fill("3055550101")
+  await page.getByRole("button", { name: "Continue" }).click()
+  await page.route("**/kiosk/registrations", (route) => route.fulfill({ status: 201, contentType: "application/json", body: JSON.stringify({ ok: true }) }))
+  await page.getByRole("button", { name: "Finish sign-up" }).click()
+  await expect(page.getByRole("heading", { name: "Thank you, Lucía." })).toBeVisible()
+  // A los 8 s vuelve sola a la bienvenida; con el reloj parado, la que sale se queda a la vista.
+  await page.clock.runFor(8_000)
+  await expect(page.getByRole("button", { name: "Continuar en español" })).toBeVisible()
+  await expect(page.locator("[inert] h1")).toHaveText("Thank you, Lucía.")
 })

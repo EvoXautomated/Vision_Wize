@@ -70,8 +70,14 @@ export const es = {
     body: (n: number) => `La pantalla se borrará en ${n} ${n === 1 ? "segundo" : "segundos"}.`,
     stay: "Seguir aquí",
   },
-  untrusted: "Este iPad no está autorizado. Avise al personal.",
-  offline: "No hay conexión. Avise al personal.",
+  untrusted: {
+    title: "Este iPad no está autorizado",
+    body: "Avise al personal para que lo autorice.",
+  },
+  offline: {
+    title: "No hay conexión",
+    body: "Avise al personal. Lo que escribió no se ha enviado.",
+  },
   retry: "Reintentar",
 }
 
@@ -143,7 +149,13 @@ export const en: typeof es = {
     body: (n) => `The screen will clear in ${n} ${n === 1 ? "second" : "seconds"}.`,
     stay: "I’m still here",
   },
-  untrusted: "This iPad isn’t authorized. Please ask the staff.",
-  offline: "No connection. Please ask the staff.",
+  untrusted: {
+    title: "This iPad isn’t authorized",
+    body: "Please ask the staff to authorize it.",
+  },
+  offline: {
+    title: "No connection",
+    body: "Please ask the staff. What you entered wasn’t sent.",
+  },
   retry: "Try again",
 }

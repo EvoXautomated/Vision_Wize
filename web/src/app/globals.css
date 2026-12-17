@@ -155,6 +155,18 @@
   from { stroke-dashoffset: 1; }
   to { stroke-dashoffset: 0; }
 }
+@keyframes motion-settle {
+  from { opacity: 0; transform: scale(1.08); }
+  to { opacity: 1; transform: scale(1); }
+}
+@keyframes motion-drain {
+  from { transform: scaleX(1); }
+  to { transform: scaleX(0); }
+}
+@keyframes motion-countdown {
+  from { stroke-dashoffset: 0; }
+  to { stroke-dashoffset: 1; }
+}
 
 .motion-focus-in {
   animation: motion-focus var(--dur-slow) var(--ease-enter) both;
@@ -178,6 +190,18 @@
   stroke-dasharray: 1;
   animation: motion-draw var(--dur-slow) var(--ease-move) both;
 }
+.motion-settle {
+  animation: motion-settle var(--dur-slow) var(--ease-enter) both;
+}
+/* Las dos cuentas atrás (8 s en «Gracias», 15 s en «¿Sigue ahí?»): la duración la pone quien cuenta. */
+.motion-drain {
+  transform-origin: left;
+  animation: motion-drain 8s linear both;
+}
+.motion-countdown {
+  stroke-dasharray: 1;
+  animation: motion-countdown 15s linear both;
+}
 
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after {
@@ -186,10 +210,26 @@
     transition-property: opacity, color, background-color, border-color, box-shadow, outline-color !important;
   }
   /* El enfoque y las pantallas del escenario pasan a ser un fundido corto. */
-  .motion-focus-in, .motion-stage-in, .motion-stage-out {
+  .motion-focus-in, .motion-stage-in, .motion-stage-out, .motion-settle {
     animation: motion-fade var(--dur-quick) both !important;
   }
   .motion-stage-out { animation-direction: reverse !important; }
+  /* Las cuentas atrás se quedan quietas: el número y el tiempo siguen contando. */
+  .motion-drain, .motion-countdown { animation: none !important; }
+}
+
+/*
+ * El aro de «lente» (bienvenida): borde dorado, luz radial interpolada en
+ * OKLCH y un grano del 2 % (ruido SVG en data:) para que el degradado no haga
+ * bandas. Los valores, en `.kiosk` (theme.css).
+ */
+@utility lens {
+  border-radius: 9999px;
+  border: 1px solid var(--lens-edge);
+  background-image:
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='3' stitchTiles='stitch'/%3E%3CfeColorMatrix values='1 0 0 0 0 1 0 0 0 0 1 0 0 0 0 0 0 0 0 1'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)' opacity='.02'/%3E%3C/svg%3E"),
+    var(--lens-light);
+  box-shadow: var(--lens-shadow);
 }
 
 @layer utilities {
