@@ -4,10 +4,32 @@ import "./globals.css"
 import { DEFAULT_LOCALE, isLocale, LOCALE_COOKIE } from "@/i18n/dict"
 import { Providers } from "./providers"
 
+// Pantallas de arranque del iPad (las genera `npm run splash`). La consulta lleva
+// el tamaño en puntos (la mitad de los píxeles), el factor 2 y la orientación.
+const SPLASH_SIZES = [
+  [1536, 2048],
+  [1620, 2160],
+  [1640, 2360],
+  [1668, 2388],
+  [2048, 2732],
+] as const
+
+const startupImage = SPLASH_SIZES.flatMap(([w, h]) =>
+  (
+    [
+      ["portrait", w, h],
+      ["landscape", h, w],
+    ] as const
+  ).map(([orientation, pw, ph]) => ({
+    url: `/splash/splash-${pw}x${ph}.png`,
+    media: `(device-width: ${w / 2}px) and (device-height: ${h / 2}px) and (-webkit-device-pixel-ratio: 2) and (orientation: ${orientation})`,
+  })),
+)
+
 export const metadata: Metadata = {
   title: "Vision Wize · Clientes",
   description: "Clientes, visitas y agenda de la óptica",
-  appleWebApp: { capable: true, title: "Vision Wize", statusBarStyle: "default" },
+  appleWebApp: { capable: true, title: "Vision Wize", statusBarStyle: "default", startupImage },
   icons: { icon: "/icon.png", apple: "/apple-touch-icon.png" },
 }
 

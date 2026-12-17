@@ -242,3 +242,14 @@
   }
   .tabular-nums { font-variant-numeric: tabular-nums; }
 }
+
+/* Quiosco instalado: sin selección, sin menú al mantener pulsado y sin rebote. */
+.kiosk {
+  -webkit-touch-callout: none;
+  overscroll-behavior: none;
+  user-select: none;
+}
+.kiosk input,
+.kiosk textarea {
+  user-select: text;
+}
