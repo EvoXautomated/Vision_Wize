@@ -4,7 +4,7 @@ import { useQuery } from "@tanstack/react-query"
 import { DownloadIcon, ListChecksIcon, PlusIcon, SearchIcon, UsersIcon } from "lucide-react"
 import Link from "next/link"
 import { usePathname, useRouter, useSearchParams } from "next/navigation"
-import { useCallback, useEffect, useState } from "react"
+import { useCallback, useEffect, useRef, useState } from "react"
 import { toast } from "sonner"
 import { NewClientDialog } from "@/components/client-form"
 import { Avatar, nameInitials } from "@/components/avatar"
@@ -51,12 +51,19 @@ export default function ClientsPage() {
     router.replace(qs ? `${pathname}?${qs}` : pathname, { scroll: false })
   }, [search, pathname, router])
 
+  const pendingSearch = useRef<ReturnType<typeof setTimeout>>(undefined)
   useEffect(() => {
     const value = q.trim()
     if (value === urlQ) return
-    const timer = setTimeout(() => setParams({ q: value, pagina: "" }), 250)
-    return () => clearTimeout(timer)
+    pendingSearch.current = setTimeout(() => setParams({ q: value, pagina: "" }), 250)
+    return () => clearTimeout(pendingSearch.current)
   }, [q, urlQ, setParams])
+  // Abrir una ficha justo después de escribir: la búsqueda que iba a pasar a la URL se
+  // cancela, o su `replace` llegaría después y devolvería a la lista.
+  const open = (id: string) => {
+    clearTimeout(pendingSearch.current)
+    router.push(`/clientes/${id}`)
+  }
   // Cambiar un filtro vuelve a la primera página.
   const filter = (key: string) => (value: string) => setParams({ [key]: value, pagina: "" })
   const goTo = (n: number) => setParams({ pagina: n ? String(n + 1) : "" })
@@ -170,7 +177,7 @@ export default function ClientsPage() {
           </thead>
           <tbody className="divide-y">
             {list.data?.items.map((c) => (
-              <tr key={c.id} className="cursor-pointer transition-colors duration-instant hover:bg-muted/40 active:bg-muted/60" onPointerDown={() => prefetch.client(c.id)} onClick={() => router.push(`/clientes/${c.id}`)}>
+              <tr key={c.id} className="cursor-pointer transition-colors duration-instant hover:bg-muted/40 active:bg-muted/60" onPointerDown={() => prefetch.client(c.id)} onClick={() => open(c.id)}>
                 <td className="p-3">
                   <div className="flex items-center gap-3">
                     <Avatar soft initials={nameInitials(c.fullName)} className="size-9" />
