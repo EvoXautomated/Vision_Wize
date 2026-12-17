@@ -12,10 +12,18 @@ const client = async (key: string, data: Body) => {
   id[key] = (await owner.post('/clients', { firstName: key, lastName: 'Campaña', ...data }).expect(201)).body.id;
 };
 const preview = async (segment: Body, channel = 'sms') => (await owner.post('/campaigns/preview', { channel, segment }).expect(200)).body;
-/** El envío sigue en segundo plano: espera a que no quede nada en cola. */
+/**
+ * El envío sigue en segundo plano: espera a que no quede nada en cola ni a medio enviar.
+ * `flush` reserva cada mensaje marcándolo «sent» antes de entregarlo, y solo al terminar
+ * le pone el texto definitivo y el resultado (aquí, el aviso de modo prueba): entre medias
+ * ya no está en cola, pero aún no lleva ni proveedor ni aviso.
+ */
 const drained = async (campaignId: string) => {
   for (let i = 0; i < 100; i++) {
-    if (!(await api.prisma.message.count({ where: { campaignId, status: 'queued' } }))) return;
+    const pending = await api.prisma.message.count({
+      where: { campaignId, OR: [{ status: 'queued' }, { status: 'sent', providerId: null, error: null }] },
+    });
+    if (!pending) return;
     await new Promise((r) => setTimeout(r, 50));
   }
   throw new Error('La campaña no terminó de enviarse');
