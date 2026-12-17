@@ -1,6 +1,7 @@
 "use client"
 
 import { keepPreviousData, useMutation, useQuery } from "@tanstack/react-query"
+import { MoonIcon, SunIcon } from "lucide-react"
 import { useRouter } from "next/navigation"
 import { useEffect, useRef, useState } from "react"
 import { Segmented } from "@/components/appearance"
@@ -12,7 +13,7 @@ import { I18nScope, LOCALE_NAME, LOCALES, type Locale, useT } from "@/i18n"
 import { MESSAGES } from "@/i18n/dict"
 import { api, ApiError } from "@/lib/api"
 import { localYmd } from "@/lib/format"
-import { EMPTY_DRAFT, FORM_STEPS, type KioskDraft, type KioskErrors, type KioskFormStep, kioskBody, kioskErrors, kioskFailure, kioskStepErrors, STEP_FIELDS, stepOfErrors, withConsent, withoutConsents } from "@/lib/kiosk"
+import { EMPTY_DRAFT, FORM_STEPS, type KioskDraft, type KioskErrors, type KioskFormStep, kioskBody, kioskErrors, kioskFailure, kioskStepErrors, kioskThemeStore, STEP_FIELDS, stepOfErrors, useKioskTheme, withConsent, withoutConsents } from "@/lib/kiosk"
 import type { KioskConfig } from "@/lib/types"
 import { IDLE, useIdleReset } from "@/lib/use-idle-reset"
 import { useKeyboardInset } from "@/lib/use-keyboard-inset"
@@ -197,8 +198,8 @@ function KioskFlowProvider({ children }: { children: React.ReactNode }) {
 }
 
 /**
- * Cabecera: la marca y, a la derecha, el idioma (solo en las tres pantallas) y «Aa»
- * (en la bienvenida y las pantallas). Mientras carga no se pinta: la marca va al
+ * Cabecera: la marca y, a la derecha, el idioma (solo en las tres pantallas), claro u
+ * oscuro y «Aa» (en la bienvenida y las pantallas). Mientras carga no se pinta: la marca va al
  * centro (`KioskFlow.Status`). Con el teclado abierto se aparta (se funde y deja
  * su sitio al formulario, que solo tiene media pantalla; `-mb-4` devuelve la separación de `main`).
  */
@@ -231,10 +232,34 @@ function KioskHeader() {
               />
             </fieldset>
           )}
+          <ThemeToggle />
           <TextSize />
         </div>
       )}
     </header>
+  )
+}
+
+/**
+ * Claro u oscuro: la apariencia del registro en este iPad. Enseña a qué cambia (la luna
+ * en claro, el sol en oscuro) y se queda puesta para los siguientes clientes.
+ */
+function ThemeToggle() {
+  const t = useT().kiosk
+  const theme = useKioskTheme()
+  const dark = theme === "dark"
+  const Icon = dark ? SunIcon : MoonIcon
+  return (
+    <Button
+      variant="outline"
+      size="lg"
+      aria-pressed={dark}
+      aria-label={t.darkMode}
+      className={cn("h-14 w-16 rounded-control", press)}
+      onClick={() => kioskThemeStore.set(dark ? "light" : "dark")}
+    >
+      <Icon aria-hidden className="size-6" />
+    </Button>
   )
 }
 

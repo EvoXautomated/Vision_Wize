@@ -3,6 +3,7 @@ export const es = {
   backToSignup: "Volver al registro",
   language: "Idioma",
   textSize: "Letra más grande",
+  darkMode: "Modo oscuro",
   /** Nombre accesible de la barra de progreso. */
   step: (n: number, of: number) => `Paso ${n} de ${of}`,
   welcome: {
@@ -86,6 +87,7 @@ export const en: typeof es = {
   backToSignup: "Back to sign-up",
   language: "Language",
   textSize: "Larger text",
+  darkMode: "Dark mode",
   step: (n, of) => `Step ${n} of ${of}`,
   welcome: {
     greeting: "Welcome",

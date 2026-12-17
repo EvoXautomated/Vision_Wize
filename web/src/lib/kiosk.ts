@@ -39,6 +39,50 @@ const subscribe = (onChange: () => void) => {
  */
 export const useKiosk = (): boolean | undefined => useSyncExternalStore<boolean | undefined>(subscribe, kioskStore.get, () => undefined)
 
+export type KioskTheme = "light" | "dark"
+
+const KIOSK_THEME_KEY = "optica.kiosk.theme"
+const themeListeners = new Set<() => void>()
+
+/**
+ * La apariencia del registro, propia de este iPad y aparte de la de la app del equipo
+ * (`optica.theme`): clara mientras nadie la cambie, sea cual sea el modo del dispositivo
+ * o la preferencia de quien activó el modo registro. Se guarda: la elige la tienda para
+ * su sala, no cada cliente.
+ */
+export const kioskThemeStore = {
+  get: (): KioskTheme => {
+    if (typeof window === "undefined") return "light"
+    try {
+      return localStorage.getItem(KIOSK_THEME_KEY) === "dark" ? "dark" : "light"
+    } catch {
+      return "light"
+    }
+  },
+  set: (theme: KioskTheme) => {
+    try {
+      localStorage.setItem(KIOSK_THEME_KEY, theme)
+    } catch {}
+    // `storage` solo avisa a las otras pestañas: a esta, aquí.
+    themeListeners.forEach((notify) => notify())
+  },
+}
+
+const subscribeTheme = (onChange: () => void) => {
+  const handler = (e: StorageEvent) => {
+    if (e.key === KIOSK_THEME_KEY || e.key === null) onChange()
+  }
+  themeListeners.add(onChange)
+  window.addEventListener("storage", handler)
+  return () => {
+    themeListeners.delete(onChange)
+    window.removeEventListener("storage", handler)
+  }
+}
+
+/** La apariencia del registro. En el servidor y al hidratar, clara. */
+export const useKioskTheme = (): KioskTheme => useSyncExternalStore<KioskTheme>(subscribeTheme, kioskThemeStore.get, () => "light")
+
 /** Pantallas con campos, en orden. */
 export type KioskFormStep = "name" | "contact" | "extras"
 

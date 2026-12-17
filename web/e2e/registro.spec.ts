@@ -170,10 +170,26 @@ test("sin dispositivo autorizado el registro no carga", async ({ browser }) => {
   await context.close()
 })
 
-test("el registro se ve en claro aunque el dispositivo esté en oscuro", async ({ page }) => {
+test("el registro se ve en claro aunque el dispositivo esté en oscuro, hasta que se elige el modo oscuro", async ({ page }) => {
   await page.emulateMedia({ colorScheme: "dark" })
   await enterKiosk(page)
-  await expect(page.locator("html")).not.toHaveClass(/dark/)
+  const html = page.locator("html")
+  await expect(html).not.toHaveClass(/dark/)
+  const toggle = page.getByRole("button", { name: "Modo oscuro" })
+  await expect(toggle).toHaveAttribute("aria-pressed", "false")
+  await toggle.click()
+  await expect(html).toHaveClass(/dark/)
+  await expect(toggle).toHaveAttribute("aria-pressed", "true")
+  // Es de este iPad, no del cliente: sigue en las pantallas, tras recargar, y no toca el tema de la app del equipo.
+  await page.getByRole("button", { name: "Continuar en español" }).click()
+  await expect(page.getByRole("heading", { name: "¿Cómo se llama?", level: 1 })).toBeVisible()
+  await expect(html).toHaveClass(/dark/)
+  await page.reload()
+  await expect(page.getByRole("button", { name: "Continuar en español" })).toBeVisible()
+  await expect(html).toHaveClass(/dark/)
+  expect(await page.evaluate(() => localStorage.getItem("optica.theme"))).not.toBe("dark")
+  await page.getByRole("button", { name: "Modo oscuro" }).click()
+  await expect(html).not.toHaveClass(/dark/)
 })
 
 test("el teléfono toma formato al escribir y la fecha a medias no deja terminar", async ({ page }) => {
