@@ -188,6 +188,9 @@ test("el teléfono toma formato al escribir y la fecha a medias no deja terminar
   await page.getByRole("textbox", { name: "Día" }).fill("31")
   await page.getByRole("button", { name: "Terminar registro" }).click()
   await expect(page.getByText("Fecha no válida")).toBeVisible()
+  // El mes y el año también llevan el error como descripción, no solo el día.
+  await expect(page.getByRole("combobox", { name: "Mes" })).toHaveAccessibleDescription("Fecha no válida")
+  await expect(page.getByRole("textbox", { name: "Año" })).toHaveAccessibleDescription("Fecha no válida")
   await expect(page.getByRole("heading", { name: "Un par de cosas más" })).toBeVisible()
   // Lo escrito sigue ahí y no salió nada.
   await expect(page.getByRole("textbox", { name: "Día" })).toHaveValue("31")
@@ -288,6 +291,8 @@ test("si la API rechaza el registro, vuelve a la pantalla del contacto con el me
   await page.getByRole("button", { name: "Terminar registro" }).click()
   await expect(page.getByRole("heading", { name: "¿Cómo le avisamos?" })).toBeVisible()
   await expect(page.getByRole("alert").filter({ hasText: "Teléfono no válido" })).toBeVisible()
+  // El título, que recibe el foco al volver, lleva el mensaje: así se lee en voz alta.
+  await expect(page.getByRole("heading", { name: "¿Cómo le avisamos?" })).toHaveAccessibleDescription("Teléfono no válido")
 })
 
 test("al empezar en inglés el foco llega al título de la primera pantalla", async ({ page }) => {
@@ -373,6 +378,24 @@ test("con «reducir movimiento» el registro completo funciona", async ({ page }
   await fillForm(page, who)
   await page.getByRole("button", { name: "Terminar registro" }).click()
   await expect(page.getByRole("heading", { name: `Gracias, ${who.firstName}.` })).toBeVisible()
+})
+
+test("con el contraste alto del sistema, el texto atenuado del registro se oscurece", async ({ page }) => {
+  await enterKiosk(page)
+  const color = () => page.evaluate(() => getComputedStyle([...document.querySelectorAll("main *")].find((e) => e.textContent === "Regístrese en un minuto")!).color)
+  const normal = await color()
+  await page.emulateMedia({ contrast: "more" })
+  expect(await color()).not.toBe(normal)
+})
+
+test("con «reducir movimiento» los botones no encogen al pulsar", async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: "reduce" })
+  await enterKiosk(page)
+  const start = page.getByRole("button", { name: "Continuar en español" })
+  await start.hover()
+  await page.mouse.down()
+  expect(await start.evaluate((el) => getComputedStyle(el).scale + getComputedStyle(el).transform)).not.toMatch(/0\.97/)
+  await page.mouse.up()
 })
 
 test("el texto atenuado del registro llega a 7:1", async ({ page }) => {

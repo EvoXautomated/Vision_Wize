@@ -24,16 +24,22 @@ export function StepForm({ children }: { children: React.ReactNode }) {
   return <div className="flex w-full justify-center">{children}</div>
 }
 
+/** El id del error de envío de la tarjeta: lo pone `StepCard` y lo lleva el mensaje de `StepActions`. */
+const SaveErrorIdContext = createContext<string | undefined>(undefined)
+
 /**
  * La tarjeta de una pantalla, con su título. El título recibe el foco al entrar
  * (`KioskSteps`) y, con el teclado abierto, se achica para dejar sitio a los campos.
+ * Si se volvió aquí con un error de envío, el título lo lleva como descripción: el
+ * mensaje ya está escrito al montarse y un `role="alert"` así no se anuncia solo.
  */
 export function StepCard({ title, className, children }: { title: string; className?: string; children: React.ReactNode }) {
-  const { meta: { dock } } = useKioskFlow()
+  const { state, meta: { dock } } = useKioskFlow()
+  const saveErrorId = useId()
   return (
     <section className={cn("grid w-full max-w-2xl gap-6 rounded-sheet bg-card p-5 text-card-foreground shadow-raised ring-1 ring-foreground/5 sm:p-9", className)}>
-      <h1 tabIndex={-1} className={cn("text-balance outline-none", dock.keyboard > 0 ? "text-xl font-semibold" : "text-step")}>{title}</h1>
-      {children}
+      <h1 tabIndex={-1} aria-describedby={state.saveError ? saveErrorId : undefined} className={cn("text-balance outline-none", dock.keyboard > 0 ? "text-xl font-semibold" : "text-step")}>{title}</h1>
+      <SaveErrorIdContext value={saveErrorId}>{children}</SaveErrorIdContext>
     </section>
   )
 }
@@ -133,7 +139,7 @@ export function StepActions({ children }: { children: React.ReactNode }) {
   const bar = use(StepBarContext)
   return (
     <>
-      <p role="alert" className="min-h-6 text-lg leading-6 text-destructive">{state.saveError}</p>
+      <p id={use(SaveErrorIdContext)} role="alert" className="min-h-6 text-lg leading-6 text-destructive">{state.saveError}</p>
       {bar && createPortal(children, bar)}
     </>
   )

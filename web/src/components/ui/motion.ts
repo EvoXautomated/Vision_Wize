@@ -5,8 +5,8 @@
  * --dur-slow son las dos cuentas atrás (`drain`, `countdown`) y el saludo alterno.
  */
 
-/** Respuesta al dedo: empieza al apoyar y se deshace al soltar o deslizar fuera. */
-export const press = "transition-transform duration-instant ease-enter active:scale-[0.97]"
+/** Respuesta al dedo: empieza al apoyar y se deshace al soltar o deslizar fuera. Con «reducir movimiento» no encoge. */
+export const press = "transition-transform duration-instant ease-enter active:scale-[0.97] motion-reduce:active:scale-100"
 
 /** El enfoque: de borroso (14px, opacidad 0.3) a nítido en --dur-slow. Solo bienvenida y «Gracias». */
 export const focusIn = "motion-focus-in"
@@ -32,5 +32,5 @@ export const drain = "motion-drain"
 /** Anillo SVG que se vacía (requiere pathLength={1}; 15 s, lineal). Con «reducir movimiento» se queda lleno. */
 export const countdown = "motion-countdown"
 
-/** Fundido lento entre dos textos que comparten sitio (el saludo alterno de la bienvenida): solo opacidad, 700 ms. */
-export const crossFade = "transition-opacity duration-700 ease-move"
+/** Fundido lento entre dos textos que comparten sitio (el saludo alterno de la bienvenida): solo opacidad, 700 ms (200 ms con «reducir movimiento»). */
+export const crossFade = "transition-opacity duration-700 ease-move motion-reduce:duration-quick"
