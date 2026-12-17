@@ -1,5 +1,5 @@
 import { expect, type Page, test } from "@playwright/test"
-import { enterKiosk, login, openClient, openSection, registerClient, stamp, TEAM, toast } from "./helpers"
+import { choose, enterKiosk, login,openClient, openSection, registerClient, stamp, TEAM, toast } from "./helpers"
 
 /*
  * Modo registro: el cliente se registra solo en el iPad. La API limita el
@@ -177,6 +177,8 @@ test("el registro se ve en claro aunque el dispositivo esté en oscuro", async (
 })
 
 test("el teléfono toma formato al escribir y la fecha a medias no deja terminar", async ({ page }) => {
+  let posts = 0
+  await page.route("**/kiosk/registrations", async (route) => { posts += 1; await route.continue() })
   await enterKiosk(page)
   const who = someone()
   await fillForm(page, who)
@@ -187,6 +189,85 @@ test("el teléfono toma formato al escribir y la fecha a medias no deja terminar
   await page.getByRole("button", { name: "Terminar registro" }).click()
   await expect(page.getByText("Fecha no válida")).toBeVisible()
   await expect(page.getByRole("heading", { name: "Un par de cosas más" })).toBeVisible()
+  // Lo escrito sigue ahí y no salió nada.
+  await expect(page.getByRole("textbox", { name: "Día" })).toHaveValue("31")
+  expect(posts).toBe(0)
+})
+
+test("corregir un dígito del prefijo deja el cursor donde estaba y no pierde nada", async ({ page }) => {
+  await enterKiosk(page)
+  await page.getByRole("button", { name: "Continuar en español" }).click()
+  await page.getByLabel("Nombre", { exact: true }).fill("Lucía")
+  await page.getByLabel("Apellidos", { exact: true }).fill("Prueba")
+  await page.getByRole("button", { name: "Continuar" }).click()
+  const phone = page.getByLabel("Teléfono móvil")
+  await phone.pressSequentially("3055550101")
+  await expect(phone).toHaveValue("(305) 555-0101")
+  // El cursor, detrás del último dígito del prefijo: «(305|) 555-0101».
+  await phone.evaluate((el: HTMLInputElement) => el.setSelectionRange(4, 4))
+  await phone.press("Backspace")
+  expect(await phone.evaluate((el: HTMLInputElement) => el.selectionStart)).toBe(3)
+  await phone.press("6")
+  await expect(phone).toHaveValue("(306) 555-0101")
+  // Al salir del campo, con su formato.
+  await phone.blur()
+  await expect(phone).toHaveValue("(306) 555-0101")
+})
+
+/** Espera a que acaben las entradas y salidas en curso (no las cuentas atrás ni lo que se repite). */
+const settle = (page: Page) => page.evaluate(() => Promise.all(document.getAnimations()
+  .filter((a) => Number(a.effect?.getComputedTiming().endTime) < 2_000)
+  .map((a) => a.finished.catch(() => undefined))))
+
+test("un doble toque en «Continuar» del contacto no se salta «Un par de cosas más»", async ({ page }) => {
+  let posts = 0
+  await page.route("**/kiosk/registrations", async (route) => { posts += 1; await route.continue() })
+  await enterKiosk(page)
+  await page.getByRole("button", { name: "Continuar en español" }).click()
+  await page.getByLabel("Nombre", { exact: true }).fill("Lucía")
+  await page.getByLabel("Apellidos", { exact: true }).fill(`Doble ${stamp()}`)
+  await page.getByRole("button", { name: "Continuar" }).click()
+  await expect(page.getByRole("heading", { name: "¿Cómo le avisamos?", level: 1 })).toBeVisible()
+  await page.getByLabel("Teléfono móvil").fill(`305${stamp()}`)
+  await page.getByRole("button", { name: "Continuar" }).dblclick()
+  await expect(page.getByRole("heading", { name: "Un par de cosas más", level: 1 })).toBeVisible()
+  await settle(page)
+  await expect(page.getByRole("heading", { name: "Un par de cosas más", level: 1 })).toBeVisible()
+  await expect(page.getByRole("checkbox", { name: "Quiero recibir mensajes de texto" })).toBeVisible()
+  expect(posts).toBe(0)
+  // Un toque, ya quieta la pantalla, sí cuenta.
+  await page.getByRole("button", { name: "Atrás" }).click()
+  await expect(page.getByRole("heading", { name: "¿Cómo le avisamos?", level: 1 })).toBeVisible()
+})
+
+test("un doble toque en «Atrás» del contacto no empieza de nuevo", async ({ page }) => {
+  await enterKiosk(page)
+  await page.getByRole("button", { name: "Continuar en español" }).click()
+  await page.getByLabel("Nombre", { exact: true }).fill("Lucía")
+  await page.getByLabel("Apellidos", { exact: true }).fill("Prueba")
+  await page.getByRole("button", { name: "Continuar" }).click()
+  await expect(page.getByRole("heading", { name: "¿Cómo le avisamos?", level: 1 })).toBeVisible()
+  await page.getByRole("button", { name: "Atrás" }).dblclick()
+  await expect(page.getByRole("heading", { name: "¿Cómo se llama?", level: 1 })).toBeVisible()
+  await settle(page)
+  await expect(page.getByRole("heading", { name: "¿Cómo se llama?", level: 1 })).toBeVisible()
+  await expect(page.getByLabel("Nombre", { exact: true })).toHaveValue("Lucía")
+  await expect(page.getByLabel("Apellidos", { exact: true })).toHaveValue("Prueba")
+})
+
+test("la lista de meses sale con la letra y el tamaño del registro", async ({ page }) => {
+  await enterKiosk(page)
+  await fillForm(page, someone())
+  await page.getByRole("combobox", { name: "Mes" }).click()
+  const list = page.getByRole("listbox")
+  await expect(list).toBeVisible()
+  // Fuera de <main>, pero con los colores y el idioma del registro.
+  expect(await list.evaluate((el) => [!!el.closest(".kiosk"), el.closest("[lang]")?.getAttribute("lang")])).toEqual([true, "es"])
+  // La lista termina de abrirse (entra con escala) antes de medir.
+  await settle(page)
+  const option = list.getByRole("option", { name: "Enero" })
+  expect(await option.evaluate((el) => parseFloat(getComputedStyle(el).fontSize))).toBeGreaterThanOrEqual(17)
+  expect((await option.boundingBox())!.height).toBeGreaterThanOrEqual(56)
 })
 
 test("un doble toque en «Terminar registro» envía una sola vez", async ({ page }) => {
@@ -330,15 +411,75 @@ test("la «Gracias» que sale sigue con su nombre y su idioma mientras se funde"
   await expect(page.locator("[inert] h1")).toHaveText("Thank you, Lucía.")
 })
 
+/**
+ * Nada visible de la pantalla se sale por los lados (`main` lo recortaría sin que
+ * la página se desplace) y lo que se desplaza no tiene nada en horizontal.
+ */
+async function expectFits(page: Page) {
+  await settle(page)
+  const { outside, scroll } = await page.evaluate(() => {
+    const main = document.querySelector("main")!
+    const all = [...main.querySelectorAll("*")]
+    const outside = all
+      .filter((el) => !el.closest("[inert]") && el.checkVisibility({ opacityProperty: true, visibilityProperty: true }))
+      .filter((el) => {
+        const r = el.getBoundingClientRect()
+        return r.width > 0 && r.height > 0 && (r.left < -0.5 || r.right > innerWidth + 0.5)
+      })
+      .map((el) => el.outerHTML.slice(0, 120))
+    const scroller = all.find((el) => getComputedStyle(el).overflowY === "auto")!
+    return { outside, scroll: scroller.scrollWidth - scroller.clientWidth }
+  })
+  expect(outside).toEqual([])
+  expect(scroll).toBe(0)
+}
+
+/** Una fecha entera, con el mes más largo, que se lee entera en su campo. */
+async function expectMonthFits(page: Page) {
+  await page.getByRole("textbox", { name: "Día" }).fill("15")
+  await page.getByRole("textbox", { name: "Año" }).fill("1990")
+  const month = page.getByRole("combobox", { name: "Mes" })
+  await choose(month, "Septiembre")
+  await expect(month).toHaveText("Septiembre")
+  expect(await month.locator('[data-slot="select-value"]').evaluate((el) => el.scrollWidth - el.clientWidth)).toBe(0)
+}
+
+/** Las cinco pantallas, de la bienvenida a «Gracias», comprobando en cada una que nada se sale. */
+async function walkFits(page: Page, { large = false } = {}) {
+  await page.route("**/kiosk/registrations", (route) => route.fulfill({ status: 201, contentType: "application/json", body: JSON.stringify({ ok: true }) }))
+  await enterKiosk(page)
+  const overflow = () => page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)
+  expect(await overflow()).toBe(0)
+  if (large) await page.getByRole("button", { name: "Letra más grande" }).click()
+  await expectFits(page)
+  await page.getByRole("button", { name: "Continuar en español" }).click()
+  await expect(page.getByRole("heading", { name: "¿Cómo se llama?" })).toBeVisible()
+  expect(await overflow()).toBe(0)
+  await expect(page.getByRole("button", { name: "Continuar" })).toBeInViewport()
+  await expectFits(page)
+  await page.getByLabel("Nombre", { exact: true }).fill("Lucía")
+  await page.getByLabel("Apellidos", { exact: true }).fill("Prueba")
+  await page.getByRole("button", { name: "Continuar" }).click()
+  await expect(page.getByRole("heading", { name: "¿Cómo le avisamos?" })).toBeVisible()
+  await expectFits(page)
+  await page.getByLabel("Teléfono móvil").fill("3055550101")
+  await page.getByRole("button", { name: "Continuar" }).click()
+  await expect(page.getByRole("heading", { name: "Un par de cosas más" })).toBeVisible()
+  await expectMonthFits(page)
+  await expectFits(page)
+  await page.getByRole("button", { name: "Terminar registro" }).click()
+  await expect(page.getByRole("heading", { name: "Gracias, Lucía." })).toBeVisible()
+  await expectFits(page)
+}
+
 for (const [width, height] of [[375, 812], [820, 1180], [1024, 768], [1180, 820], [1366, 1024], [1440, 900], [1920, 1080]] as const) {
   test(`el registro no desborda a ${width}×${height}`, async ({ page }) => {
     await page.setViewportSize({ width, height })
-    await enterKiosk(page)
-    const overflow = () => page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)
-    expect(await overflow()).toBe(0)
-    await page.getByRole("button", { name: "Continuar en español" }).click()
-    await expect(page.getByRole("heading", { name: "¿Cómo se llama?" })).toBeVisible()
-    expect(await overflow()).toBe(0)
-    await expect(page.getByRole("button", { name: "Continuar" })).toBeInViewport()
+    await walkFits(page)
   })
 }
+
+test("con «Aa» en un teléfono el mes se lee entero y nada se sale", async ({ page }) => {
+  await page.setViewportSize({ width: 375, height: 812 })
+  await walkFits(page, { large: true })
+})

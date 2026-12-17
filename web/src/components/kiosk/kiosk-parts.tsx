@@ -139,6 +139,44 @@ export function StepActions({ children }: { children: React.ReactNode }) {
   )
 }
 
+/** Un segundo toque así de seguido y en el mismo sitio es la otra mitad de un doble toque. */
+const DOUBLE_TAP_MS = 450
+const DOUBLE_TAP_PX = 24
+
+/**
+ * La barra no se mueve y sus botones cambian con la pantalla: la segunda mitad de un
+ * doble toque caería en el botón de la pantalla siguiente («Terminar registro», «Empezar
+ * de nuevo»). Se descarta el toque que llega antes de `DOUBLE_TAP_MS`, en el mismo sitio,
+ * sobre otro botón que el anterior y sin haber escrito nada entre medias. El teclado
+ * (`detail` 0) no pasa por aquí, y un toque sobre el mismo botón tampoco: el doble envío
+ * ya lo frena el flujo. Devuelve la limpieza.
+ */
+function guardDoubleTap(bar: HTMLElement) {
+  let last: { at: number; x: number; y: number; button: Element | null } | null = null
+  const onClick = (e: MouseEvent) => {
+    if (e.detail === 0) return
+    const button = e.target instanceof Element ? e.target.closest("button") : null
+    const ghost = last && button !== last.button && e.timeStamp - last.at < DOUBLE_TAP_MS && Math.hypot(e.clientX - last.x, e.clientY - last.y) < DOUBLE_TAP_PX
+    if (ghost) {
+      // En la captura: ni llega al botón ni envía el formulario.
+      e.preventDefault()
+      e.stopPropagation()
+      return
+    }
+    last = { at: e.timeStamp, x: e.clientX, y: e.clientY, button }
+  }
+  // Escribir entre dos toques los separa: ya no son un doble toque.
+  const forget = () => {
+    last = null
+  }
+  bar.addEventListener("click", onClick, true)
+  document.addEventListener("input", forget, true)
+  return () => {
+    bar.removeEventListener("click", onClick, true)
+    document.removeEventListener("input", forget, true)
+  }
+}
+
 /**
  * La barra de acciones acoplada: fija al pie y, con el teclado abierto, justo encima
  * de él, con fondo translúcido y una línea arriba. Lo de detrás se desplaza por debajo
@@ -152,8 +190,10 @@ export function StepBar({ ref }: { ref: (el: HTMLDivElement | null) => void }) {
   const measure = useCallback((el: HTMLDivElement) => {
     const observer = new ResizeObserver(([entry]) => setBar(Math.ceil(entry.borderBoxSize[0].blockSize)))
     observer.observe(el)
+    const unguard = guardDoubleTap(el)
     return () => {
       observer.disconnect()
+      unguard()
       setBar(0)
     }
   }, [setBar])

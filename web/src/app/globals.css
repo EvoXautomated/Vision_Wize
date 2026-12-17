@@ -253,3 +253,7 @@
 .kiosk textarea {
   user-select: text;
 }
+/* `main` es fijo y no se desplaza: el rebote de iOS es el de la raíz, y se quita allí. */
+html:has(.kiosk) {
+  overscroll-behavior: none;
+}

@@ -132,7 +132,8 @@ export const STEP_FIELDS = {
   extras: ["birthDate"],
 } as const satisfies Record<KioskFormStep, readonly (keyof KioskErrors)[]>
 
-const FORM_STEPS = Object.keys(STEP_FIELDS) as KioskFormStep[]
+/** Las pantallas con campos, en orden. */
+export const FORM_STEPS = Object.keys(STEP_FIELDS) as KioskFormStep[]
 
 /** Solo los errores de los campos de esa pantalla. */
 export function kioskStepErrors(step: KioskFormStep, d: KioskDraft, today: string): KioskErrors {

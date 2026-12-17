@@ -2,16 +2,17 @@
 
 import { ShieldCheckIcon } from "lucide-react"
 import { useId } from "react"
-import { SelectField } from "@/components/select-field"
 import { Button } from "@/components/ui/button"
 import { Checkbox } from "@/components/ui/checkbox"
+import { press } from "@/components/ui/motion"
 import { useT } from "@/i18n"
 import { sourceLabel } from "@/lib/kiosk"
 import { useBusyLabel } from "@/lib/use-busy-label"
 import { cn } from "@/lib/utils"
 import { BirthDateField } from "./birth-date-field"
 import { useKioskFlow } from "./kiosk-context"
-import { bigButton, bigField, StepActions, StepCard, StepField, StepForm, useStepField } from "./kiosk-parts"
+import { bigButton, StepActions, StepCard, StepField, StepForm, useStepField } from "./kiosk-parts"
+import { KioskSelect } from "./kiosk-select"
 
 /** Pantalla 3: lo opcional (fecha y cómo nos conoció) y las dos casillas con su texto legal. */
 export function KioskExtras() {
@@ -53,8 +54,8 @@ export function KioskExtras() {
           {c.privacy}
         </p>
         <StepActions>
-          <Button type="button" variant="ghost" size="lg" className={bigButton} disabled={busy} onClick={back}>{d.back}</Button>
-          <Button type="submit" size="lg" className={cn(bigButton, "sm:min-w-56")} disabled={busy || syncing} aria-busy={saving || undefined}>
+          <Button type="button" variant="ghost" size="lg" className={cn(bigButton, press)} disabled={busy} onClick={back}>{d.back}</Button>
+          <Button type="submit" size="lg" className={cn(bigButton, "sm:min-w-56", press)} disabled={busy || syncing} aria-busy={saving || undefined}>
             {busy ? c.saving : c.submit}
           </Button>
         </StepActions>
@@ -67,7 +68,7 @@ export function KioskExtras() {
 function SourceSelect({ options }: { options: { value: string; label: string }[] }) {
   const { state: { draft }, actions: { update } } = useKioskFlow()
   const field = useStepField()
-  return <SelectField id={field.id} name="source" className={bigField} value={draft.source} onValueChange={(v) => update("source", v)} options={options} />
+  return <KioskSelect id={field.id} name="source" value={draft.source} onValueChange={(v) => update("source", v)} options={options} />
 }
 
 /**

@@ -103,6 +103,16 @@ describe("useKeyboardInset", () => {
     expect(hook.current).toBe(0)
   })
 
+  it("una ampliación con los dedos (scale > 1) no cuenta como teclado", () => {
+    const viewport = Object.assign(fakeViewport(820), { scale: 1 })
+    vi.stubGlobal("window", { innerHeight: 820, visualViewport: viewport })
+    const hook = mount()
+    viewport.scale = 2
+    viewport.height = 410
+    viewport.dispatchEvent(new Event("resize"))
+    expect(hook.current).toBe(0)
+  })
+
   it("sin visualViewport devuelve 0 y no lanza", () => {
     vi.stubGlobal("window", { innerHeight: 820 })
     expect(() => mount()).not.toThrow()

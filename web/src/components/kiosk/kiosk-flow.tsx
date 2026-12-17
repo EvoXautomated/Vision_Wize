@@ -12,7 +12,7 @@ import { I18nScope, LOCALE_NAME, LOCALES, type Locale, useT } from "@/i18n"
 import { MESSAGES } from "@/i18n/dict"
 import { api, ApiError } from "@/lib/api"
 import { localYmd } from "@/lib/format"
-import { EMPTY_DRAFT, type KioskDraft, type KioskErrors, type KioskFormStep, kioskBody, kioskErrors, kioskFailure, kioskStepErrors, STEP_FIELDS, stepOfErrors, withConsent, withoutConsents } from "@/lib/kiosk"
+import { EMPTY_DRAFT, FORM_STEPS, type KioskDraft, type KioskErrors, type KioskFormStep, kioskBody, kioskErrors, kioskFailure, kioskStepErrors, STEP_FIELDS, stepOfErrors, withConsent, withoutConsents } from "@/lib/kiosk"
 import type { KioskConfig } from "@/lib/types"
 import { IDLE, useIdleReset } from "@/lib/use-idle-reset"
 import { useKeyboardInset } from "@/lib/use-keyboard-inset"
@@ -26,8 +26,6 @@ type Core = Omit<KioskState, "saving" | "saveError">
 
 const INITIAL: Core = { step: "welcome", dir: "forward", locale: "es", draft: EMPTY_DRAFT, errors: {}, thanks: null, large: false }
 
-/** Las pantallas con campos, en orden. */
-const FORM_STEPS = Object.keys(STEP_FIELDS) as KioskFormStep[]
 const isFormStep = (step: KioskStep): step is KioskFormStep => step in STEP_FIELDS
 
 /** El control que se enfoca por cada error: la fecha, por el día. */

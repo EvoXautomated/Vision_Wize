@@ -1,8 +1,10 @@
 "use client"
 
 import { Button } from "@/components/ui/button"
+import { press } from "@/components/ui/motion"
 import { useT } from "@/i18n"
 import { KIOSK_MAX } from "@/lib/kiosk"
+import { cn } from "@/lib/utils"
 import { useKioskFlow } from "./kiosk-context"
 import { bigButton, StepActions, StepCard, StepField, StepForm, StepInput } from "./kiosk-parts"
 
@@ -23,8 +25,8 @@ export function KioskName() {
           </StepField>
         </div>
         <StepActions>
-          <Button type="button" variant="ghost" size="lg" className={bigButton} onClick={back}>{d.restart}</Button>
-          <Button type="submit" size="lg" className={bigButton}>{d.next}</Button>
+          <Button type="button" variant="ghost" size="lg" className={cn(bigButton, press)} onClick={back}>{d.restart}</Button>
+          <Button type="submit" size="lg" className={cn(bigButton, press)}>{d.next}</Button>
         </StepActions>
       </StepCard>
     </StepForm>
