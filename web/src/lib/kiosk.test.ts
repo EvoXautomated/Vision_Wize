@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from "vitest"
 import { MESSAGES } from "@/i18n/dict"
-import { birthDateOf, EMPTY_DRAFT, formatPhone, kioskBody, kioskErrors, kioskFailure, kioskStepErrors, kioskStore, sourceLabel, stepOfErrors, useKiosk, withConsent, withoutConsents } from "./kiosk"
+import { birthDateOf, EMPTY_DRAFT, formatPhone, kioskBody, kioskErrors, kioskFailure, kioskStepErrors, kioskStore, kioskThemeStore, sourceLabel, stepOfErrors, useKiosk, useKioskTheme, withConsent, withoutConsents } from "./kiosk"
 
 // `useKiosk` es un `useSyncExternalStore`: se capturan sus argumentos para probar la suscripción.
 const store$ = vi.hoisted(() => ({ args: [] as unknown[] }))
@@ -80,6 +80,61 @@ describe("kioskStore con el almacenamiento roto", () => {
     expect(kioskStore.get()).toBe(false)
     expect(() => kioskStore.set()).not.toThrow()
     expect(() => kioskStore.clear()).not.toThrow()
+  })
+})
+
+describe("kioskThemeStore", () => {
+  it("es claro mientras nadie lo cambie, y también en el servidor", () => {
+    expect(kioskThemeStore.get()).toBe("light")
+    store.set("optica.kiosk.theme", "otra-cosa")
+    expect(kioskThemeStore.get()).toBe("light")
+    kioskThemeStore.set("dark")
+    vi.stubGlobal("window", undefined)
+    expect(kioskThemeStore.get()).toBe("light")
+  })
+
+  it("set() lo guarda aparte del tema de la app del equipo", () => {
+    kioskThemeStore.set("dark")
+    expect(kioskThemeStore.get()).toBe("dark")
+    expect(store.get("optica.kiosk.theme")).toBe("dark")
+    expect(store.has("optica.theme")).toBe(false)
+    kioskThemeStore.set("light")
+    expect(kioskThemeStore.get()).toBe("light")
+  })
+
+  it("no lanza si localStorage falla", () => {
+    const boom = () => {
+      throw new Error("denegado")
+    }
+    vi.stubGlobal("localStorage", { getItem: boom, setItem: boom, removeItem: boom })
+    expect(kioskThemeStore.get()).toBe("light")
+    expect(() => kioskThemeStore.set("dark")).not.toThrow()
+  })
+})
+
+describe("useKioskTheme", () => {
+  it("claro en el servidor, y avisa del cambio a esta pestaña y a las otras", () => {
+    expect(useKioskTheme()).toBe("pintado")
+    const [subscribe, client, server] = store$.args as [(cb: () => void) => () => void, () => string, () => string]
+    expect(server()).toBe("light")
+
+    const target = new EventTarget()
+    vi.stubGlobal("window", target)
+    const onChange = vi.fn()
+    const unsubscribe = subscribe(onChange)
+    kioskThemeStore.set("dark")
+    expect(client()).toBe("dark")
+    expect(onChange).toHaveBeenCalledTimes(1)
+    const storage = (key: string | null) => target.dispatchEvent(Object.assign(new Event("storage"), { key }))
+    storage("optica.theme")
+    expect(onChange).toHaveBeenCalledTimes(1)
+    storage("optica.kiosk.theme")
+    storage(null)
+    expect(onChange).toHaveBeenCalledTimes(3)
+    unsubscribe()
+    kioskThemeStore.set("light")
+    storage("optica.kiosk.theme")
+    expect(onChange).toHaveBeenCalledTimes(3)
   })
 })
 

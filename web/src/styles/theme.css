@@ -137,6 +137,20 @@
   --aura-light: color-mix(in oklch, var(--brand-champagne) 24%, transparent);
 }
 
+/*
+ * El registro en oscuro (se elige en su cabecera): los mismos 7:1 sobre el fondo y la
+ * tarjeta oscuros. El oliva vuelve al del tema oscuro, que ya los da bajo su texto.
+ * El aura, más diluida: sobre oscuro la misma mezcla aclara mucho más el fondo.
+ */
+.dark .kiosk {
+  --muted-foreground: oklch(0.8 0.02 105);
+  --destructive: oklch(0.76 0.15 25);
+  --primary: oklch(0.74 0.05 113);
+  --aura-gold: color-mix(in oklch, var(--brand-gold) 26%, transparent);
+  --aura-olive: color-mix(in oklch, var(--brand-olive) 22%, transparent);
+  --aura-light: color-mix(in oklch, var(--brand-champagne) 14%, transparent);
+}
+
 /* Contraste alto del sistema: texto de apoyo y bordes más marcados. */
 @media (prefers-contrast: more) {
   :root {
