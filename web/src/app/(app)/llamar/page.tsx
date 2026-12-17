@@ -9,6 +9,7 @@ import { Button } from "@/components/ui/button"
 import { useFormat, useT } from "@/i18n"
 import { api } from "@/lib/api"
 import { formatPhone } from "@/lib/format"
+import { usePrefetch } from "@/lib/prefetch"
 import type { CallItem } from "@/lib/types"
 
 const OUTCOMES = ["booked", "leftMessage", "willCall", "notInterested"] as const
@@ -18,6 +19,7 @@ export default function CallsPage() {
   const qc = useQueryClient()
   const t = useT()
   const fmt = useFormat()
+  const prefetch = usePrefetch()
   const calls = useQuery({ queryKey: ["calls"], queryFn: () => api<CallItem[]>("/calls") })
   const done = useMutation({
     mutationFn: ({ id, outcome }: { id: string; outcome: string }) => api(`/calls/${id}/done`, "POST", { outcome }),
@@ -44,7 +46,7 @@ export default function CallsPage() {
           <li key={c.id} className="grid gap-3 rounded-xl border bg-card p-4">
             <div className="flex flex-wrap items-start justify-between gap-2">
               <div>
-                <Link href={`/clientes/${c.client.id}`} className="font-medium hover:underline">{c.client.firstName} {c.client.lastName}</Link>
+                <Link href={`/clientes/${c.client.id}`} onPointerDown={() => prefetch.client(c.client.id)} className="font-medium hover:underline">{c.client.firstName} {c.client.lastName}</Link>
                 <p className="text-sm text-muted-foreground">
                   {t.common.messageKind[c.kind] ?? c.kind} · {fmt.ago(c.createdAt)}
                   {c.client.lastExamAt && ` · ${t.calls.lastExam(fmt.day(c.client.lastExamAt))}`}

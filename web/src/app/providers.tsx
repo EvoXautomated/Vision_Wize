@@ -18,7 +18,9 @@ export function Providers({ locale, children }: { locale: Locale; children: Reac
   const [client] = useState(
     () =>
       new QueryClient({
-        defaultOptions: { queries: { staleTime: 15_000, refetchOnWindowFocus: true, retry: 1 } },
+        // Los datos se guardan media hora: al volver a una sección se ve lo último al
+        // instante y se refresca por detrás, sin pasar otra vez por el esqueleto.
+        defaultOptions: { queries: { staleTime: 15_000, gcTime: 30 * 60_000, refetchOnWindowFocus: true, retry: 1 } },
       }),
   )
   return (

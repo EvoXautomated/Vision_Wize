@@ -11,6 +11,9 @@ export const es = {
   },
   inReception: (name: string) => `${name} está en recepción`,
   appointmentsToday: "Citas de hoy",
+  /** Tablero sin nadie en curso. */
+  emptyTitle: "Nadie en la tienda ahora",
+  emptyHint: "Cuando entre alguien, toca «Llegó un cliente» y aquí verás por dónde va su visita.",
   noAppointments: "No hay citas para hoy.",
   arrived: "Llegó",
   noShow: "No vino",
@@ -37,6 +40,8 @@ export const en: typeof es = {
   },
   inReception: (name) => `${name} is at the front desk`,
   appointmentsToday: "Today’s appointments",
+  emptyTitle: "No one in the shop right now",
+  emptyHint: "When someone walks in, tap “Client arrived” and you’ll follow their visit here.",
   noAppointments: "No appointments today.",
   arrived: "Arrived",
   noShow: "No-show",

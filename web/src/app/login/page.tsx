@@ -27,6 +27,7 @@ export default function LoginPage() {
   const [pin, setPin] = useState("")
   const [error, setError] = useState("")
   const [busy, setBusy] = useState(false)
+  const [rejections, setRejections] = useState(0)
   const kiosk = useKiosk()
 
   useEffect(() => {
@@ -43,6 +44,7 @@ export default function LoginPage() {
     } catch (e) {
       setError(e instanceof ApiError ? e.message : t.login.failed)
       setPin("")
+      setRejections((n) => n + 1)
     } finally {
       setBusy(false)
     }
@@ -82,9 +84,9 @@ export default function LoginPage() {
                 <p className="text-muted-foreground">{t.login.enterPin}</p>
               </div>
             </div>
-            <PinPad value={pin} onChange={setPin} onComplete={submit} disabled={busy} />
+            <PinPad value={pin} onChange={setPin} onComplete={submit} disabled={busy} rejections={rejections} />
             <p className="min-h-5 text-sm text-destructive" role="alert">{error}</p>
-            <Button variant="ghost" size="lg" onClick={() => { setSelected(null); setPin(""); setError("") }}>
+            <Button variant="ghost" size="lg" onClick={() => { setSelected(null); setPin(""); setError(""); setRejections(0) }}>
               <ArrowLeftIcon aria-hidden /> {t.login.chooseOther}
             </Button>
           </section>

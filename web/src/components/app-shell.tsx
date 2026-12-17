@@ -12,9 +12,11 @@ import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover
 import { useT } from "@/i18n"
 import { api } from "@/lib/api"
 import { useKiosk } from "@/lib/kiosk"
+import { usePrefetch } from "@/lib/prefetch"
 import { useSession } from "@/lib/session"
 import type { CallItem } from "@/lib/types"
 import { BrandMark, BrandWordmark } from "@/components/brand"
+import { fadeIn } from "@/components/ui/motion"
 import { cn } from "@/lib/utils"
 
 export function AppShell({ children }: { children: React.ReactNode }) {
@@ -22,6 +24,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   const { user, loading, offline, retry, can } = useSession()
   const router = useRouter()
   const path = usePathname()
+  const prefetch = usePrefetch()
   // Modo registro: manda a /registro antes que cualquier otra cosa y no pinta nada.
   const kiosk = useKiosk()
   const calls = useQuery({
@@ -86,10 +89,11 @@ export function AppShell({ children }: { children: React.ReactNode }) {
               <Link
                 key={href}
                 href={href}
+                onPointerDown={() => prefetch.section(href)}
                 aria-current={active(href) ? "page" : undefined}
                 aria-label={count ? `${label} (${count})` : label}
                 className={cn(
-                  "relative flex h-11 items-center gap-2 rounded-xl px-3 text-sm font-medium whitespace-nowrap text-muted-foreground outline-none transition-colors",
+                  "relative flex h-11 items-center gap-2 rounded-xl px-3 text-sm font-medium whitespace-nowrap text-muted-foreground outline-none transition-colors duration-quick ease-enter",
                   // iPad en vertical: icono encima del nombre, como una barra de pestañas, para que quepan todas.
                   "md:max-lg:h-12 md:max-lg:flex-col md:max-lg:justify-center md:max-lg:gap-0.5 md:max-lg:px-2.5 md:max-lg:text-[11px] md:max-lg:leading-none",
                   "hover:bg-muted hover:text-foreground focus-visible:ring-3 focus-visible:ring-ring/50",
@@ -108,7 +112,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         </div>
       </header>
       <WeakPinNotice />
-      <main key={path} className="mx-auto w-full max-w-6xl flex-1 animate-in px-4 pt-6 pb-16 duration-300 fade-in-0 slide-in-from-bottom-1 sm:px-6">{children}</main>
+      <main key={path} className={cn("mx-auto w-full max-w-6xl flex-1 px-4 pt-6 pb-16 sm:px-6", fadeIn)}>{children}</main>
     </div>
   )
 }

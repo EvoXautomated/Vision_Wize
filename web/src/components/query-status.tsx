@@ -6,10 +6,12 @@ import { useT } from "@/i18n"
 import { ApiError } from "@/lib/api"
 
 /** Aviso de carga o de error de una consulta, con botón para reintentar. No pinta nada si todo va bien. */
-export function QueryStatus({ query, label }: {
+export function QueryStatus({ query, label, children }: {
   query: { isPending: boolean; isError: boolean; error: Error | null; refetch: () => unknown }
   /** Qué se está cargando, ya traducido y con artículo: «los clientes», «the clients». */
   label: string
+  /** Esqueleto con la forma del contenido final; sin él, tres filas genéricas. */
+  children?: React.ReactNode
 }) {
   const t = useT().common
   if (query.isError) {
@@ -27,9 +29,13 @@ export function QueryStatus({ query, label }: {
     return (
       <div aria-live="polite" className="grid gap-3 py-2">
         <span className="sr-only">{t.loading(label)}</span>
-        <Skeleton className="h-14 rounded-xl" />
-        <Skeleton className="h-14 rounded-xl opacity-70" />
-        <Skeleton className="h-14 rounded-xl opacity-40" />
+        {children ?? (
+          <>
+            <Skeleton className="h-14 rounded-xl" />
+            <Skeleton className="h-14 rounded-xl opacity-70" />
+            <Skeleton className="h-14 rounded-xl opacity-40" />
+          </>
+        )}
       </div>
     )
   }

@@ -80,16 +80,21 @@
   --radius-sheet: 28px;
 }
 
+/* --tw-duration: para que también las entradas y salidas (`animate-in`/`animate-out`) usen el tiempo con nombre. */
 @utility duration-instant {
+  --tw-duration: var(--dur-instant);
   transition-duration: var(--dur-instant);
 }
 @utility duration-quick {
+  --tw-duration: var(--dur-quick);
   transition-duration: var(--dur-quick);
 }
 @utility duration-base {
+  --tw-duration: var(--dur-base);
   transition-duration: var(--dur-base);
 }
 @utility duration-slow {
+  --tw-duration: var(--dur-slow);
   transition-duration: var(--dur-slow);
 }
 
@@ -139,6 +144,14 @@
   from { opacity: 0; }
   to { opacity: 1; }
 }
+/* Un «no» con la cabeza: la fila de puntos del PIN cuando no es correcto. */
+@keyframes motion-shake {
+  0%, 100% { transform: translateX(0); }
+  20% { transform: translateX(-10px); }
+  40% { transform: translateX(9px); }
+  60% { transform: translateX(-6px); }
+  80% { transform: translateX(4px); }
+}
 @keyframes motion-stage-in-forward {
   from { opacity: 0; transform: translateX(24px); }
 }
@@ -187,6 +200,9 @@
   }
   .motion-fade-in {
     animation: motion-fade var(--dur-base) var(--ease-enter) both;
+  }
+  .motion-shake {
+    animation: motion-shake var(--dur-slow) var(--ease-move) both;
   }
   .motion-stage-in {
     animation: motion-stage-in-forward var(--dur-base) var(--ease-enter) 60ms both;

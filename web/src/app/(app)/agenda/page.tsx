@@ -55,6 +55,8 @@ export default function AgendaPage() {
     queryKey: ["appointments", from, to],
     queryFn: () => api<Appointment[]>(`/appointments?from=${from}&to=${to}`),
     refetchInterval: 30_000,
+    // Al cambiar de semana se queda la anterior a la vista hasta que llega la nueva.
+    placeholderData: (prev) => prev,
   })
   const canWrite = can("appointments.write")
 
