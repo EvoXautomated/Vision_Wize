@@ -470,7 +470,8 @@ test("la «Gracias» que sale sigue con su nombre y su idioma mientras se funde"
 
 /**
  * Nada visible de la pantalla se sale por los lados (`main` lo recortaría sin que
- * la página se desplace) y lo que se desplaza no tiene nada en horizontal.
+ * la página se desplace) y lo que se desplaza no tiene nada en horizontal. El aura
+ * no cuenta: es adorno y sangra por los bordes a propósito.
  */
 async function expectFits(page: Page) {
   await settle(page)
@@ -478,7 +479,7 @@ async function expectFits(page: Page) {
     const main = document.querySelector("main")!
     const all = [...main.querySelectorAll("*")]
     const outside = all
-      .filter((el) => !el.closest("[inert]") && el.checkVisibility({ opacityProperty: true, visibilityProperty: true }))
+      .filter((el) => !el.closest("[inert], .aura") && el.checkVisibility({ opacityProperty: true, visibilityProperty: true }))
       .filter((el) => {
         const r = el.getBoundingClientRect()
         return r.width > 0 && r.height > 0 && (r.left < -0.5 || r.right > innerWidth + 0.5)
