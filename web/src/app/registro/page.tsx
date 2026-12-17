@@ -23,6 +23,7 @@ export default function RegistroPage() {
     // `kiosk`: los colores del registro, con su texto a 7:1 (theme.css).
     <main className="kiosk fixed inset-0 flex flex-col gap-4 overflow-hidden pt-[max(1.5rem,env(safe-area-inset-top))]">
       <KioskFlow>
+        <KioskFlow.Aura />
         <KioskFlow.Header />
         <KioskFlow.Body>
           <KioskFlow.Steps />

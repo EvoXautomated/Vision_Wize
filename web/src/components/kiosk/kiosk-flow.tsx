@@ -18,6 +18,7 @@ import { IDLE, useIdleReset } from "@/lib/use-idle-reset"
 import { useKeyboardInset } from "@/lib/use-keyboard-inset"
 import { cn } from "@/lib/utils"
 import { type KioskActions, KioskContext, type KioskState, type KioskStatus, type KioskStep, useKioskFlow } from "./kiosk-context"
+import { KioskAura } from "./kiosk-aura"
 import { bigButton, gutter } from "./kiosk-parts"
 import { KioskStatusScreen } from "./kiosk-status"
 import { KioskSteps } from "./kiosk-steps"
@@ -213,7 +214,8 @@ function KioskHeader() {
       aria-hidden={hidden || undefined}
       className={cn(gutter, "flex min-h-12 shrink-0 flex-wrap items-center justify-between gap-x-4 gap-y-3 transition-opacity duration-quick ease-move", hidden && "-mb-4 h-0 min-h-0 overflow-hidden opacity-0")}
     >
-      <BrandWordmark className="w-36 shrink-0 sm:w-44" />
+      {/* En la bienvenida el logo va en el centro, grande: aquí no se repite. */}
+      {!(ready && state.step === "welcome") && <BrandWordmark className="w-36 shrink-0 sm:w-44" />}
       {ready && state.step !== "done" && (
         // En un teléfono, con la letra grande, bajan a una segunda línea.
         <div className="ml-auto flex items-center gap-3">
@@ -333,6 +335,7 @@ function KioskStaff() {
  * El registro del cliente: bienvenida, tres pantallas cortas y «Gracias».
  *
  * <KioskFlow>
+ *   <KioskFlow.Aura />
  *   <KioskFlow.Header />
  *   <KioskFlow.Body>
  *     <KioskFlow.Steps />
@@ -343,6 +346,7 @@ function KioskStaff() {
  * </KioskFlow>
  */
 export const KioskFlow = Object.assign(KioskFlowProvider, {
+  Aura: KioskAura,
   Header: KioskHeader,
   Body: KioskBody,
   Steps: KioskSteps,

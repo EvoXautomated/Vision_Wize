@@ -2,7 +2,8 @@
  * Recetas de movimiento con nombre. Los tiempos y las curvas son las
  * variables de theme.css; los fotogramas están en globals.css. Solo se anima
  * opacity, transform, filter (el enfoque) y stroke-dashoffset. Lo que pasa de
- * --dur-slow son las dos cuentas atrás (`drain`, `countdown`) y el saludo alterno.
+ * --dur-slow son las dos cuentas atrás (`drain`, `countdown`), el saludo alterno
+ * y el aura (`drift`, `breathe`), que no para.
  */
 
 /** Respuesta al dedo: empieza al apoyar y se deshace al soltar o deslizar fuera. Con «reducir movimiento» no encoge. */
@@ -23,8 +24,11 @@ export const stageOut = "motion-stage-out"
 /** Trazo SVG que se dibuja (requiere pathLength={1}). */
 export const draw = "motion-draw"
 
-/** Se asienta: de 1.08 a su tamaño, con opacidad, en --dur-slow. El aro de la bienvenida. */
-export const settle = "motion-settle"
+/** Deriva sin fin, de ida y vuelta, con `transform`: las manchas del aura. `data-drift="b" | "c"` cambia el recorrido y el ritmo. Con «reducir movimiento» se queda quieta. */
+export const drift = "motion-drift"
+
+/** Respira: crece y se atenúa un poco, sin fin. La mancha del aura que sigue al dedo. Con «reducir movimiento» se queda quieta. */
+export const breathe = "motion-breathe"
 
 /** Barra que se vacía con `scaleX` 1 → 0, lineal; la duración la pone quien la usa con `animationDuration`. Con «reducir movimiento» se queda llena. */
 export const drain = "motion-drain"
