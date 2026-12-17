@@ -322,6 +322,8 @@ test("la «Gracias» que sale sigue con su nombre y su idioma mientras se funde"
   await page.route("**/kiosk/registrations", (route) => route.fulfill({ status: 201, contentType: "application/json", body: JSON.stringify({ ok: true }) }))
   await page.getByRole("button", { name: "Finish sign-up" }).click()
   await expect(page.getByRole("heading", { name: "Thank you, Lucía." })).toBeVisible()
+  // El nombre se enfoca 150 ms después del círculo.
+  expect(await page.getByRole("heading", { name: "Thank you, Lucía." }).evaluate((h) => getComputedStyle(h).animationDelay)).toBe("0.15s")
   // A los 8 s vuelve sola a la bienvenida; con el reloj parado, la que sale se queda a la vista.
   await page.clock.runFor(8_000)
   await expect(page.getByRole("button", { name: "Continuar en español" })).toBeVisible()

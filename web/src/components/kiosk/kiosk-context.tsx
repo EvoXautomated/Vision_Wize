@@ -21,11 +21,7 @@ export interface KioskState {
   saving: boolean
   /** Error del envío, ya redactado para el cliente. Se ve en la pantalla a la que se volvió. */
   saveError: string | null
-  /**
-   * Con qué nombre y en qué idioma se le dan las gracias. Sobrevive a `reset`
-   * (la «Gracias» que sale se sigue viendo igual mientras se funde) y se vacía
-   * en `start`: no se ve en ninguna otra pantalla.
-   */
+  /** Con qué nombre y en qué idioma se le dan las gracias. `reset` lo borra (la «Gracias» que sale guarda su copia). */
   thanks: { name: string; locale: Locale } | null
   /** Letra más grande, solo para este cliente. */
   large: boolean
@@ -41,7 +37,7 @@ export interface KioskActions {
   /** Pantalla anterior; en «name» equivale a `reset`. */
   back: () => void
   toggleLarge: () => void
-  /** Vacía todo (menos `thanks`) y vuelve a la bienvenida, en español y con la letra normal. */
+  /** Vacía todo y vuelve a la bienvenida, en español y con la letra normal. */
   reset: () => void
   retry: () => void
 }

@@ -83,8 +83,7 @@ function KioskFlowProvider({ children }: { children: React.ReactNode }) {
   const reset = () => {
     round.current += 1
     save.reset()
-    // La «Gracias» que se va sigue mostrando su nombre hasta desaparecer; `start` lo borra.
-    setCore((s) => ({ ...INITIAL, thanks: s.thanks }))
+    setCore(INITIAL)
   }
 
   const submit = () => {
@@ -125,7 +124,7 @@ function KioskFlowProvider({ children }: { children: React.ReactNode }) {
     },
     start: (l: Locale) => {
       save.reset()
-      setCore((s) => ({ ...s, locale: l, draft: s.locale === l ? s.draft : withoutConsents(s.draft), step: "name", dir: "forward", errors: {}, thanks: null }))
+      setCore((s) => ({ ...s, locale: l, draft: s.locale === l ? s.draft : withoutConsents(s.draft), step: "name", dir: "forward", errors: {} }))
     },
     update: (key, value) =>
       setCore((s) => {
