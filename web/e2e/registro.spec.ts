@@ -329,3 +329,16 @@ test("la «Gracias» que sale sigue con su nombre y su idioma mientras se funde"
   await expect(page.getByRole("button", { name: "Continuar en español" })).toBeVisible()
   await expect(page.locator("[inert] h1")).toHaveText("Thank you, Lucía.")
 })
+
+for (const [width, height] of [[375, 812], [820, 1180], [1024, 768], [1180, 820], [1366, 1024], [1440, 900], [1920, 1080]] as const) {
+  test(`el registro no desborda a ${width}×${height}`, async ({ page }) => {
+    await page.setViewportSize({ width, height })
+    await enterKiosk(page)
+    const overflow = () => page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)
+    expect(await overflow()).toBe(0)
+    await page.getByRole("button", { name: "Continuar en español" }).click()
+    await expect(page.getByRole("heading", { name: "¿Cómo se llama?" })).toBeVisible()
+    expect(await overflow()).toBe(0)
+    await expect(page.getByRole("button", { name: "Continuar" })).toBeInViewport()
+  })
+}
