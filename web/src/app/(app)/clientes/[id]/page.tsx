@@ -112,7 +112,7 @@ export default function ClientPage() {
         <div className="flex items-center gap-4">
           <Avatar soft initials={nameInitials(c.fullName)} className="size-14 text-lg" />
           <div>
-            <h1 className="text-2xl font-semibold">{c.fullName}</h1>
+            <h1 className="text-step">{c.fullName}</h1>
             <div className="mt-1 flex flex-wrap items-center gap-1.5">
               {c.tags.map((tg) => <TagBadge key={tg.id} tag={tg} />)}
               {c.selfRegistered && <SelfRegisteredBadge />}
@@ -195,7 +195,7 @@ export default function ClientPage() {
           </TabsContent>
 
           <TabsContent value="visits">
-            <ul className="divide-y rounded-xl border bg-card">
+            <ul className="divide-y rounded-2xl border bg-card">
               {visits.data?.map((v) => (
                 <li key={v.id}>
                   <button className="flex w-full flex-wrap items-center gap-3 p-3 text-left hover:bg-muted/40" onClick={() => setVisit(v)}>
@@ -212,7 +212,7 @@ export default function ClientPage() {
           </TabsContent>
 
           <TabsContent value="appointments">
-            <ul className="divide-y rounded-xl border bg-card">
+            <ul className="divide-y rounded-2xl border bg-card">
               {appts.data?.map((a) => (
                 <li key={a.id}>
                   <button className="flex w-full items-center gap-3 p-3 text-left hover:bg-muted/40" onClick={() => { setAppt(a); setBooking(true) }}>

@@ -84,7 +84,7 @@ export default function ClientsPage() {
   return (
     <div className="grid gap-4">
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <h1 className="text-2xl font-semibold">{t.title}</h1>
+        <h1 className="text-step">{t.title}</h1>
         <div className="flex gap-2">
           {can("clients.export") && (
             <Button variant="outline" size="lg" onClick={() => download("/clients/export.xlsx", t.exportFile).catch((e) => toast.error(e.message))}>
@@ -158,7 +158,7 @@ export default function ClientsPage() {
           </EmptyHeader>
         </Empty>
       ) : list.data && (
-      <div className="overflow-hidden rounded-2xl bg-card shadow-[0_1px_2px_oklch(0.2_0.02_205/0.05)] ring-1 ring-foreground/8 dark:shadow-none dark:ring-foreground/10">
+      <div className="overflow-hidden rounded-2xl bg-card ring-1 ring-foreground/8 dark:ring-foreground/10">
         <table className="w-full text-sm">
           <thead className="border-b bg-muted/40 text-left text-xs tracking-wide text-muted-foreground uppercase">
             <tr>

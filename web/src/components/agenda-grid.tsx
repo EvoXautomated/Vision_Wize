@@ -65,7 +65,7 @@ export function AgendaGrid({ days, appointments, onOpen, onSlot, onDay }: {
   const [fromHour, toHour] = hourRange(spans)
   const hours = Array.from({ length: toHour - fromHour }, (_, i) => fromHour + i)
   const height = px(hours.length * 60)
-  const columns = { gridTemplateColumns: `4rem repeat(${days.length}, minmax(0, 1fr))` }
+  const columns = { gridTemplateColumns: `4.75rem repeat(${days.length}, minmax(0, 1fr))` }
 
   // Al abrir o cambiar de días, la rejilla baja hasta un poco antes de la hora actual.
   const firstDay = localYmd(days[0])
@@ -82,7 +82,7 @@ export function AgendaGrid({ days, appointments, onOpen, onSlot, onDay }: {
     <div
       ref={scroller}
       data-slot="agenda-grid"
-      className="max-h-[max(24rem,calc(100dvh-15rem))] overflow-y-auto overscroll-contain rounded-xl border bg-card shadow-xs [scrollbar-color:var(--border)_transparent] [scrollbar-width:thin]"
+      className="max-h-[max(24rem,calc(100dvh-15rem))] overflow-y-auto overscroll-contain rounded-2xl border bg-card [scrollbar-color:var(--border)_transparent] [scrollbar-width:thin]"
     >
       <div className="sticky top-0 z-30 grid border-b bg-card/90 backdrop-blur-md" style={columns}>
         <span />
@@ -119,7 +119,7 @@ export function AgendaGrid({ days, appointments, onOpen, onSlot, onDay }: {
       <div className="grid" style={columns}>
         <div aria-hidden className="relative" style={{ height }}>
           {hours.map((h, i) => i > 0 && (
-            <span key={h} className="absolute right-2 -translate-y-1/2 text-[0.6875rem] whitespace-nowrap text-muted-foreground tabular-nums" style={{ top: px(i * 60) }}>
+            <span key={h} className="absolute right-2 -translate-y-1/2 text-xs whitespace-nowrap text-muted-foreground tabular-nums" style={{ top: px(i * 60) }}>
               {fmt.clock(`${h}:00`)}
             </span>
           ))}
@@ -164,7 +164,7 @@ export function AgendaGrid({ days, appointments, onOpen, onSlot, onDay }: {
                     className={cn(
                       // El margen de desplazamiento evita que la cabecera fija tape la cita enfocada.
                       "absolute z-10 animate-in scroll-mt-20 overflow-hidden rounded-md border-l-[3px] px-1.5 text-left text-xs leading-tight outline-none duration-200 ease-out-soft fade-in-0 zoom-in-95",
-                      "transition-[filter,box-shadow,scale] hover:shadow-md hover:brightness-[0.97] focus-visible:ring-3 focus-visible:ring-ring/60 active:scale-[0.98]",
+                      "transition-[filter,box-shadow,scale] duration-instant hover:brightness-[0.97] focus-visible:ring-3 focus-visible:ring-ring/60 active:scale-[0.98]",
                       STATUS_STYLE[a.status as keyof typeof STATUS_STYLE].block,
                       blockHeight >= 40 && "py-1",
                     )}

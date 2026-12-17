@@ -93,17 +93,17 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                 aria-current={active(href) ? "page" : undefined}
                 aria-label={count ? `${label} (${count})` : label}
                 className={cn(
-                  "relative flex h-11 items-center gap-2 rounded-xl px-3 text-sm font-medium whitespace-nowrap text-muted-foreground outline-none transition-colors duration-quick ease-enter",
+                  "relative flex h-11 items-center gap-2 rounded-lg px-3 text-sm font-medium whitespace-nowrap text-muted-foreground outline-none transition-colors duration-quick ease-enter",
                   // iPad en vertical: icono encima del nombre, como una barra de pestañas, para que quepan todas.
-                  "md:max-lg:h-12 md:max-lg:flex-col md:max-lg:justify-center md:max-lg:gap-0.5 md:max-lg:px-2.5 md:max-lg:text-[11px] md:max-lg:leading-none",
+                  "md:max-lg:h-12 md:max-lg:flex-col md:max-lg:justify-center md:max-lg:gap-0.5 md:max-lg:px-2.5 md:max-lg:text-xs md:max-lg:leading-none",
                   "hover:bg-muted hover:text-foreground focus-visible:ring-3 focus-visible:ring-ring/50",
                   "aria-[current=page]:bg-primary/10 aria-[current=page]:text-primary dark:aria-[current=page]:bg-primary/15",
                 )}
               >
-                <Icon className="size-[1.125rem]" aria-hidden />
+                <Icon className="size-5" aria-hidden />
                 <span className="hidden md:inline">{label}</span>
                 {!!count && (
-                  <span className="min-w-5 rounded-full bg-warning px-1.5 text-center text-xs font-semibold text-warning-foreground tabular-nums md:max-lg:absolute md:max-lg:top-0 md:max-lg:right-0.5 md:max-lg:min-w-4 md:max-lg:px-1 md:max-lg:text-[10px] md:max-lg:leading-4">{count}</span>
+                  <span className="min-w-5 rounded-full bg-warning px-1.5 text-center text-xs font-semibold text-warning-foreground tabular-nums md:max-lg:absolute md:max-lg:top-0 md:max-lg:right-0.5 md:max-lg:min-w-4 md:max-lg:px-1 md:max-lg:text-xs md:max-lg:leading-4">{count}</span>
                 )}
               </Link>
             ))}
@@ -131,7 +131,7 @@ function WeakPinNotice() {
           type="button"
           aria-label={t.common.close}
           onClick={dismissWeakPin}
-          className="flex size-11 shrink-0 items-center justify-center rounded-xl text-muted-foreground outline-none transition-[background-color,color,scale] duration-150 hover:bg-warning/15 hover:text-foreground focus-visible:ring-3 focus-visible:ring-ring/50 active:scale-95"
+          className="flex size-11 shrink-0 items-center justify-center rounded-lg text-muted-foreground outline-none transition-[background-color,color,scale] duration-150 hover:bg-warning/15 hover:text-foreground focus-visible:ring-3 focus-visible:ring-ring/50 active:scale-95"
         >
           <XIcon aria-hidden className="size-4" />
         </button>
@@ -150,7 +150,7 @@ function UserMenu() {
     <Popover>
       <PopoverTrigger
         aria-label={t.shell.userMenu}
-        className="group/user-menu flex h-11 items-center gap-2.5 rounded-xl pr-2 pl-1.5 text-sm outline-none transition-[background-color,scale] duration-150 ease-out hover:bg-muted focus-visible:ring-3 focus-visible:ring-ring/50 active:scale-[0.98] aria-expanded:bg-muted"
+        className="group/user-menu flex h-11 items-center gap-2.5 rounded-lg pr-2 pl-1.5 text-sm outline-none transition-[background-color,scale] duration-150 ease-out hover:bg-muted focus-visible:ring-3 focus-visible:ring-ring/50 active:scale-[0.98] aria-expanded:bg-muted"
       >
         <Avatar initials={user.initials} />
         <span className="hidden text-left leading-tight lg:block">

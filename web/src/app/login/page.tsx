@@ -59,14 +59,14 @@ export default function LoginPage() {
           <EnrollDevice onDone={() => team.refetch()} />
         ) : !selected ? (
           <section className="flex w-full max-w-2xl flex-col items-center gap-6">
-            <h1 className="text-2xl font-semibold">{t.login.who}</h1>
+            <h1 className="text-step">{t.login.who}</h1>
             {team.isError && <p className="text-destructive" role="alert">{t.login.noConnection}</p>}
             <div className="flex w-full flex-wrap justify-center gap-4">
               {team.data?.map((u) => (
                 <button
                   key={u.id}
                   onClick={() => setSelected(u)}
-                  className="flex w-44 flex-col items-center gap-3 rounded-2xl bg-card p-6 shadow-sm ring-1 ring-foreground/10 outline-none transition hover:-translate-y-0.5 hover:shadow-md focus-visible:ring-3 focus-visible:ring-ring/50 active:translate-y-0 active:scale-[0.98]"
+                  className="flex w-44 flex-col items-center gap-3 rounded-2xl bg-card p-6 shadow-raised ring-1 ring-foreground/10 outline-none transition-[translate,scale] duration-instant ease-enter hover:-translate-y-0.5 dark:shadow-none focus-visible:ring-3 focus-visible:ring-ring/50 active:translate-y-0 active:scale-[0.98]"
                 >
                   <Avatar initials={u.initials} className="size-16 text-xl" />
                   <span className="text-center font-medium">{u.fullName}</span>
@@ -80,7 +80,7 @@ export default function LoginPage() {
             <div className="grid justify-items-center gap-3 text-center">
               <Avatar initials={selected.initials} className="size-16 text-xl" />
               <div>
-                <h1 className="text-2xl font-semibold">{t.login.hello(selected.fullName.split(" ")[0])}</h1>
+                <h1 className="text-step">{t.login.hello(selected.fullName.split(" ")[0])}</h1>
                 <p className="text-muted-foreground">{t.login.enterPin}</p>
               </div>
             </div>
@@ -130,7 +130,7 @@ function EnrollDevice({ onDone }: { onDone: () => void }) {
       }}
     >
       <div className="text-center">
-        <h1 className="text-2xl font-semibold text-balance">{t.title}</h1>
+        <h1 className="text-step text-balance">{t.title}</h1>
         <p className="text-muted-foreground text-pretty">
           {t.body}
         </p>

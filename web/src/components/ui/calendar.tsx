@@ -108,7 +108,7 @@ export function Calendar({ value, onSelect, min, max, startView = "days", autoFo
     <div data-slot="calendar" className={cn("w-77", className)}>
       <div className="mb-2 flex items-center gap-1">
         {view === "years" ? (
-          <span className="flex h-11 flex-1 items-center px-3 text-[0.95rem] font-semibold tabular-nums">{title}</span>
+          <span className="flex h-11 flex-1 items-center px-3 text-sm font-semibold tabular-nums">{title}</span>
         ) : (
           <Button
             variant="ghost"

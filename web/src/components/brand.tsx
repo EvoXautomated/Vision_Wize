@@ -36,7 +36,7 @@ export function BrandMark({ className }: { className?: string }) {
     <span
       role="img"
       aria-label={NAME}
-      className={cn("flex size-9 items-center justify-center rounded-xl bg-brand-olive shadow-sm", className)}
+      className={cn("flex size-9 items-center justify-center rounded-lg bg-brand-olive shadow-sm", className)}
     >
       <span aria-hidden className={cn("block h-[58%] aspect-[210/236] bg-[oklch(0.93_0.045_85)] [mask-image:url(/brand/mark.png)]", mask)} />
     </span>

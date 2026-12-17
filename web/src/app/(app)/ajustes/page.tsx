@@ -18,7 +18,7 @@ export default function SettingsPage() {
   if (!can("settings.manage")) return <p className="p-8 text-center text-muted-foreground">{t.ownerOnly}</p>
   return (
     <div className="grid gap-4">
-      <h1 className="text-2xl font-semibold">{t.title}</h1>
+      <h1 className="text-step">{t.title}</h1>
       <Tabs defaultValue="team">
         <TabsList className="flex-wrap">
           <TabsTrigger value="team">{t.tabs.team}</TabsTrigger>

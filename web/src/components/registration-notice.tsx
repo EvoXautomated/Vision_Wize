@@ -70,7 +70,7 @@ export function RegistrationNotice({ client, children }: { client: Client; child
 function Frame({ title, children }: { title: string; children: ReactNode }) {
   const id = useId()
   return (
-    <section aria-labelledby={id} className="grid gap-3 rounded-xl border border-warning bg-warning/10 p-4 text-sm">
+    <section aria-labelledby={id} className="grid gap-3 rounded-lg border border-warning bg-warning/10 p-4 text-sm">
       <h2 id={id} className="flex items-center gap-2 font-semibold"><TriangleAlertIcon aria-hidden className="size-4 shrink-0" /> {title}</h2>
       {children}
     </section>

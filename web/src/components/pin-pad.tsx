@@ -65,7 +65,7 @@ function Key(props: React.ComponentProps<"button">) {
   return (
     <button
       type="button"
-      className="flex size-18 items-center justify-center rounded-full bg-card text-2xl font-medium tabular-nums shadow-sm ring-1 ring-foreground/10 outline-none transition-[scale,background-color] duration-instant ease-enter focus-visible:ring-3 focus-visible:ring-ring/50 active:scale-95 active:bg-primary/15 disabled:opacity-50"
+      className="flex size-18 items-center justify-center rounded-full bg-card text-2xl font-medium tabular-nums ring-1 ring-foreground/10 outline-none transition-[scale,background-color] duration-instant ease-enter focus-visible:ring-3 focus-visible:ring-ring/50 active:scale-95 active:bg-primary/15 disabled:opacity-50"
       {...props}
     />
   )

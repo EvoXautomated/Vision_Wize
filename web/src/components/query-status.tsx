@@ -16,7 +16,7 @@ export function QueryStatus({ query, label, children }: {
   const t = useT().common
   if (query.isError) {
     return (
-      <div role="alert" className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-destructive/40 bg-destructive/5 p-4 text-sm">
+      <div role="alert" className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-destructive/40 bg-destructive/5 p-4 text-sm">
         <p>
           <b>{t.loadError(label)}</b>{" "}
           {query.error instanceof ApiError ? query.error.message : t.loadErrorHint}
@@ -31,9 +31,9 @@ export function QueryStatus({ query, label, children }: {
         <span className="sr-only">{t.loading(label)}</span>
         {children ?? (
           <>
-            <Skeleton className="h-14 rounded-xl" />
-            <Skeleton className="h-14 rounded-xl opacity-70" />
-            <Skeleton className="h-14 rounded-xl opacity-40" />
+            <Skeleton className="h-14 rounded-lg" />
+            <Skeleton className="h-14 rounded-lg opacity-70" />
+            <Skeleton className="h-14 rounded-lg opacity-40" />
           </>
         )}
       </div>

@@ -45,7 +45,7 @@ export default function PanelPage() {
     <div className="grid gap-5">
       <header className="flex flex-wrap items-end justify-between gap-x-4 gap-y-1">
         <div>
-          <h1 className="text-2xl font-semibold tracking-tight">{t.title}</h1>
+          <h1 className="text-step">{t.title}</h1>
           <p className="text-muted-foreground first-letter:uppercase">{fmt.day(data.date, "month")}</p>
         </div>
         <p className="text-sm text-muted-foreground tabular-nums">{t.updatedAt(fmt.time(new Date(d.dataUpdatedAt).toISOString()))}</p>

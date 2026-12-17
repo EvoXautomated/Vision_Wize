@@ -70,7 +70,7 @@ export default function TodayPage() {
     <div className="grid gap-6">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h1 className="text-2xl font-semibold">{t.today.title}</h1>
+          <h1 className="text-step">{t.today.title}</h1>
           <p className="text-muted-foreground first-letter:uppercase">{data && fmt.day(data.date, "dayLong")}</p>
         </div>
         <div className="flex gap-2">
@@ -86,18 +86,18 @@ export default function TodayPage() {
       <QueryStatus query={today} label={t.today.queryLabel}>
         {/* La forma del tablero: cuatro columnas. */}
         <div className="grid gap-3 md:grid-cols-2 lg:grid-cols-4">
-          {COLUMNS.map((col) => <Skeleton key={col} className="h-40 rounded-xl" />)}
+          {COLUMNS.map((col) => <Skeleton key={col} className="h-40 rounded-2xl" />)}
         </div>
       </QueryStatus>
 
       {missingBusiness && (
-        <Link href="/ajustes" className="rounded-xl border border-warning bg-warning/10 p-4 text-sm">
+        <Link href="/ajustes" className="rounded-lg border border-warning bg-warning/10 p-4 text-sm">
           <b>{t.today.missingBusiness.strong}</b> {t.today.missingBusiness.rest}
         </Link>
       )}
 
       {data && !inShop && (
-        <Empty className="min-h-40 rounded-xl bg-muted/60 py-10">
+        <Empty className="min-h-40 rounded-2xl bg-muted/60 py-10">
           <BrandArt.Empty />
           <EmptyHeader>
             <EmptyMedia variant="icon" className="size-12 rounded-2xl bg-primary/10 text-primary [&_svg:not([class*='size-'])]:size-6"><StoreIcon aria-hidden /></EmptyMedia>
@@ -112,14 +112,14 @@ export default function TodayPage() {
         {COLUMNS.map((col) => {
           const items = data?.visits.filter((v) => v.status === col) ?? []
           return (
-            <section key={col} className="flex min-h-40 flex-col gap-2 rounded-xl bg-muted/60 p-3">
+            <section key={col} className="flex min-h-40 flex-col gap-2 rounded-2xl bg-muted/60 p-3">
               <h2 className="flex items-center justify-between px-1 text-sm font-semibold">
                 {t.common.visit[col]} <span className="text-muted-foreground">{items.length}</span>
               </h2>
               {items.map((v) => {
                 const next = nextStep(v, user.role)
                 return (
-                  <Card key={v.id} size="sm">
+                  <Card key={v.id} size="sm" className="rounded-md">
                     <CardContent className="grid gap-2">
                       <button
                         type="button"

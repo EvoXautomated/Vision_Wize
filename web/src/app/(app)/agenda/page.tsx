@@ -64,7 +64,7 @@ export default function AgendaPage() {
     <div className="grid gap-4">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="flex flex-wrap items-center gap-2">
-          <h1 className="mr-2 text-2xl font-semibold">{t.agenda.title}</h1>
+          <h1 className="mr-2 text-step">{t.agenda.title}</h1>
           <Button variant="outline" size="icon-lg" aria-label={view === "week" ? t.agenda.previousWeek : t.agenda.previousDay} onClick={() => move(-1)}><ChevronLeftIcon /></Button>
           <Button variant="outline" size="lg" onClick={() => setAnchor(localYmd())}>{t.agenda.today}</Button>
           <Button variant="outline" size="icon-lg" aria-label={view === "week" ? t.agenda.nextWeek : t.agenda.nextDay} onClick={() => move(1)}><ChevronRightIcon /></Button>

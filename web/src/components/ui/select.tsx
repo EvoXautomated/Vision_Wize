@@ -75,7 +75,7 @@ function SelectContent({
         <SelectPrimitive.Popup
           data-slot="select-content"
           className={cn(
-            "max-h-[min(var(--available-height),22rem)] w-max max-w-[min(var(--available-width),24rem)] min-w-(--anchor-width) overflow-x-hidden overflow-y-auto overscroll-contain rounded-xl p-1",
+            "max-h-[min(var(--available-height),22rem)] w-max max-w-[min(var(--available-width),24rem)] min-w-(--anchor-width) overflow-x-hidden overflow-y-auto overscroll-contain rounded-lg p-1",
             popupSurface,
             popupMotion,
             className
@@ -111,7 +111,7 @@ function SelectItem({
     <SelectPrimitive.Item
       data-slot="select-item"
       className={cn(
-        "relative flex min-h-11 w-full cursor-default items-center rounded-lg py-2 pr-10 pl-3 text-sm outline-hidden select-none data-disabled:pointer-events-none data-disabled:opacity-50 data-highlighted:bg-accent data-highlighted:text-accent-foreground data-selected:font-medium",
+        "relative flex min-h-11 w-full cursor-default items-center rounded-md py-2 pr-10 pl-3 text-sm outline-hidden select-none data-disabled:pointer-events-none data-disabled:opacity-50 data-highlighted:bg-accent data-highlighted:text-accent-foreground data-selected:font-medium",
         className
       )}
       {...props}

@@ -52,13 +52,17 @@
   --color-popover: var(--popover);
   --color-card-foreground: var(--card-foreground);
   --color-card: var(--card);
-  --radius-sm: calc(var(--radius) * 0.6);
-  --radius-md: calc(var(--radius) * 0.8);
-  --radius-lg: var(--radius);
-  --radius-xl: calc(var(--radius) * 1.4);
-  --radius-2xl: calc(var(--radius) * 1.8);
-  --radius-3xl: calc(var(--radius) * 2.2);
-  --radius-4xl: calc(var(--radius) * 2.6);
+  /*
+   * Radios: cuatro niveles (8, 12, 20 y 28 px) y una regla: el de dentro es el de
+   * fuera menos el relleno. `sm` queda solo para lo diminuto (casillas, marcas).
+   */
+  --radius-sm: 6px;
+  --radius-md: 8px;
+  --radius-lg: 12px;
+  --radius-xl: 12px;
+  --radius-2xl: 20px;
+  --radius-3xl: 28px;
+  --radius-4xl: 28px;
   /* Frena pronto y asienta despacio: la curva de los menús y hojas del sistema. */
   --ease-out-soft: var(--ease-enter);
 
@@ -78,6 +82,21 @@
   --radius-control: 12px;
   --radius-panel: 20px;
   --radius-sheet: 28px;
+}
+
+/*
+ * Escala tipográfica del CRM: cuerpo de 17 px, secundario de 15 y un mínimo
+ * absoluto de 13 (peso 500 y algo de aire entre letras) para datos densos.
+ */
+@theme {
+  --text-xs: 0.8125rem;
+  --text-xs--line-height: 1.4;
+  --text-xs--letter-spacing: 0.005em;
+  --text-xs--font-weight: 500;
+  --text-sm: 0.9375rem;
+  --text-sm--line-height: 1.4;
+  --text-base: 1.0625rem;
+  --text-base--line-height: 1.45;
 }
 
 /* --tw-duration: para que también las entradas y salidas (`animate-in`/`animate-out`) usen el tiempo con nombre. */
@@ -121,11 +140,17 @@
     color-scheme: dark;
   }
   body {
-    @apply bg-background text-foreground antialiased;
+    @apply bg-background text-base text-foreground antialiased;
     font-feature-settings: "cv02", "cv03", "cv04", "cv11";
   }
   h1, h2, h3, h4, h5, h6 {
-    @apply font-heading tracking-tight;
+    @apply font-heading;
+    /* Sin `tracking-*`: así el interletrado de cada escala (`text-step`…) manda cuando la lleva. */
+    letter-spacing: -0.018em;
+  }
+  /* Iconos: un solo grosor de trazo. Los muy pequeños (≤ 12 px) lo suben para no perderse. */
+  .lucide {
+    stroke-width: 1.75;
   }
   ::selection {
     @apply bg-primary/20;

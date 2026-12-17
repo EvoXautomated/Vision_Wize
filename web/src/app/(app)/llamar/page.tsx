@@ -34,16 +34,16 @@ export default function CallsPage() {
   return (
     <div className="grid gap-4">
       <div>
-        <h1 className="text-2xl font-semibold">{t.calls.title}</h1>
+        <h1 className="text-step">{t.calls.title}</h1>
         <p className="text-muted-foreground">{t.calls.subtitle}</p>
       </div>
       <QueryStatus query={calls} label={t.calls.queryLabel} />
       {calls.data && !calls.data.length && (
-        <p className="rounded-xl border bg-card p-8 text-center text-muted-foreground">{t.calls.empty}</p>
+        <p className="rounded-2xl border bg-card p-8 text-center text-muted-foreground">{t.calls.empty}</p>
       )}
       <ul className="grid gap-3">
         {calls.data?.map((c) => (
-          <li key={c.id} className="grid gap-3 rounded-xl border bg-card p-4">
+          <li key={c.id} className="grid gap-3 rounded-2xl border bg-card p-4">
             <div className="flex flex-wrap items-start justify-between gap-2">
               <div>
                 <Link href={`/clientes/${c.client.id}`} onPointerDown={() => prefetch.client(c.client.id)} className="font-medium hover:underline">{c.client.firstName} {c.client.lastName}</Link>
