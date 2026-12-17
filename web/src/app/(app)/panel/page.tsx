@@ -146,7 +146,8 @@ export default function PanelPage() {
             <CardDescription>{t.last30}</CardDescription>
           </CardHeader>
           <CardContent>
-            <dl className="grid grid-cols-4 divide-x divide-border">
+            {/* La segunda columna lleva la etiqueta más larga («SMS entregados»): algo más ancha para que no se corte. */}
+            <dl className="grid grid-cols-[1fr_1.35fr_1fr_1fr] divide-x divide-border">
               <Figure label={t.sent} value={fmt.number(m.sent30)} />
               <Figure label={t.delivered} value={fmt.number(m.delivered30)} />
               <Figure label={t.failed} value={fmt.number(m.failed30)} alert={m.failed30 > 0} />
