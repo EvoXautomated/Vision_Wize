@@ -40,6 +40,9 @@ import {
 
 type Tx = Prisma.TransactionClient;
 
+/** Pasos en los que el cliente sigue en la tienda (los mismos que impiden abrirle otra visita). */
+const IN_SHOP: VisitStatus[] = [VisitStatus.reception, VisitStatus.exam, VisitStatus.sale];
+
 /** Nombre completo sin tildes, en minúsculas y con un solo espacio entre palabras. */
 export const searchKeyOf = (first: string, last: string) => fold(`${first} ${last}`).split(/\s+/).join(' ');
 
@@ -589,6 +592,7 @@ export class ClientsService {
         fill.familyId = await this.joinFamilies(tx, target.familyId, source.familyId);
       }
       await tx.client.update({ where: { id: targetId }, data: fill });
+      await this.foldOpenVisits(tx, targetId, sourceId, user, now);
       for (const model of ['note', 'visit', 'appointment', 'message'] as const) {
         await (tx[model] as unknown as Prisma.NoteDelegate).updateMany({
           where: { clientId: sourceId },
@@ -642,6 +646,46 @@ export class ClientsService {
       await this.audit.log(user.id, 'client', sourceId, 'merged_into', { targetId }, tx);
     });
     return toClientJson(await this.findVisible(targetId, user));
+  }
+
+  /**
+   * Al unir dos fichas que estaban a la vez en la tienda (la de siempre y la
+   * que abrió el registro del iPad) queda una sola visita en curso: la más
+   * avanzada y, a igualdad, la de la ficha que queda. Las demás se cancelan y
+   * lo que tuvieran apuntado (examen, montura, vendedora, médico, cita, notas)
+   * pasa a la que sigue, sin pisar lo que esta ya tenía.
+   */
+  private async foldOpenVisits(tx: Tx, targetId: string, sourceId: string, user: AuthUser, now: Date) {
+    const open = await tx.visit.findMany({
+      where: { clientId: { in: [targetId, sourceId] }, status: { in: IN_SHOP } },
+      orderBy: { createdAt: 'asc' },
+    });
+    if (open.length < 2) return;
+    const rank = (v: (typeof open)[number]) => IN_SHOP.indexOf(v.status) * 2 + (v.clientId === targetId ? 1 : 0);
+    const [kept, ...rest] = [...open].sort((a, b) => rank(b) - rank(a));
+    const data: Prisma.VisitUncheckedUpdateInput = {};
+    const notes = [kept.notes];
+    for (const other of rest) {
+      for (const k of ['examDate', 'frame', 'sellerId', 'doctorId', 'appointmentId'] as const) {
+        if (kept[k] == null && data[k] == null && other[k] != null) Object.assign(data, { [k]: other[k] });
+      }
+      if (other.notes && !notes.includes(other.notes)) notes.push(other.notes);
+      await tx.visit.update({
+        where: { id: other.id },
+        data: {
+          status: VisitStatus.cancelled,
+          statusAt: now,
+          // La cita es de una sola visita: si pasa a la que sigue, esta la suelta.
+          appointmentId: data.appointmentId === other.appointmentId ? null : undefined,
+        },
+      });
+      await this.audit.log(user.id, 'visit', other.id, 'status', { from: other.status, to: 'cancelled', mergedIntoVisitId: kept.id }, tx);
+    }
+    const joined = notes.filter(Boolean).join('\n');
+    if (joined !== (kept.notes ?? '')) data.notes = joined;
+    if (!Object.keys(data).length) return;
+    await tx.visit.update({ where: { id: kept.id }, data });
+    await this.audit.log(user.id, 'visit', kept.id, 'update', diff(kept as unknown as Record<string, unknown>, data as Record<string, unknown>), tx);
   }
 
   // ───────────── Familia ─────────────
