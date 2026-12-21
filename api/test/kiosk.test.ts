@@ -608,6 +608,40 @@ describe('el equipo y los registros', () => {
     expect(after).toMatchObject({ registration: null, selfRegistered: false });
   });
 
+  it('unir dos fichas que estaban en recepción deja una sola visita en curso, la de la ficha que queda', async () => {
+    const { fresh, old } = await duplicatePair('Dosvisitas');
+    const mine = (await reception.post('/visits', { clientId: old.id, notes: 'Trae la receta' }).expect(201)).body;
+    const theirs = await api.prisma.visit.findFirstOrThrow({ where: { clientId: fresh.id } });
+    await reception.post(`/clients/${old.id}/merge`, { sourceId: fresh.id }).expect(201);
+    const visits = await api.prisma.visit.findMany({ where: { clientId: old.id }, orderBy: { createdAt: 'asc' } });
+    expect(visits.map((v) => [v.id, v.status])).toEqual([[theirs.id, 'cancelled'], [mine.id, 'reception']]);
+    const board = (await reception.get('/today').expect(200)).body.visits as { status: string; client: { id: string } }[];
+    expect(board.filter((v) => v.client.id === old.id && v.status === 'reception')).toHaveLength(1);
+    const log = await api.prisma.auditLog.findFirstOrThrow({ where: { entity: 'visit', entityId: theirs.id, action: 'status' } });
+    expect(log.changes).toMatchObject({ from: 'reception', to: 'cancelled', mergedIntoVisitId: mine.id });
+  });
+
+  it('si la visita de la ficha que se va iba más avanzada, sigue esa y recoge lo apuntado en la otra', async () => {
+    const { fresh, old } = await duplicatePair('Avanzada');
+    const mine = (await reception.post('/visits', { clientId: old.id, notes: 'Trae la receta', sellerId: api.ids.luz }).expect(201)).body;
+    const theirs = await api.prisma.visit.findFirstOrThrow({ where: { clientId: fresh.id } });
+    await api.prisma.visit.update({ where: { id: theirs.id }, data: { status: 'exam', examDate: new Date('2026-12-01'), notes: 'Primera vez' } });
+    await reception.post(`/clients/${old.id}/merge`, { sourceId: fresh.id }).expect(201);
+    const kept = await api.prisma.visit.findUniqueOrThrow({ where: { id: theirs.id } });
+    expect(kept).toMatchObject({ clientId: old.id, status: 'exam', sellerId: api.ids.luz, notes: 'Primera vez\nTrae la receta' });
+    expect((await api.prisma.visit.findUniqueOrThrow({ where: { id: mine.id } })).status).toBe('cancelled');
+    // El examen de la visita que sigue cuenta en la ficha, y no se le abre otra visita.
+    expect((await ficha(old.id)).lastExamAt).toContain('2026-12-01');
+    await reception.post('/visits', { clientId: old.id }).expect(400);
+  });
+
+  it('con una sola visita en curso, unir no la toca', async () => {
+    const { fresh, old } = await duplicatePair('Unavisita');
+    const theirs = await api.prisma.visit.findFirstOrThrow({ where: { clientId: fresh.id } });
+    await reception.post(`/clients/${old.id}/merge`, { sourceId: fresh.id }).expect(201);
+    expect(await api.prisma.visit.findMany({ where: { clientId: old.id } })).toMatchObject([{ id: theirs.id, status: 'reception' }]);
+  });
+
   describe('unir fichas con otro teléfono', () => {
     /** Ficha del equipo con el teléfono A y otra del quiosco con el teléfono B y consentimiento SMS. */
     const pair = async (lastName: string, extra: Body = {}) => {
