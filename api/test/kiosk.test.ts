@@ -635,6 +635,31 @@ describe('el equipo y los registros', () => {
     await reception.post('/visits', { clientId: old.id }).expect(400);
   });
 
+  it('la cita, la montura y el médico de la visita que se cancela pasan a la que sigue', async () => {
+    const { fresh, old } = await duplicatePair('Traspaso');
+    const mine = (await reception.post('/visits', { clientId: old.id }).expect(201)).body;
+    await api.prisma.visit.update({ where: { id: mine.id }, data: { status: 'exam' } });
+    const startsAt = new Date(Date.now() + 72 * 3_600_000).toISOString();
+    const appt = (await reception.post('/appointments', { clientId: fresh.id, startsAt }).expect(201)).body;
+    const theirs = await api.prisma.visit.findFirstOrThrow({ where: { clientId: fresh.id } });
+    await api.prisma.visit.update({
+      where: { id: theirs.id },
+      data: { appointmentId: appt.id, frame: 'Ray-Ban RB5154', doctorId: api.ids.doctor },
+    });
+    await reception.post(`/clients/${old.id}/merge`, { sourceId: fresh.id }).expect(201);
+    // Sigue la de la ficha que queda (iba por examen) y recoge lo de la otra.
+    expect(await api.prisma.visit.findUniqueOrThrow({ where: { id: mine.id } })).toMatchObject({
+      status: 'exam', appointmentId: appt.id, frame: 'Ray-Ban RB5154', doctorId: api.ids.doctor,
+    });
+    // La cita es de una sola visita: la cancelada la suelta.
+    expect(await api.prisma.visit.findUniqueOrThrow({ where: { id: theirs.id } })).toMatchObject({
+      clientId: old.id, status: 'cancelled', appointmentId: null,
+    });
+    expect((await api.prisma.appointment.findUniqueOrThrow({ where: { id: appt.id } })).clientId).toBe(old.id);
+    const log = await api.prisma.auditLog.findFirstOrThrow({ where: { entity: 'visit', entityId: mine.id, action: 'update' } });
+    expect(Object.keys(log.changes as Body).sort()).toEqual(['appointmentId', 'doctorId', 'frame']);
+  });
+
   it('con una sola visita en curso, unir no la toca', async () => {
     const { fresh, old } = await duplicatePair('Unavisita');
     const theirs = await api.prisma.visit.findFirstOrThrow({ where: { clientId: fresh.id } });
