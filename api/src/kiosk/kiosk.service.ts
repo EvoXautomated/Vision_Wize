@@ -13,6 +13,7 @@ import {
 } from '../generated/prisma/client.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { SettingsService } from '../settings/settings.service.js';
+import { VisitsService } from '../visits/visits.service.js';
 import { KioskRegistrationDto } from './kiosk.dto.js';
 import { classify } from './match.js';
 
@@ -53,6 +54,7 @@ export class KioskService {
     private readonly clients: ClientsService,
     private readonly settings: SettingsService,
     private readonly audit: AuditService,
+    private readonly visits: VisitsService,
   ) {}
 
   /** Lo que necesita la pantalla del quiosco. Ningún dato de clientes. */
@@ -68,7 +70,8 @@ export class KioskService {
 
   /**
    * Alta desde el iPad. Responde siempre `{ ok: true }` con datos válidos, sea
-   * un cliente nuevo, la misma persona o un posible duplicado.
+   * un cliente nuevo, la misma persona o un posible duplicado. En los tres
+   * casos el cliente queda en recepción: registrarse es haber llegado.
    */
   async register(dto: KioskRegistrationDto, deviceToken: string | undefined, lang: Lang): Promise<{ ok: true }> {
     const deviceId = await this.devices.require(deviceToken);
@@ -142,6 +145,7 @@ export class KioskService {
           await this.audit.log(null, 'client', client.id, 'update', { ...via, ...changes }, tx);
         }
         await this.record(tx, client.id, RegistrationOutcome.matched, null, pending, deviceId, lang);
+        await this.visits.openFromKiosk(tx, client, via, now);
         return;
       }
 
@@ -182,6 +186,7 @@ export class KioskService {
         deviceId,
         lang,
       );
+      await this.visits.openFromKiosk(tx, client, via, now);
     });
     return { ok: true };
   }
