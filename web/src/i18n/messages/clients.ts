@@ -41,6 +41,8 @@ export const es = {
     unsubscribed: "Dado de baja de mensajes",
     selfRegistered: "Autorregistro · sin confirmar",
     arrived: "Llegó",
+    /** En lugar de «Llegó» cuando ya tiene una visita en curso; abre su detalle. */
+    inShop: (step: string) => `En la tienda · ${step}`,
     book: "Agendar",
     mergeDuplicate: "Unir duplicado",
     deleteFile: "Eliminar ficha",
@@ -227,6 +229,7 @@ export const en: typeof es = {
     unsubscribed: "Unsubscribed from messages",
     selfRegistered: "Self-registered · not confirmed",
     arrived: "Check in",
+    inShop: (step) => `In the shop · ${step}`,
     book: "Book",
     mergeDuplicate: "Merge duplicate",
     deleteFile: "Delete record",

@@ -9,6 +9,7 @@ import {
   MessageSquareIcon,
   PencilIcon,
   PhoneIcon,
+  StoreIcon,
   Trash2Icon,
 } from "lucide-react"
 import { useParams, useRouter } from "next/navigation"
@@ -42,7 +43,10 @@ import { useFormat, useT } from "@/i18n"
 import { api, ApiError } from "@/lib/api"
 import { formatPhone } from "@/lib/format"
 import { useSession } from "@/lib/session"
-import type { Appointment, Client, ConsentSource, TimelineItem, Visit } from "@/lib/types"
+import type { Appointment, Client, ConsentSource, TimelineItem, Visit, VisitStatus } from "@/lib/types"
+
+/** Pasos en los que el cliente sigue en la tienda: la API no abre otra visita mientras tanto. */
+const IN_SHOP: VisitStatus[] = ["reception", "exam", "sale"]
 
 export default function ClientPage() {
   const { id } = useParams<{ id: string }>()
@@ -65,6 +69,9 @@ export default function ClientPage() {
   const timeline = useQuery({ queryKey: ["client", id, "timeline"], queryFn: () => api<TimelineItem[]>(`/clients/${id}/timeline`) })
   const visits = useQuery({ queryKey: ["client", id, "visits"], queryFn: () => api<Visit[]>(`/clients/${id}/visits`) })
   const appts = useQuery({ queryKey: ["client", id, "appointments"], queryFn: () => api<Appointment[]>(`/clients/${id}/appointments`) })
+
+  // Con una visita en curso (la abre también el registro del iPad) no hay «Llegó»: se muestra por dónde va.
+  const current = visits.data?.find((v) => IN_SHOP.includes(v.status))
 
   // Ficha unida a otra: redirige a la que quedó.
   useEffect(() => {
@@ -121,7 +128,11 @@ export default function ClientPage() {
           </div>
         </div>
         <div className="flex flex-wrap gap-2">
-          <Button size="lg" onClick={() => startVisit.mutate()} disabled={startVisit.isPending}><DoorOpenIcon /> {t.arrived}</Button>
+          {current ? (
+            <Button size="lg" variant="secondary" onClick={() => setVisit(current)}><StoreIcon aria-hidden /> {t.inShop(all.common.visit[current.status])}</Button>
+          ) : (
+            <Button size="lg" onClick={() => startVisit.mutate()} disabled={startVisit.isPending || visits.isPending}><DoorOpenIcon /> {t.arrived}</Button>
+          )}
           {can("appointments.write") && (
             <Button size="lg" variant="outline" onClick={() => { setAppt(undefined); setBooking(true) }}><CalendarPlusIcon /> {t.book}</Button>
           )}

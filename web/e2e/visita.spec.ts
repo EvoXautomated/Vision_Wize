@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test"
-import { column, login, TEAM, watchCsp } from "./helpers"
+import { column, login, registerClient, stamp, TEAM, toast, watchCsp } from "./helpers"
 
 test("una visita completa: llegada, examen, venta, lentes listos y entrega", async ({ page }) => {
   const blocked = watchCsp(page)
@@ -36,6 +36,21 @@ test("una visita completa: llegada, examen, venta, lentes listos y entrega", asy
   await expect(page.getByText(`(786) ${stamp.slice(0, 3)}-${stamp.slice(3)}`).first()).toBeVisible()
 
   expect(blocked).toEqual([])
+})
+
+test("con una visita en curso, la ficha dice por dónde va en lugar de «Llegó»", async ({ page }) => {
+  const s = stamp()
+  await login(page, TEAM.reception)
+  await registerClient(page, { lastName: `Encurso${s}`, phone: `786${s}` })
+
+  await page.getByRole("button", { name: "Llegó", exact: true }).click()
+  await expect(toast(page, "Visita abierta: está en recepción")).toBeVisible()
+  // Ya no se puede abrir otra: el botón pasa a mostrar el paso y abre la visita.
+  const inShop = page.getByRole("button", { name: "En la tienda · Recepción" })
+  await expect(inShop).toBeVisible()
+  await expect(page.getByRole("button", { name: "Llegó", exact: true })).toHaveCount(0)
+  await inShop.click()
+  await expect(page.getByRole("dialog")).toBeVisible()
 })
 
 test("buscar un cliente y abrir su ficha", async ({ page }) => {
