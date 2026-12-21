@@ -412,7 +412,9 @@ describe('el equipo y los registros', () => {
     await ok({ firstName: 'Con', lastName: 'Visita', phone: phone() });
     const [v] = await clientsNamed('con visita');
     expect((await ficha(v.id)).selfRegistered).toBe(true);
-    await reception.post('/visits', { clientId: v.id }).expect(201);
+    // La visita que abrió el quiosco no confirma la ficha; atenderla, sí.
+    const visit = await api.prisma.visit.findFirstOrThrow({ where: { clientId: v.id } });
+    await reception.post(`/visits/${visit.id}/status`, { status: 'exam' }).expect(201);
     expect((await ficha(v.id)).selfRegistered).toBe(false);
     // Una ficha hecha por el equipo nunca está «sin confirmar».
     const made = (await reception.post('/clients', { firstName: 'Del', lastName: 'Equipo', phone: phone() }).expect(201)).body;
@@ -519,14 +521,50 @@ describe('el equipo y los registros', () => {
     expect(await ficha(made.id)).toMatchObject({ phone: `1${a}`, smsConsentAt: null, registration: null });
   });
 
-  it('cuando ana abre la visita de un autorregistrado sin vendedora, la ficha pasa a ser suya', async () => {
+  it('registrarse deja al cliente en recepción, sin confirmar la ficha', async () => {
+    await ok({ firstName: 'Entra', lastName: 'Sola', phone: phone() });
+    const [c] = await clientsNamed('entra sola');
+    const board = (await reception.get('/today').expect(200)).body.visits as { status: string; seller: unknown; client: { id: string } }[];
+    expect(board.filter((v) => v.client.id === c.id)).toMatchObject([{ status: 'reception', seller: null }]);
+    expect(await ficha(c.id)).toMatchObject({ selfRegistered: true, firstVisitAt: expect.any(String) });
+    expect(await titles(c.id)).toContain('Llegó a la tienda');
+    // Ya está en curso: el equipo no abre otra.
+    await reception.post('/visits', { clientId: c.id }).expect(400);
+  });
+
+  it('quien ya era cliente también entra en recepción, con su vendedora', async () => {
+    const tel = phone();
+    const made = (await reception.post('/clients', { firstName: 'Vuelve', lastName: 'Hoy', phone: tel, sellerId: api.ids.luz }).expect(201)).body;
+    await ok({ firstName: 'Vuelve', lastName: 'Hoy', phone: tel });
+    const visits = await api.prisma.visit.findMany({ where: { clientId: made.id } });
+    expect(visits).toMatchObject([{ status: 'reception', sellerId: api.ids.luz }]);
+    // Registrarse otra vez con la visita en curso no abre una segunda.
+    await ok({ firstName: 'Vuelve', lastName: 'Hoy', phone: tel });
+    expect(await api.prisma.visit.count({ where: { clientId: made.id } })).toBe(1);
+  });
+
+  it('un posible duplicado entra en recepción con la ficha nueva', async () => {
+    const { old, fresh } = await duplicatePair('Recepción');
+    expect(await api.prisma.visit.count({ where: { clientId: fresh.id, status: 'reception' } })).toBe(1);
+    expect(await api.prisma.visit.count({ where: { clientId: old.id } })).toBe(0);
+  });
+
+  it('cuando ana atiende la visita de un autorregistrado sin vendedora, la ficha pasa a ser suya', async () => {
     await ok({ firstName: 'Para', lastName: 'Ana', phone: phone() });
     const [c] = await clientsNamed('para ana');
     await luz.get(`/clients/${c.id}`).expect(200);
-    const visit = (await ana.post('/visits', { clientId: c.id }).expect(201)).body;
+    const opened = await api.prisma.visit.findFirstOrThrow({ where: { clientId: c.id } });
+    const visit = (await ana.post(`/visits/${opened.id}/status`, { status: 'sale' }).expect(201)).body;
     expect(visit.seller.id).toBe(api.ids.ana);
-    expect((await ficha(c.id, ana)).seller.id).toBe(api.ids.ana);
+    expect(await ficha(c.id, ana)).toMatchObject({ seller: { id: api.ids.ana }, selfRegistered: false });
     await luz.get(`/clients/${c.id}`).expect(404);
+    // Asignar la vendedora en la visita hace lo mismo.
+    await ok({ firstName: 'Para', lastName: 'Luz', phone: phone() });
+    const [d] = await clientsNamed('para luz');
+    const other = await api.prisma.visit.findFirstOrThrow({ where: { clientId: d.id } });
+    await reception.patch(`/visits/${other.id}`, { sellerId: api.ids.luz }).expect(200);
+    expect((await ficha(d.id)).seller.id).toBe(api.ids.luz);
+    await ana.get(`/clients/${d.id}`).expect(404);
     // Una ficha del equipo sin vendedora sigue igual al abrirle la visita.
     const made = (await reception.post('/clients', { firstName: 'Sin', lastName: 'Dueña', phone: phone() }).expect(201)).body;
     await reception.post('/visits', { clientId: made.id, sellerId: api.ids.luz }).expect(201);

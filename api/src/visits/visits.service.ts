@@ -5,7 +5,7 @@ import type { AuthUser } from '../common/decorators.js';
 import { toDate, ymd } from '../common/normalize.js';
 import { VISIT_TARGETS } from '../common/permissions.js';
 import { shopDate, shopDayRange } from '../common/tz.js';
-import { AppointmentStatus, Prisma, Role, VisitStatus } from '../generated/prisma/client.js';
+import { AppointmentStatus, type Client, Prisma, Role, VisitStatus } from '../generated/prisma/client.js';
 import { MessagesService } from '../messages/messages.service.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { SettingsService } from '../settings/settings.service.js';
@@ -19,6 +19,9 @@ export const FLOW: VisitStatus[] = [
   VisitStatus.ready,
   VisitStatus.delivered,
 ];
+
+/** Visitas en curso dentro de la tienda: mientras haya una, no se abre otra. */
+const IN_SHOP: VisitStatus[] = [VisitStatus.reception, VisitStatus.exam, VisitStatus.sale];
 
 const visitInclude = {
   client: { select: { id: true, firstName: true, lastName: true, phone: true, sellerId: true } },
@@ -98,7 +101,7 @@ export class VisitsService {
   async create(dto: CreateVisitDto, user: AuthUser) {
     const client = await this.clients.findVisible(dto.clientId, user);
     const open = await this.prisma.visit.findFirst({
-      where: { clientId: client.id, status: { in: [VisitStatus.reception, VisitStatus.exam, VisitStatus.sale] } },
+      where: { clientId: client.id, status: { in: IN_SHOP } },
     });
     if (open) throw new BadRequestException('Este cliente ya tiene una visita en curso');
     const visit = await this.prisma.$transaction(async (tx) => {
@@ -118,28 +121,59 @@ export class VisitsService {
         include: visitInclude,
       });
       const now = new Date();
-      const data: Prisma.ClientUncheckedUpdateInput = {};
-      if (!client.firstVisitAt) data.firstVisitAt = now;
-      if (client.selfRegisteredAt) {
-        // Abrirle la visita confirma la ficha autorregistrada, y si no tenía
-        // vendedora pasa a ser de la de la visita (deja de verse para las demás).
-        if (!client.confirmedAt) data.confirmedAt = now;
-        if (!client.sellerId && v.sellerId) data.sellerId = v.sellerId;
-      }
-      if (Object.keys(data).length) await tx.client.update({ where: { id: client.id }, data });
-      if (data.sellerId) {
-        await this.audit.log(user.id, 'client', client.id, 'update', { sellerId: { from: null, to: data.sellerId } }, tx);
-      }
+      if (!client.firstVisitAt) await tx.client.update({ where: { id: client.id }, data: { firstVisitAt: now } });
+      await this.adopt(tx, client, v.sellerId, user, now);
       await this.audit.log(user.id, 'visit', v.id, 'create', {}, tx);
       return v;
     });
     return toVisitJson(visit, await this.canSales(user));
   }
 
+  /**
+   * El cliente acaba de registrarse en el iPad de la tienda: entra en recepción
+   * sin que nadie tenga que tocar «Llegó un cliente». Si ya tenía una visita en
+   * curso no se abre otra. La ficha sigue sin confirmar hasta que el equipo
+   * atienda la visita (`adopt`).
+   */
+  async openFromKiosk(
+    tx: Prisma.TransactionClient,
+    client: Pick<Client, 'id' | 'sellerId' | 'firstVisitAt'>,
+    via: Record<string, unknown>,
+    now: Date,
+  ): Promise<void> {
+    const open = await tx.visit.findFirst({ where: { clientId: client.id, status: { in: IN_SHOP } } });
+    if (open) return;
+    const v = await tx.visit.create({ data: { clientId: client.id, sellerId: client.sellerId } });
+    if (!client.firstVisitAt) await tx.client.update({ where: { id: client.id }, data: { firstVisitAt: now } });
+    await this.audit.log(null, 'visit', v.id, 'create', via, tx);
+  }
+
+  /**
+   * El equipo atiende la visita de una ficha autorregistrada: la confirma, y si
+   * no tenía vendedora pasa a ser de la de la visita (deja de verse para las demás).
+   */
+  private async adopt(
+    tx: Prisma.TransactionClient,
+    client: Pick<Client, 'id' | 'sellerId' | 'selfRegisteredAt' | 'confirmedAt'>,
+    sellerId: string | null,
+    user: AuthUser,
+    now: Date,
+  ) {
+    if (!client.selfRegisteredAt) return;
+    const data: Prisma.ClientUncheckedUpdateInput = {};
+    if (!client.confirmedAt) data.confirmedAt = now;
+    if (!client.sellerId && sellerId) data.sellerId = sellerId;
+    if (!Object.keys(data).length) return;
+    await tx.client.update({ where: { id: client.id }, data });
+    if (data.sellerId) {
+      await this.audit.log(user.id, 'client', client.id, 'update', { sellerId: { from: null, to: data.sellerId } }, tx);
+    }
+  }
+
   async update(id: string, dto: UpdateVisitDto, user: AuthUser) {
     const before = await this.prisma.visit.findUnique({ where: { id } });
     if (!before) throw new NotFoundException('Visita no encontrada');
-    await this.clients.findVisible(before.clientId, user);
+    const client = await this.clients.findVisible(before.clientId, user);
     if (dto.examDate !== undefined && !(await this.settings.can(user.role, 'exam.write'))) {
       throw new ForbiddenException('No puedes cambiar la fecha del examen');
     }
@@ -157,7 +191,8 @@ export class VisitsService {
       notes: dto.notes,
     };
     await this.prisma.$transaction(async (tx) => {
-      await tx.visit.update({ where: { id }, data });
+      const updated = await tx.visit.update({ where: { id }, data });
+      await this.adopt(tx, client, updated.sellerId, user, new Date());
       if (dto.examDate !== undefined) await this.clients.recomputeExam(tx, before.clientId);
       const changes = diff(
         { ...before, examDate: ymd(before.examDate) } as Record<string, unknown>,
@@ -171,7 +206,7 @@ export class VisitsService {
   async setStatus(id: string, status: VisitStatus, user: AuthUser) {
     const v = await this.prisma.visit.findUnique({ where: { id } });
     if (!v) throw new NotFoundException('Visita no encontrada');
-    await this.clients.findVisible(v.clientId, user);
+    const client = await this.clients.findVisible(v.clientId, user);
     if (v.status === status) return this.get(id, user);
     if (user.role !== Role.owner) {
       if (!VISIT_TARGETS[user.role].includes(status)) {
@@ -185,11 +220,14 @@ export class VisitsService {
       }
     }
     const now = new Date();
+    // Una visita sin vendedora (la abrió el quiosco) es de la primera vendedora que la mueve.
+    const sellerId = v.sellerId ?? (user.role === Role.seller ? user.id : null);
     await this.prisma.$transaction(async (tx) => {
       await tx.visit.update({
         where: { id },
         data: {
           status,
+          sellerId,
           statusAt: now,
           readyAt: status === VisitStatus.ready ? now : undefined,
           deliveredAt: status === VisitStatus.delivered ? now : undefined,
@@ -199,7 +237,9 @@ export class VisitsService {
       if (status === VisitStatus.cancelled || v.status === VisitStatus.cancelled) {
         await this.clients.recomputeExam(tx, v.clientId);
       }
-      await this.audit.log(user.id, 'visit', id, 'status', { from: v.status, to: status }, tx);
+      await this.adopt(tx, client, sellerId, user, now);
+      const seller = sellerId !== v.sellerId ? { sellerId: { from: v.sellerId, to: sellerId } } : {};
+      await this.audit.log(user.id, 'visit', id, 'status', { from: v.status, to: status, ...seller }, tx);
     });
     if (status === VisitStatus.ready) await this.messages.readyNotice(id);
     return this.get(id, user);

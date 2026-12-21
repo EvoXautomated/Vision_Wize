@@ -1,5 +1,5 @@
 import { expect, type Page, test } from "@playwright/test"
-import { choose, enterKiosk, login, openClient, openSection, registerClient, stamp, TEAM, toast } from "./helpers"
+import { choose, column, enterKiosk, login, openClient, openSection, registerClient, stamp, TEAM, toast } from "./helpers"
 
 /*
  * Modo registro: el cliente se registra solo en el iPad. La API limita el
@@ -66,6 +66,8 @@ test("un cliente se registra y recepción lo ve en Hoy", async ({ page }) => {
   const row = page.getByRole("link", { name: `${fullName}, nuevo` })
   await expect(row).toBeVisible()
   await expect(row).toContainText("Nuevo")
+  // Registrarse es haber llegado: ya está en el tablero sin tocar «Llegó un cliente».
+  await expect(column(page, "Recepción").getByText(fullName)).toBeVisible()
 
   await row.click()
   await expect(page.getByRole("heading", { name: fullName, level: 1 })).toBeVisible()
