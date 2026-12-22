@@ -7,12 +7,15 @@
  *
  *  Values use OKLCH so hue/lightness can be tuned independently.
  *
- *  Paleta de Vision Wize (manual de marca):
+ *  Paleta de la interfaz (diseño, dic. 2026): cuatro colores y el texto en negro.
+ *    Blanco             #FFFFFF  oklch(1 0 0)            tarjetas y paneles
+ *    Marfil             #F7F4EE  oklch(0.968 0.009 85)   fondo
+ *    Warm Beige         #E5D6BA  oklch(0.881 0.041 83)   líneas y fondo secundario
  *    Muted Olive Green  #777B60  oklch(0.572 0.040 115)  color principal
- *    Antique Gold       #AD8749  oklch(0.647 0.093 78)   logo
- *    Champagne Gold     #D1B17A  oklch(0.776 0.081 81)   eslogan y adornos
- *    Warm Beige         #E5D6BA  oklch(0.881 0.041 83)   fondo secundario
- *    Ivory White        #F3F1E8  oklch(0.957 0.012 96)   fondo
+ *  Lo que no es uno de ellos (apoyos, bordes de campos) es una mezcla de dos.
+ *  Del manual de marca quedan, solo para el logo y sus adornos:
+ *    Antique Gold       #AD8749  oklch(0.647 0.093 78)
+ *    Champagne Gold     #D1B17A  oklch(0.776 0.081 81)
  *
  *  --primary es el oliva de la marca un paso más oscuro: con el tono exacto el
  *  texto claro de los botones se queda en 3.9:1 y no llega a AA (4.5:1). Los
@@ -36,26 +39,27 @@
   --brand-logo: var(--brand-gold);
 
   /* Surfaces */
-  --background: oklch(0.957 0.012 96);
-  --foreground: oklch(0.24 0.02 113);
-  --card: oklch(0.995 0.004 100);
-  --card-foreground: oklch(0.24 0.02 113);
-  --popover: oklch(0.995 0.004 100);
-  --popover-foreground: oklch(0.24 0.02 113);
+  --background: oklch(0.968 0.009 85);
+  --foreground: oklch(0.16 0 0);
+  --card: oklch(1 0 0);
+  --card-foreground: oklch(0.16 0 0);
+  --popover: oklch(1 0 0);
+  --popover-foreground: oklch(0.16 0 0);
 
   /* Brand */
   --primary: oklch(0.5 0.045 114);
-  --primary-foreground: oklch(0.985 0.008 96);
+  --primary-foreground: oklch(1 0 0);
   --secondary: oklch(0.881 0.041 83);
-  --secondary-foreground: oklch(0.3 0.04 85);
-  --accent: oklch(0.92 0.028 88);
-  --accent-foreground: oklch(0.3 0.04 100);
+  --secondary-foreground: oklch(0.16 0 0);
+  --accent: oklch(0.925 0.025 84);
+  --accent-foreground: oklch(0.16 0 0);
 
   /* Neutral */
-  --muted: oklch(0.925 0.016 92);
-  --muted-foreground: oklch(0.46 0.025 113);
-  --border: oklch(0.875 0.02 92);
-  --input: oklch(0.84 0.022 92);
+  /* El texto de apoyo es el negro aclarado, sin tinte. */
+  --muted: oklch(0.94 0.017 84);
+  --muted-foreground: oklch(0.44 0 0);
+  --border: oklch(0.881 0.041 83);
+  --input: oklch(0.82 0.04 83);
   --ring: oklch(0.572 0.04 115);
 
   /* Semantic status */
@@ -125,7 +129,7 @@
  * texto claro (el tono general se queda en 5.7:1).
  */
 .kiosk {
-  --muted-foreground: oklch(0.4 0.025 113);
+  --muted-foreground: oklch(0.4 0 0);
   --destructive: oklch(0.44 0.16 27);
   --primary: oklch(0.44 0.045 114);
   /*
@@ -154,13 +158,13 @@
 /* Contraste alto del sistema: texto de apoyo y bordes más marcados. */
 @media (prefers-contrast: more) {
   :root {
-    --muted-foreground: oklch(0.36 0.025 113);
+    --muted-foreground: oklch(0.36 0 0);
     --border: oklch(0.7 0.02 92);
     --input: oklch(0.62 0.022 92);
   }
   /* El registro fija su propio gris de apoyo: aquí también baja al del contraste alto. */
   .kiosk {
-    --muted-foreground: oklch(0.36 0.025 113);
+    --muted-foreground: oklch(0.36 0 0);
   }
 }
 

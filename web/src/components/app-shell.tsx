@@ -1,7 +1,7 @@
 "use client"
 
 import { useQuery } from "@tanstack/react-query"
-import { BarChart3Icon, CalendarDaysIcon, ChevronDownIcon, LogOutIcon, MegaphoneIcon, MonitorSmartphoneIcon, PhoneIcon, SettingsIcon, SunIcon, TriangleAlertIcon, UsersIcon, WifiOffIcon, XIcon } from "lucide-react"
+import { ChevronDownIcon, LogOutIcon, MonitorSmartphoneIcon, TriangleAlertIcon, WifiOffIcon, XIcon } from "lucide-react"
 import Link from "next/link"
 import { usePathname, useRouter } from "next/navigation"
 import { useEffect } from "react"
@@ -62,15 +62,15 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   if (!user) return null
 
   const nav = [
-    { href: "/", label: t.shell.nav.today, icon: SunIcon },
-    { href: "/clientes", label: t.shell.nav.clients, icon: UsersIcon },
-    { href: "/agenda", label: t.shell.nav.agenda, icon: CalendarDaysIcon },
-    { href: "/llamar", label: t.shell.nav.calls, icon: PhoneIcon, count: calls.data?.length },
-    ...(can("campaigns.send") ? [{ href: "/campanas", label: t.shell.nav.campaigns, icon: MegaphoneIcon }] : []),
+    { href: "/", label: t.shell.nav.today },
+    { href: "/clientes", label: t.shell.nav.clients },
+    { href: "/agenda", label: t.shell.nav.agenda },
+    { href: "/llamar", label: t.shell.nav.calls, count: calls.data?.length },
+    ...(can("campaigns.send") ? [{ href: "/campanas", label: t.shell.nav.campaigns }] : []),
     ...(can("settings.manage")
       ? [
-          { href: "/panel", label: t.shell.nav.panel, icon: BarChart3Icon },
-          { href: "/ajustes", label: t.shell.nav.settings, icon: SettingsIcon },
+          { href: "/panel", label: t.shell.nav.panel },
+          { href: "/ajustes", label: t.shell.nav.settings },
         ]
       : []),
   ]
@@ -85,7 +85,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
             <BrandWordmark className="hidden h-5 xl:block" />
           </Link>
           <nav aria-label={t.shell.mainNav} className="scrollbar-none flex flex-1 gap-1 overflow-x-auto py-1">
-            {nav.map(({ href, label, icon: Icon, count }) => (
+            {nav.map(({ href, label, count }) => (
               <Link
                 key={href}
                 href={href}
@@ -93,17 +93,17 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                 aria-current={active(href) ? "page" : undefined}
                 aria-label={count ? `${label} (${count})` : label}
                 className={cn(
-                  "relative flex h-11 items-center gap-2 rounded-lg px-3 text-sm font-medium whitespace-nowrap text-muted-foreground outline-none transition-colors duration-quick ease-enter",
-                  // iPad en vertical: icono encima del nombre, como una barra de pestañas, para que quepan todas.
-                  "md:max-lg:h-12 md:max-lg:flex-col md:max-lg:justify-center md:max-lg:gap-0.5 md:max-lg:px-2.5 md:max-lg:text-xs md:max-lg:leading-none",
-                  "hover:bg-muted hover:text-foreground focus-visible:ring-3 focus-visible:ring-ring/50",
-                  "aria-[current=page]:bg-primary/10 aria-[current=page]:text-primary dark:aria-[current=page]:bg-primary/15",
+                  "relative flex h-11 items-center gap-2 rounded-lg px-3 text-sm font-medium whitespace-nowrap text-foreground outline-none",
+                  "focus-visible:ring-3 focus-visible:ring-ring/50",
+                  // Solo texto: una línea bajo el nombre marca la sección abierta (y, más tenue, la que se va a tocar).
+                  "after:absolute after:inset-x-3 after:bottom-1.5 after:h-0.5 after:origin-left after:scale-x-0 after:rounded-full after:bg-foreground after:opacity-0 after:transition-[scale,opacity] after:duration-quick after:ease-enter",
+                  "hover:after:scale-x-100 hover:after:opacity-30 active:after:scale-x-100 active:after:opacity-30",
+                  "aria-[current=page]:after:scale-x-100 aria-[current=page]:after:opacity-100",
                 )}
               >
-                <Icon className="size-5" aria-hidden />
-                <span className="hidden md:inline">{label}</span>
+                {label}
                 {!!count && (
-                  <span className="min-w-5 rounded-full bg-warning px-1.5 text-center text-xs font-semibold text-warning-foreground tabular-nums md:max-lg:absolute md:max-lg:top-0 md:max-lg:right-0.5 md:max-lg:min-w-4 md:max-lg:px-1 md:max-lg:text-xs md:max-lg:leading-4">{count}</span>
+                  <span className="min-w-5 rounded-full bg-warning px-1.5 text-center text-xs font-semibold text-warning-foreground tabular-nums">{count}</span>
                 )}
               </Link>
             ))}

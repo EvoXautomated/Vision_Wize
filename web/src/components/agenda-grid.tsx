@@ -99,7 +99,7 @@ export function AgendaGrid({ days, appointments, onOpen, onSlot, onDay }: {
               <span className="sr-only">{t.agenda.dayCount(count)}</span>
             </>
           )
-          const className = "flex min-w-0 flex-col items-center gap-0.5 border-l py-2"
+          const className = "flex min-w-0 flex-col items-center gap-0.5 py-2"
           return onDay ? (
             <button
               key={ymd}
@@ -130,10 +130,11 @@ export function AgendaGrid({ days, appointments, onOpen, onSlot, onDay }: {
           const placed = layoutDay(spans.filter((s) => s.ymd === ymd), (s) => s)
           const nowAt = minutesOfDay(now) - fromHour * 60
           return (
-            <section key={ymd} aria-label={fmt.day(ymd, "dayLong")} className={cn("relative border-l", ymd === today && "bg-primary/[0.035]")} style={{ height }}>
+            <section key={ymd} aria-label={fmt.day(ymd, "dayLong")} className={cn("relative", ymd === today && "bg-primary/[0.035]")} style={{ height }}>
               {Array.from({ length: (hours.length * 60) / SLOT_MIN }, (_, i) => {
                 const hhmm = toHHmm(fromHour * 60 + i * SLOT_MIN)
-                const line = cn("absolute inset-x-0 border-t", i === 0 && "border-t-0", (i * SLOT_MIN) % 60 ? "border-dashed border-border/50" : "border-border")
+                // Solo la línea de cada hora: la media hora sigue siendo un hueco que se toca, sin raya.
+                const line = cn("absolute inset-x-0", i > 0 && (i * SLOT_MIN) % 60 === 0 && "border-t border-border")
                 const style = { top: px(i * SLOT_MIN), height: px(SLOT_MIN) }
                 return onSlot ? (
                   <button

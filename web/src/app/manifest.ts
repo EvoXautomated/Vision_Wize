@@ -7,8 +7,8 @@ export default function manifest(): MetadataRoute.Manifest {
     short_name: "Vision Wize",
     start_url: "/",
     display: "standalone",
-    background_color: "#f3f1e8",
-    theme_color: "#f3f1e8",
+    background_color: "#f7f4ee",
+    theme_color: "#f7f4ee",
     orientation: "any",
     icons: [
       { src: "/icon-192.png", sizes: "192x192", type: "image/png" },
