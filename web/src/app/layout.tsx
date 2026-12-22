@@ -41,7 +41,7 @@ export const viewport: Viewport = {
   maximumScale: 1,
   // La barra del navegador acompaña al tema (mismos tonos que --background).
   themeColor: [
-    { media: "(prefers-color-scheme: light)", color: "#f3f1e8" },
+    { media: "(prefers-color-scheme: light)", color: "#f7f4ee" },
     { media: "(prefers-color-scheme: dark)", color: "#14140e" },
   ],
   colorScheme: "light dark",
