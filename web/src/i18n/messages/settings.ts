@@ -83,7 +83,10 @@ export const es = {
     plainSms: "Enviar los SMS sin tildes",
     plainSmsHint: "Un SMS sin tildes admite 160 caracteres; con una sola tilde, 70. Así cada aviso cuesta 1 SMS en vez de 2. El correo conserva las tildes.",
     signature: "Firma de los mensajes",
+    signatureHint: "Es el nombre que ve el cliente en los mensajes y en el consentimiento. Debe coincidir con la marca registrada en Twilio. Vacía, se usa el nombre de la óptica.",
     /** Los nombres entre llaves son los que entiende el servidor: no se traducen. */
+    templatesLang: "Idioma de los textos",
+    templatesLangHint: "Cada cliente recibe los mensajes en el idioma de su ficha: el que eligió en el iPad o el que pongas al editarla.",
     variables: "Textos. Puedes usar {nombre}, {optica}, {telefono}, {fecha}, {hora} y {resena}.",
     smsCount: (len: number, parts: number) => `Por SMS: ~${len} caracteres · ${parts} SMS`,
     runNow: "Revisar y enviar ahora",
@@ -110,6 +113,8 @@ export const es = {
       address: "Dirección",
       website: "Página web",
       googleReviewUrl: "Enlace para dejar reseña en Google",
+      privacyUrl: "Enlace a la política de privacidad",
+      termsUrl: "Enlace a los términos y condiciones",
     } as Record<keyof Settings["business"], string>,
   },
   tags: {
@@ -238,6 +243,9 @@ export const en: typeof es = {
     plainSms: "Send texts without accents",
     plainSmsHint: "A text without accents fits 160 characters; with even one accent, 70. This way each notification costs 1 text instead of 2. Emails keep their accents.",
     signature: "Message signature",
+    signatureHint: "The name clients see in messages and in the consent text. It must match the brand registered with Twilio. If empty, your business name is used.",
+    templatesLang: "Template language",
+    templatesLangHint: "Each client gets messages in the language on their record: the one they chose on the iPad, or the one you set when editing it.",
     variables:
       "Message text. You can use {nombre} (client’s name), {optica} (your business), {telefono} (your phone), {fecha} (date), {hora} (time), and {resena} (review link).",
     smsCount: (len, parts) => `As a text: ~${len} characters · ${parts} ${parts === 1 ? "text" : "texts"}`,
@@ -265,6 +273,8 @@ export const en: typeof es = {
       address: "Address",
       website: "Website",
       googleReviewUrl: "Google review link",
+      privacyUrl: "Privacy policy link",
+      termsUrl: "Terms and conditions link",
     },
   },
   tags: {

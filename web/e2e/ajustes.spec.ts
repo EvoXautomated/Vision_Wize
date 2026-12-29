@@ -102,6 +102,26 @@ test("los datos de la óptica se guardan", async ({ page }) => {
   await expect(page.getByRole("tabpanel").getByLabel("Nombre de la óptica")).toHaveValue("Vision Wize")
 })
 
+test("los textos automáticos se editan en español y en inglés", async ({ page }) => {
+  await login(page, TEAM.owner)
+  await openSection(page, "Ajustes")
+  await page.getByRole("tab", { name: "Mensajes" }).click()
+  const panel = page.getByRole("tabpanel")
+  const ready = panel.getByRole("textbox", { name: "Lentes listos" })
+  await expect(ready).toHaveValue(/^Hola \{nombre\}/)
+  await panel.getByRole("radiogroup", { name: "Idioma de los textos" }).getByRole("radio", { name: "English" }).click()
+  await expect(ready).toHaveValue(/^Hi \{nombre\}, your glasses are ready/)
+  await ready.fill("Hi {nombre}, your glasses are waiting at {optica}.")
+  await panel.getByRole("button", { name: "Guardar" }).click()
+  await expect(toast(page, "Guardado")).toBeVisible()
+  await page.reload()
+  await page.getByRole("tab", { name: "Mensajes" }).click()
+  // El español no cambió; el inglés quedó guardado.
+  await expect(page.getByRole("tabpanel").getByRole("textbox", { name: "Lentes listos" })).toHaveValue(/^Hola \{nombre\}/)
+  await page.getByRole("tabpanel").getByRole("radiogroup", { name: "Idioma de los textos" }).getByRole("radio", { name: "English" }).click()
+  await expect(page.getByRole("tabpanel").getByRole("textbox", { name: "Lentes listos" })).toHaveValue("Hi {nombre}, your glasses are waiting at {optica}.")
+})
+
 test("un segundo dispositivo se autoriza con un código y deja de entrar al quitarlo", async ({ page, browser }) => {
   const deviceName = `iPad de prueba ${stamp()}`
   await login(page, TEAM.owner)

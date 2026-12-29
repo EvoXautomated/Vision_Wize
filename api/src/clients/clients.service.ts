@@ -6,7 +6,7 @@ import {
   NotFoundException,
 } from '@nestjs/common';
 import { AuditService, diff } from '../audit/audit.service.js';
-import { consentTexts } from '../common/consent.js';
+import { CONSENT_KINDS, type ConsentKind, consentTexts } from '../common/consent.js';
 import type { AuthUser } from '../common/decorators.js';
 import type { Lang } from '../common/error-i18n.js';
 import {
@@ -66,6 +66,10 @@ export const toClientJson = (c: ClientRow) => ({
   smsConsentAt: c.smsConsentAt,
   smsConsentText: c.smsConsentText,
   smsConsentSource: c.smsConsentSource,
+  smsPromoConsentAt: c.smsPromoConsentAt,
+  smsPromoConsentText: c.smsPromoConsentText,
+  smsPromoConsentSource: c.smsPromoConsentSource,
+  lang: c.lang,
   emailConsentAt: c.emailConsentAt,
   emailConsentText: c.emailConsentText,
   emailConsentSource: c.emailConsentSource,
@@ -111,6 +115,9 @@ const restrictedJson = (c: ClientRow) => ({
   smsConsentAt: null,
   smsConsentText: null,
   smsConsentSource: null,
+  smsPromoConsentAt: null,
+  smsPromoConsentText: null,
+  smsPromoConsentSource: null,
   emailConsentAt: null,
   emailConsentText: null,
   emailConsentSource: null,
@@ -142,41 +149,41 @@ const FILLABLE = [
  */
 const MERGE_CHANNELS = [
   { key: 'phone', consent: 'smsConsent', at: 'smsConsentAt', text: 'smsConsentText', source: 'smsConsentSource', norm: normalizePhone },
+  { key: 'phone', consent: 'smsPromoConsent', at: 'smsPromoConsentAt', text: 'smsPromoConsentText', source: 'smsPromoConsentSource', norm: normalizePhone },
   { key: 'email', consent: 'emailConsent', at: 'emailConsentAt', text: 'emailConsentText', source: 'emailConsentSource', norm: normalizeEmail },
 ] as const;
 
-interface ConsentFields {
-  smsConsentAt?: Date | null;
-  smsConsentText?: string | null;
-  smsConsentSource?: ConsentSource | null;
-  emailConsentAt?: Date | null;
-  emailConsentText?: string | null;
-  emailConsentSource?: ConsentSource | null;
-}
+type ConsentFields = {
+  [K in ConsentKind as `${K}ConsentAt`]?: Date | null;
+} & {
+  [K in ConsentKind as `${K}ConsentText`]?: string | null;
+} & {
+  [K in ConsentKind as `${K}ConsentSource`]?: ConsentSource | null;
+};
+
+/** Qué consentimientos llegan marcados (true), retirados (false) o sin tocar (undefined). */
+export type ConsentGiven = Partial<Record<ConsentKind, boolean>>;
 
 /**
  * Campos de consentimiento a guardar. Al darlo se guardan la fecha, el texto
  * mostrado y el origen; al retirarlo se vacían. Si ya estaba dado, no cambia.
  */
 export function consentData(
-  given: { sms?: boolean; email?: boolean },
-  before: { smsConsentAt: Date | null; emailConsentAt: Date | null } | null,
-  texts: { sms: string; email: string },
+  given: ConsentGiven,
+  before: { [K in ConsentKind as `${K}ConsentAt`]: Date | null } | null,
+  texts: Record<ConsentKind, string>,
   source: ConsentSource,
   now = new Date(),
 ): ConsentFields {
-  const data: ConsentFields = {};
-  if (given.sms !== undefined && given.sms !== !!before?.smsConsentAt) {
-    Object.assign(data, given.sms
-      ? { smsConsentAt: now, smsConsentText: texts.sms, smsConsentSource: source }
-      : { smsConsentAt: null, smsConsentText: null, smsConsentSource: null });
+  const data: Record<string, unknown> = {};
+  for (const kind of CONSENT_KINDS) {
+    const wanted = given[kind];
+    if (wanted === undefined || wanted === !!before?.[`${kind}ConsentAt`]) continue;
+    data[`${kind}ConsentAt`] = wanted ? now : null;
+    data[`${kind}ConsentText`] = wanted ? texts[kind] : null;
+    data[`${kind}ConsentSource`] = wanted ? source : null;
   }
-  if (given.email !== undefined && given.email !== !!before?.emailConsentAt) {
-    Object.assign(data, given.email
-      ? { emailConsentAt: now, emailConsentText: texts.email, emailConsentSource: source }
-      : { emailConsentAt: null, emailConsentText: null, emailConsentSource: null });
-  }
-  return data;
+  return data as ConsentFields;
 }
 
 @Injectable()
@@ -327,6 +334,12 @@ export class ClientsService {
     return consentTexts(messages.signature || business.name, lang);
   }
 
+  /** Enlaces a la política de privacidad y a los términos, para mostrarlos donde se acepta. */
+  async legalLinks() {
+    const { privacyUrl, termsUrl } = await this.settings.get('business');
+    return { privacyUrl, termsUrl };
+  }
+
   private phoneOf(raw: string | null | undefined) {
     const phone = normalizePhone(raw);
     if (phone && (phone.length < 11 || phone.length > 15)) throw new BadRequestException('Teléfono no válido');
@@ -347,7 +360,7 @@ export class ClientsService {
       throw new ForbiddenException('No puedes poner la fecha del examen');
     }
     const consent = consentData(
-      { sms: dto.smsConsent, email: dto.emailConsent },
+      { sms: dto.smsConsent, smsPromo: dto.smsPromoConsent, email: dto.emailConsent },
       null,
       await this.consentTexts(lang),
       ConsentSource.checkin,
@@ -363,6 +376,7 @@ export class ClientsService {
           birthDate: toDate(dto.birthDate),
           address: dto.address?.trim() || null,
           contactPref: dto.contactPref ?? ContactPref.sms,
+          lang: dto.lang ?? 'es',
           ...consent,
           sellerId: dto.sellerId ?? (user.role === Role.seller ? user.id : null),
           source: dto.source?.trim() || null,
@@ -374,6 +388,7 @@ export class ClientsService {
       if (dto.priorExamAt) await this.recomputeExam(tx, c.id);
       await this.audit.log(user.id, 'client', c.id, 'create', {
         smsConsent: !!dto.smsConsent,
+        smsPromoConsent: !!dto.smsPromoConsent,
         emailConsent: !!dto.emailConsent,
       }, tx);
       return c;
@@ -405,6 +420,7 @@ export class ClientsService {
       birthDate: dto.birthDate === undefined ? undefined : toDate(dto.birthDate),
       address: dto.address === undefined ? undefined : dto.address.trim() || null,
       contactPref: dto.contactPref,
+      lang: dto.lang,
       sellerId: dto.sellerId,
       source: dto.source === undefined ? undefined : dto.source.trim() || null,
       extra: dto.extra as Prisma.InputJsonValue | undefined,
@@ -417,9 +433,9 @@ export class ClientsService {
       confirmedAt: before.selfRegisteredAt && !before.confirmedAt ? now : undefined,
     };
     // Consentimiento: fecha, texto mostrado y origen al darlo; retirarlo lo borra.
-    if (dto.smsConsent !== undefined || dto.emailConsent !== undefined) {
+    if (dto.smsConsent !== undefined || dto.smsPromoConsent !== undefined || dto.emailConsent !== undefined) {
       Object.assign(data, consentData(
-        { sms: dto.smsConsent, email: dto.emailConsent },
+        { sms: dto.smsConsent, smsPromo: dto.smsPromoConsent, email: dto.emailConsent },
         before,
         await this.consentTexts(lang),
         ConsentSource.edit,
@@ -856,11 +872,15 @@ export class ClientsService {
         at: v.createdAt,
         type: 'visit',
         title: 'Llegó a la tienda',
+        // Los datos en una línea y la nota de la visita debajo.
         detail: [
-          v.examDate ? `Examen: ${ymd(v.examDate)}` : null,
-          canSales && v.frame ? `Montura: ${v.frame}` : null,
-          v.seller ? `Vendedora: ${v.seller.fullName}` : null,
-        ].filter(Boolean).join(' · ') || null,
+          [
+            v.examDate ? `Examen: ${ymd(v.examDate)}` : null,
+            canSales && v.frame ? `Montura: ${v.frame}` : null,
+            v.seller ? `Vendedora: ${v.seller.fullName}` : null,
+          ].filter(Boolean).join(' · '),
+          v.notes?.trim(),
+        ].filter(Boolean).join('\n') || null,
       });
     }
     for (const a of appointments) {
@@ -926,6 +946,7 @@ const VISIT_STATUS_LABEL: Record<string, string> = {
   reception: 'Recepción',
   exam: 'Examen',
   sale: 'Venta',
+  lab: 'En laboratorio',
   ready: 'Lentes listos',
   delivered: 'Entregado',
   cancelled: 'Cancelada',
@@ -940,6 +961,8 @@ const FIELD_LABEL: Record<string, string> = {
   address: 'dirección',
   contactPref: 'preferencia de aviso',
   smsConsentAt: 'consentimiento SMS',
+  smsPromoConsentAt: 'consentimiento de promociones por SMS',
+  lang: 'idioma de los mensajes',
   emailConsentAt: 'consentimiento de correo',
   unsubscribedAt: 'baja de mensajes',
   sellerId: 'vendedora',

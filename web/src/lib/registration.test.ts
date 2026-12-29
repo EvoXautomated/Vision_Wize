@@ -53,11 +53,12 @@ describe("pendingRows", () => {
 
   it("pone el dato actual junto al nuevo y después los consentimientos", () => {
     expect(
-      pendingRows(client, { phone: "17865551001", email: "a@b.com", smsConsent: true, emailConsent: true, resubscribe: true }),
+      pendingRows(client, { phone: "17865551001", email: "a@b.com", smsConsent: true, smsPromoConsent: true, emailConsent: true, resubscribe: true }),
     ).toEqual([
       { kind: "phone", from: "13055550101", to: "17865551001" },
       { kind: "email", from: null, to: "a@b.com" },
       { kind: "smsConsent" },
+      { kind: "smsPromoConsent" },
       { kind: "emailConsent" },
       { kind: "resubscribe" },
     ])
@@ -65,8 +66,8 @@ describe("pendingRows", () => {
 })
 
 describe("withdrawnConsents", () => {
-  const withBoth = { smsConsentAt: "2026-01-01T00:00:00.000Z", emailConsentAt: "2026-01-01T00:00:00.000Z" }
-  const withNone = { smsConsentAt: null, emailConsentAt: null }
+  const withBoth = { smsConsentAt: "2026-01-01T00:00:00.000Z", smsPromoConsentAt: null, emailConsentAt: "2026-01-01T00:00:00.000Z" }
+  const withNone = { smsConsentAt: null, smsPromoConsentAt: null, emailConsentAt: null }
 
   it("avisa si cambia el dato sin consentimiento nuevo y la ficha tenía uno", () => {
     expect(withdrawnConsents(withBoth, { phone: "17865551001", email: "a@b.com" })).toEqual(["sms", "email"])
@@ -79,5 +80,11 @@ describe("withdrawnConsents", () => {
   it("no avisa si la ficha no tenía consentimiento o si el dato no cambia", () => {
     expect(withdrawnConsents(withNone, { phone: "17865551001", email: "a@b.com" })).toEqual([])
     expect(withdrawnConsents(withBoth, { resubscribe: true })).toEqual([])
+  })
+
+  it("el permiso de promociones también era para el número anterior", () => {
+    const promo = { ...withNone, smsPromoConsentAt: "2026-01-01T00:00:00.000Z" }
+    expect(withdrawnConsents(promo, { phone: "17865551001" })).toEqual(["smsPromo"])
+    expect(withdrawnConsents(promo, { phone: "17865551001", smsPromoConsent: true })).toEqual([])
   })
 })

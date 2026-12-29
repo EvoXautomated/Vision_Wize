@@ -1,23 +1,27 @@
 import { expect, test } from "@playwright/test"
-import { dialog, login, openSection, registerClient, stamp, TEAM, toast } from "./helpers"
+import { choose, dialog, login, openSection, registerClient, stamp, TEAM, toast } from "./helpers"
 
 test("editar la ficha: consentimiento, etiqueta y una nota", async ({ page }) => {
   const s = stamp()
   await login(page, TEAM.reception)
   await registerClient(page, { lastName: `Ficha${s}`, phone: `786${s}` })
-  // Se registró sin consentimiento de SMS ni de correo.
-  await expect(page.getByText("Sin consentimiento")).toHaveCount(2)
+  // Se registró sin consentimiento de SMS (ni avisos ni promociones) ni de correo.
+  await expect(page.getByText("Sin consentimiento")).toHaveCount(3)
 
   await page.getByRole("button", { name: "Editar" }).click()
   const form = dialog(page, "Editar ficha")
   await form.locator("label").filter({ hasText: "Acepta recibir SMS de la óptica" }).getByRole("switch").click()
+  await choose(form.getByRole("combobox", { name: "Idioma de sus mensajes" }), "English")
   await form.getByLabel("Etiquetas (separadas por coma)").fill("Niño")
   await form.getByLabel("Dirección").fill("123 Calle Ocho")
   await form.getByRole("button", { name: "Guardar" }).click()
   await expect(toast(page, "Ficha actualizada")).toBeVisible()
 
   await expect(page.getByText(/Aceptó el .+ al editar la ficha/)).toBeVisible()
-  await expect(page.getByText("Sin consentimiento")).toHaveCount(1)
+  // El de promociones se pregunta aparte: sigue sin darse.
+  await expect(page.getByText("Sin consentimiento")).toHaveCount(2)
+  await expect(page.getByText("Idioma de los mensajes", { exact: true })).toBeVisible()
+  await expect(page.getByText("English", { exact: true })).toBeVisible()
   await expect(page.getByText("123 Calle Ocho")).toBeVisible()
   await expect(page.getByText("Niño", { exact: true })).toBeVisible()
 
@@ -41,6 +45,53 @@ test("el formulario valida los datos antes de registrar", async ({ page }) => {
   await expect(form.getByText("Revisa el teléfono: deben ser 10 dígitos, con el código de área.")).toBeVisible()
   await expect(form.getByText("Revisa el correo: le falta algo, como la @ o el dominio.")).toBeVisible()
   await expect(form.getByLabel("Nombre *")).toBeFocused()
+})
+
+test("tocar fuera del formulario no lo cierra ni pierde lo escrito", async ({ page }) => {
+  await login(page, TEAM.reception)
+  await openSection(page, "Clientes")
+  await page.getByRole("button", { name: "Nuevo cliente" }).click()
+  const form = dialog(page, "Nuevo cliente")
+  await form.getByLabel("Nombre *").fill("Lucía")
+
+  // Un toque en el fondo, lejos del formulario.
+  await page.mouse.click(12, 400)
+  await expect(form).toBeVisible()
+  await expect(form.getByLabel("Nombre *")).toHaveValue("Lucía")
+
+  // Se cierra con su botón, que tiene tamaño de dedo y nombre en español.
+  const close = form.getByRole("button", { name: "Cerrar", exact: true })
+  await expect(close).toHaveCSS("width", "44px")
+  await expect(close).toHaveCSS("height", "44px")
+  await close.click()
+  await page.getByRole("alertdialog").getByRole("button", { name: "Descartar" }).click()
+  await expect(form).toHaveCount(0)
+})
+
+test("cerrar un formulario con cambios pregunta antes de descartarlos", async ({ page }) => {
+  await login(page, TEAM.reception)
+  await openSection(page, "Clientes")
+  await page.getByRole("button", { name: "Nuevo cliente" }).click()
+  const form = dialog(page, "Nuevo cliente")
+
+  // Sin cambios, Escape cierra sin más.
+  await page.keyboard.press("Escape")
+  await expect(form).toHaveCount(0)
+
+  await page.getByRole("button", { name: "Nuevo cliente" }).click()
+  await form.getByLabel("Nombre *").fill("Lucía")
+  const ask = page.getByRole("alertdialog").filter({ has: page.getByRole("heading", { name: "¿Descartar los cambios?" }) })
+  // Escape, «Cancelar» y el botón de cerrar preguntan; «Seguir editando» conserva lo escrito.
+  for (const close of [() => page.keyboard.press("Escape"), () => form.getByRole("button", { name: "Cancelar" }).click(), () => form.getByRole("button", { name: "Cerrar", exact: true }).click()]) {
+    await close()
+    await expect(ask).toBeVisible()
+    await ask.getByRole("button", { name: "Seguir editando" }).click()
+    await expect(ask).toHaveCount(0)
+    await expect(form.getByLabel("Nombre *")).toHaveValue("Lucía")
+  }
+  await page.keyboard.press("Escape")
+  await ask.getByRole("button", { name: "Descartar" }).click()
+  await expect(form).toHaveCount(0)
 })
 
 test("al registrar avisa si el cliente ya existe", async ({ page }) => {
@@ -73,6 +124,10 @@ test("el dueño une dos fichas, vincula un familiar y elimina la ficha", async (
   // Unir: el correo de la ficha repetida pasa a la que queda.
   await page.getByRole("button", { name: "Unir duplicado" }).click()
   const picker = dialog(page, "¿Qué ficha duplicada unimos a esta?")
+  // La ficha abierta no sale en el buscador: nadie la une consigo misma.
+  await picker.getByRole("searchbox", { name: "Buscar cliente" }).fill(`Unida${s}`)
+  await expect(picker.getByText(`No hay nadie con «Unida${s}».`)).toBeVisible()
+  await expect(picker.getByRole("button", { name: kept })).toHaveCount(0)
   await picker.getByRole("searchbox", { name: "Buscar cliente" }).fill(`Repetida${s}`)
   await picker.getByRole("button", { name: duplicate }).click()
   const confirm = page.getByRole("alertdialog")

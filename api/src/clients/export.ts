@@ -21,6 +21,7 @@ const COLUMNS: { header: string; width: number; date?: true; value: (c: ClientJs
   { header: 'Próxima revisión', width: 16, date: true, value: (c) => c.nextExamDue },
   { header: 'Etiquetas', width: 24, value: (c) => c.tags.map((t) => t.name).join(', ') },
   { header: 'Acepta SMS', width: 11, value: (c) => (c.smsConsentAt ? 'Sí' : 'No') },
+  { header: 'Acepta promociones por SMS', width: 26, value: (c) => (c.smsPromoConsentAt ? 'Sí' : 'No') },
   { header: 'Acepta correo', width: 13, value: (c) => (c.emailConsentAt ? 'Sí' : 'No') },
   { header: 'Baja', width: 6, value: (c) => (c.unsubscribedAt ? 'Sí' : 'No') },
   { header: 'Cómo nos conoció', width: 18, value: (c) => c.source },

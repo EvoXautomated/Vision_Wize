@@ -47,6 +47,7 @@ r = await ana(`/visits/${v.id}`, 'PATCH', { frame: 'Ray-Ban RB5154 negro' }); ok
 r = await owner(`/clients/${pedro.id}`, 'PATCH', { sellerId: id('seller', 'Ana') });
 r = await ana(`/visits/${v.id}`, 'PATCH', { frame: 'Ray-Ban RB5154 negro' }); ok(r.b.frame === 'Ray-Ban RB5154 negro', 'vendedora registra montura');
 r = await doc(`/visits/${v.id}`); ok(r.b.frame === undefined, 'médico no ve la montura');
+r = await ana(`/visits/${v.id}/status`, 'POST', { status: 'lab' }); ok(r.b.status === 'lab', 'vendedora → en laboratorio');
 r = await ana(`/visits/${v.id}/status`, 'POST', { status: 'ready' }); ok(r.b.status === 'ready', 'vendedora → lentes listos');
 r = await ana(`/visits/${v.id}/status`, 'POST', { status: 'sale' }); ok(r.s === 403, 'vendedora no puede volver atrás');
 r = await ana(`/visits/${v.id}/status`, 'POST', { status: 'delivered' }); ok(r.b.status === 'delivered', 'vendedora → entregado');

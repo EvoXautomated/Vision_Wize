@@ -13,7 +13,8 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { Input } from "@/components/ui/input"
 import { Switch } from "@/components/ui/switch"
 import { Textarea } from "@/components/ui/textarea"
-import { useLocale, useT } from "@/i18n"
+import { Segmented } from "@/components/appearance"
+import { LOCALE_NAME, LOCALES, type Locale, useLocale, useT } from "@/i18n"
 import { api } from "@/lib/api"
 import { smsParts } from "@/lib/gsm"
 import { cn } from "@/lib/utils"
@@ -43,6 +44,10 @@ function MessagesForm({ settings, save }: { settings: Settings; save: ReturnType
     onError: (e) => toast.error(e.message),
   })
   const m = draft.messages
+  // Los textos se editan en un idioma a la vez; cada cliente recibe los del idioma de su ficha.
+  const [tplLang, setTplLang] = useState<Locale>("es")
+  const tplKey = tplLang === "en" ? "templatesEn" : "templates"
+  const tpl = m[tplKey]
   const setM = (patch: Partial<Settings["messages"]>) => setDraft({ ...draft, messages: { ...m, ...patch } })
 
   return (
@@ -81,13 +86,20 @@ function MessagesForm({ settings, save }: { settings: Settings; save: ReturnType
             </span>
             <Switch checked={m.smsPlainText} onCheckedChange={(v) => setM({ smsPlainText: v })} />
           </label>
-          <FormField label={t.signature}><Input value={m.signature} onChange={(e) => setM({ signature: e.target.value })} /></FormField>
+          <div className="grid gap-1.5">
+            <FormField label={t.signature}><Input name="signature" autoComplete="off" placeholder={draft.business.name} value={m.signature} onChange={(e) => setM({ signature: e.target.value })} /></FormField>
+            <p className="text-xs text-muted-foreground text-pretty">{t.signatureHint}</p>
+          </div>
           <div className="grid gap-3">
+            <div className="grid gap-1.5">
+              <Segmented label={t.templatesLang} value={tplLang} onChange={setTplLang} options={LOCALES.map((l) => ({ value: l, label: LOCALE_NAME[l] }))} className="max-w-xs" />
+              <p className="text-xs text-muted-foreground text-pretty">{t.templatesLangHint}</p>
+            </div>
             <p className="text-sm text-muted-foreground">{t.variables}</p>
             {TEMPLATE_KINDS.map((k) => (
-              <div key={k} className="grid gap-1">
-                <FormField label={common.messageKind[k]}><Textarea rows={2} value={m.templates[k] ?? ""} onChange={(e) => setM({ templates: { ...m.templates, [k]: e.target.value } })} /></FormField>
-                <SmsCount text={m.templates[k] ?? ""} kind={k} plain={m.smsPlainText} signature={m.signature} phone={draft.business.phone} />
+              <div key={`${tplLang}-${k}`} className="grid gap-1">
+                <FormField label={common.messageKind[k]}><Textarea rows={2} lang={tplLang} value={tpl[k] ?? ""} onChange={(e) => setM({ [tplKey]: { ...tpl, [k]: e.target.value } })} /></FormField>
+                <SmsCount text={tpl[k] ?? ""} kind={k} lang={tplLang} plain={m.smsPlainText} signature={m.signature || draft.business.name} phone={draft.business.phone} />
               </div>
             ))}
           </div>
@@ -167,15 +179,15 @@ function WeeklySummaryCard() {
 const MARKETING_KINDS = ["exam_reminder", "exam_reminder_2", "welcome", "birthday", "review"]
 
 /** Cuántos SMS cuesta un texto automático, con valores de ejemplo en las variables. */
-function SmsCount({ text, kind, plain, signature, phone }: { text: string; kind: string; plain: boolean; signature: string; phone: string }) {
+function SmsCount({ text, kind, lang, plain, signature, phone }: { text: string; kind: string; lang: Locale; plain: boolean; signature: string; phone: string }) {
   const t = useT().settings.messages
   // Valores de ejemplo para medir el texto: van en el idioma de las plantillas, no en el de la app.
   const sample: Record<string, string> = {
     nombre: "María",
     optica: signature || "Mi Óptica",
     telefono: phone || "(305) 555-0100",
-    fecha: "lunes 24 de noviembre",
-    hora: "10:00 a. m.",
+    fecha: lang === "en" ? "Monday, November 24" : "lunes 24 de noviembre",
+    hora: lang === "en" ? "10:00 AM" : "10:00 a. m.",
     resena: "https://g.page/r/xxxxxxxx",
   }
   const filled = text.replace(/\{(\w+)\}/g, (x, v: string) => sample[v] ?? x)

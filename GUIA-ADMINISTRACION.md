@@ -64,7 +64,7 @@ Cada aviso se activa o desactiva por separado y su texto se puede editar. En los
 **Consentimiento y bajas**
 
 - Solo reciben SMS o correo los clientes que dieron su permiso. Al registrarlos, el formulario muestra el texto legal que hay que enseñarles o leerles; se guarda la fecha, el texto exacto y desde dónde se dio. No es obligatorio para registrarse.
-- Quien responde **STOP** a un SMS o pulsa el enlace de baja de un correo queda dado de baja: no recibe recordatorios de revisión, bienvenida, cumpleaños, peticiones de reseña ni campañas. Sí recibe avisos de servicio como «lentes listos» o la confirmación y el recordatorio de su cita.
+- Quien responde **STOP** a un SMS o pulsa el enlace de baja de un correo queda dado de baja: no recibe recordatorios de revisión, bienvenida, cumpleaños, peticiones de reseña ni campañas. Tras un STOP tampoco recibe ningún SMS más: los avisos de servicio, como «lentes listos» o su cita, solo le llegan por correo; sin correo, «lentes listos» pasa a *Por llamar*. Si retira el permiso, lo que estuviera en cola tampoco sale.
 - Los clientes importados no reciben marketing hasta que den su consentimiento.
 
 **Por llamar**: si un cliente tiene un aviso pendiente y no tiene SMS ni correo con permiso, aparece en la lista *Por llamar* con lo que hay que decirle. Tras la llamada, pulse el resultado (agendó cita, le dejé mensaje, llamará él, no le interesa): queda en su historial y sale de la lista.

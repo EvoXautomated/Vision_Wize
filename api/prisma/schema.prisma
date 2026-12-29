@@ -113,12 +113,17 @@ model Client {
   birthDate   DateTime?   @db.Date
   address     String?
   contactPref ContactPref @default(sms)
+  lang        String      @default("es") // idioma de sus mensajes: es | en
 
   // Consentimiento (TCPA): cuándo se dio, el texto que se le mostró y dónde.
   // Al retirarlo se vacían los tres; el cambio queda en AuditLog.
   smsConsentAt       DateTime?
   smsConsentText     String?
   smsConsentSource   ConsentSource?
+  // Promociones por SMS: consentimiento aparte del de avisos de la óptica (registro A2P).
+  smsPromoConsentAt     DateTime?
+  smsPromoConsentText   String?
+  smsPromoConsentSource ConsentSource?
   emailConsentAt     DateTime?
   emailConsentText   String?
   emailConsentSource ConsentSource?
@@ -193,11 +198,12 @@ model Note {
 
 // ───────────────────────── Visitas y agenda ─────────────────────────
 
-/// recepción → examen → venta → lentes listos → entregado
+/// recepción → examen → venta → en laboratorio → lentes listos → entregado
 enum VisitStatus {
   reception
   exam
   sale
+  lab // los lentes se graduan fuera: el cliente ya no está en la tienda
   ready
   delivered
   cancelled

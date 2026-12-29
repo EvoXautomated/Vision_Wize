@@ -6,7 +6,8 @@ import { Button } from "@/components/ui/button"
 import { Checkbox } from "@/components/ui/checkbox"
 import { press } from "@/components/ui/motion"
 import { useT } from "@/i18n"
-import { sourceLabel } from "@/lib/kiosk"
+import { bareUrl, consentNeeds, sourceLabel } from "@/lib/kiosk"
+import { CONSENT_KINDS } from "@/lib/types"
 import { useBusyLabel } from "@/lib/use-busy-label"
 import { cn } from "@/lib/utils"
 import { BirthDateField } from "./birth-date-field"
@@ -14,7 +15,7 @@ import { useKioskFlow } from "./kiosk-context"
 import { bigButton, StepActions, StepCard, StepField, StepForm, useStepField } from "./kiosk-parts"
 import { KioskSelect } from "./kiosk-select"
 
-/** Pantalla 3: lo opcional (fecha y cómo nos conoció) y las dos casillas con su texto legal. */
+/** Pantalla 3: lo opcional (fecha y cómo nos conoció) y las tres casillas, cada una con su texto legal. */
 export function KioskExtras() {
   const { state: { draft, errors, saving }, actions: { update, back }, meta: { config, syncing } } = useKioskFlow()
   const t = useT().kiosk
@@ -24,7 +25,7 @@ export function KioskExtras() {
   const busy = useBusyLabel(saving)
   return (
     <StepForm>
-      <StepCard title={t.extras.title} className="max-w-4xl">
+      <StepCard title={t.extras.title} className="max-w-5xl">
         <div className="grid gap-x-6 gap-y-3 sm:grid-cols-2">
           <StepField label={d.birthDate} note={d.optional} error={errors.birthDate && t.errors[errors.birthDate]}>
             <BirthDateField />
@@ -33,21 +34,19 @@ export function KioskExtras() {
             <SourceSelect options={[{ value: "", label: d.sourceNone }, ...(config?.sources ?? []).map((s) => ({ value: s, label: sourceLabel(s, d.sourceLabels) }))]} />
           </StepField>
         </div>
-        <div className="grid gap-4 sm:grid-cols-2">
-          <ConsentChoice
-            label={c.sms}
-            legal={config?.consent.sms}
-            checked={draft.smsConsent}
-            onChange={(v) => update("smsConsent", v)}
-            missing={draft.phone.trim() ? undefined : c.needPhone}
-          />
-          <ConsentChoice
-            label={c.email}
-            legal={config?.consent.email}
-            checked={draft.emailConsent}
-            onChange={(v) => update("emailConsent", v)}
-            missing={draft.email.trim() ? undefined : c.needEmail}
-          />
+        {/* Cada permiso se da por separado: avisos de la óptica, promociones y correos. */}
+        <div className="grid gap-3">
+          <LegalLinks />
+          {CONSENT_KINDS.map((kind) => (
+            <ConsentChoice
+              key={kind}
+              label={c[kind]}
+              legal={config?.consent[kind]}
+              checked={draft[`${kind}Consent`]}
+              onChange={(v) => update(`${kind}Consent`, v)}
+              missing={draft[consentNeeds(kind)].trim() ? undefined : consentNeeds(kind) === "phone" ? c.needPhone : c.needEmail}
+            />
+          ))}
         </div>
         <p className="flex gap-3 text-[1.0625rem] leading-relaxed text-pretty text-muted-foreground">
           <ShieldCheckIcon aria-hidden className="mt-1 size-5 shrink-0 text-primary" strokeWidth={1.75} />
@@ -61,6 +60,30 @@ export function KioskExtras() {
         </StepActions>
       </StepCard>
     </StepForm>
+  )
+}
+
+/**
+ * Dónde leer la política de privacidad y los términos: encima de las casillas, para que se vean sin desplazar.
+ * Van escritos y no como enlaces: el iPad está en modo registro y no debe salir de él.
+ */
+function LegalLinks() {
+  const { meta: { config } } = useKioskFlow()
+  const c = useT().kiosk.consent
+  const links = [
+    { label: c.privacyPolicy, url: config?.legal?.privacyUrl },
+    { label: c.terms, url: config?.legal?.termsUrl },
+  ].filter((l) => l.url?.trim())
+  if (!links.length) return null
+  return (
+    <p className="text-[1.0625rem] leading-relaxed break-words text-muted-foreground">
+      {links.map((l, i) => (
+        <span key={l.label}>
+          {i > 0 && " · "}
+          {l.label}: <span translate="no" className="text-foreground">{bareUrl(l.url!)}</span>
+        </span>
+      ))}
+    </p>
   )
 }
 

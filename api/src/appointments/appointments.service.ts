@@ -99,7 +99,10 @@ export class AppointmentsService {
     const changes = diff(before as unknown as Record<string, unknown>, data);
     delete changes.reminderSentAt;
     if (Object.keys(changes).length) await this.audit.log(user.id, 'appointment', id, 'update', changes);
-    if (changes.startsAt) await this.messages.appointmentConfirmation(id);
+    if (changes.startsAt) {
+      await this.messages.dropAppointmentNotices(id, 'La cita cambió de hora');
+      await this.messages.appointmentConfirmation(id);
+    }
     return toJson(a);
   }
 
@@ -108,6 +111,7 @@ export class AppointmentsService {
     if (before.status === AppointmentStatus.arrived) throw new BadRequestException('El cliente ya llegó a esta cita');
     const a = await this.prisma.appointment.update({ where: { id }, data: { status }, include });
     await this.audit.log(user.id, 'appointment', id, 'status', { from: before.status, to: status });
+    if (status === AppointmentStatus.cancelled) await this.messages.dropAppointmentNotices(id, 'La cita se canceló');
     return toJson(a);
   }
 }

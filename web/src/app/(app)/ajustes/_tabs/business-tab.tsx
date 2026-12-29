@@ -14,7 +14,7 @@ export function BusinessTab() {
   return settings ? <BusinessForm key={JSON.stringify(settings.business)} initial={settings.business} save={save} /> : null
 }
 
-const FIELDS: (keyof Settings["business"])[] = ["name", "phone", "email", "address", "website", "googleReviewUrl"]
+const FIELDS: (keyof Settings["business"])[] = ["name", "phone", "email", "address", "website", "googleReviewUrl", "privacyUrl", "termsUrl"]
 
 function BusinessForm({ initial, save }: { initial: Settings["business"]; save: ReturnType<typeof useSettings>["save"] }) {
   const [b, setB] = useState(initial)

@@ -8,7 +8,7 @@ let reception: Session;
 let bootstrapStatus: number[] = [];
 let n = 0;
 /** Textos de consentimiento que muestra el quiosco, por idioma. */
-const texts: Record<string, { sms: string; email: string }> = {};
+const texts: Record<string, { sms: string; smsPromo: string; email: string }> = {};
 /** Teléfono distinto en cada llamada (10 dígitos, se guarda con el 1 delante). */
 const phone = () => `786555${String(1000 + n++)}`;
 
@@ -46,6 +46,7 @@ const register = (data: Body, lang?: string) => {
   const shown = texts[lang ?? 'es'];
   return t.send({
     ...(data.smsConsent ? { smsConsentText: shown.sms } : {}),
+    ...(data.smsPromoConsent ? { smsPromoConsentText: shown.smsPromo } : {}),
     ...(data.emailConsent ? { emailConsentText: shown.email } : {}),
     ...data,
   });
@@ -63,10 +64,16 @@ const clientsNamed = (searchKey: string) =>
 describe('configuración del quiosco', () => {
   it('config da el nombre, los textos y las opciones sin datos de clientes', async () => {
     const res = await api.kiosk('get', '/kiosk/config').expect(200);
-    expect(Object.keys(res.body).sort()).toEqual(['consent', 'shop', 'sources']);
+    expect(Object.keys(res.body).sort()).toEqual(['consent', 'legal', 'shop', 'sources']);
     expect(res.body.shop).toBe('Mi Óptica');
-    expect(res.body.consent.sms).toMatch(/^Acepto recibir mensajes de texto de Mi Óptica/);
+    expect(res.body.legal).toEqual({ privacyUrl: '', termsUrl: '' });
+    // Tres permisos, cada uno con su texto: avisos de la óptica, promociones y correos.
+    expect(Object.keys(res.body.consent).sort()).toEqual(['email', 'sms', 'smsPromo']);
+    expect(res.body.consent.sms).toMatch(/^Acepto recibir mensajes de texto de Mi Óptica sobre mi atención/);
+    expect(res.body.consent.smsPromo).toMatch(/^Acepto recibir mensajes de texto de Mi Óptica con promociones/);
     expect(res.body.consent.email).toMatch(/^Acepto recibir correos de Mi Óptica/);
+    // Twilio pide que cada texto de SMS diga cómo pedir ayuda y cómo darse de baja.
+    for (const kind of ['sms', 'smsPromo']) expect(res.body.consent[kind]).toMatch(/HELP para recibir ayuda o STOP para darse de baja/);
     expect(res.body.sources).toHaveLength(5);
     const en = await api.kiosk('get', '/kiosk/config').set('accept-language', 'en').expect(200);
     expect(en.body.consent.sms).toMatch(/^I agree to receive text messages/);
@@ -122,6 +129,42 @@ describe('alta desde el quiosco', () => {
     const [c] = await clientsNamed('john smith');
     expect(c.smsConsentText).toMatch(/^I agree/);
     expect((await lastRegistration()).lang).toBe('en');
+  });
+
+  it('los avisos y las promociones por SMS se aceptan por separado', async () => {
+    await ok({ firstName: 'Solo', lastName: 'Avisos', phone: phone(), smsConsent: true });
+    const [notices] = await clientsNamed('solo avisos');
+    expect(notices).toMatchObject({ smsConsentText: texts.es.sms, smsConsentSource: 'kiosk', smsPromoConsentAt: null, smsPromoConsentText: null });
+    await ok({ firstName: 'Solo', lastName: 'Promos', phone: phone(), smsPromoConsent: true }, 'en');
+    const [promos] = await clientsNamed('solo promos');
+    expect(promos).toMatchObject({ smsConsentAt: null, smsPromoConsentText: texts.en.smsPromo, smsPromoConsentSource: 'kiosk' });
+    expect(promos.smsPromoConsentAt).toBeInstanceOf(Date);
+    // Sin teléfono no hay permiso de promociones; y su texto también tiene que ser el vigente.
+    await register({ firstName: 'Sin', lastName: 'Número', smsPromoConsent: true }).expect(400);
+    const stale = await register({ firstName: 'Promo', lastName: 'Vieja', phone: phone(), smsPromoConsent: true, smsPromoConsentText: texts.es.sms }).expect(409);
+    expect(stale.body.code).toBe('consent_changed');
+  });
+
+  it('la ficha queda con el idioma en que se registró el cliente', async () => {
+    await ok({ firstName: 'Idioma', lastName: 'Ingles', phone: phone() }, 'en');
+    await ok({ firstName: 'Idioma', lastName: 'Espanol', phone: phone() });
+    expect((await clientsNamed('idioma ingles'))[0].lang).toBe('en');
+    expect((await clientsNamed('idioma espanol'))[0].lang).toBe('es');
+  });
+
+  it('un teléfono distinto lleva también el permiso de promociones, que se guarda al aplicar', async () => {
+    const first = phone();
+    await ok({ firstName: 'Cambia', lastName: 'Promos', phone: first, email: 'cambia.promos@example.com' });
+    const next = phone();
+    await ok({ firstName: 'Cambia', lastName: 'Promos', phone: next, email: 'cambia.promos@example.com', smsPromoConsent: true });
+    const [c] = await clientsNamed('cambia promos');
+    expect(c).toMatchObject({ smsPromoConsentAt: null });
+    const reg = await lastRegistration();
+    expect(reg.pending).toMatchObject({ smsPromoConsent: { text: texts.es.smsPromo } });
+    await reception.post(`/self-registrations/${reg.id}/apply`).expect(204);
+    const [applied] = await clientsNamed('cambia promos');
+    expect(applied).toMatchObject({ smsConsentAt: null, smsPromoConsentText: texts.es.smsPromo, smsPromoConsentSource: 'kiosk' });
+    expect(applied.smsPromoConsentAt).toBeInstanceOf(Date);
   });
 
   it('sin teléfono, el aviso preferido es el correo', async () => {
@@ -565,10 +608,10 @@ describe('el equipo y los registros', () => {
     await reception.patch(`/visits/${other.id}`, { sellerId: api.ids.luz }).expect(200);
     expect((await ficha(d.id)).seller.id).toBe(api.ids.luz);
     await ana.get(`/clients/${d.id}`).expect(404);
-    // Una ficha del equipo sin vendedora sigue igual al abrirle la visita.
+    // Una ficha del equipo sin vendedora también pasa a ser de la de su visita.
     const made = (await reception.post('/clients', { firstName: 'Sin', lastName: 'Dueña', phone: phone() }).expect(201)).body;
     await reception.post('/visits', { clientId: made.id, sellerId: api.ids.luz }).expect(201);
-    expect((await ficha(made.id)).seller).toBeNull();
+    expect((await ficha(made.id)).seller.id).toBe(api.ids.luz);
   });
 
   it('descartar cierra el aviso sin tocar la ficha', async () => {

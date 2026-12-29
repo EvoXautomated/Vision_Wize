@@ -43,7 +43,7 @@ test("el dueño importa un CSV con informe previo y exporta los clientes", async
   // La ficha existe, sin la graduación y sin permiso para marketing.
   await openClient(page, `Prueba ${lastName}`, lastName)
   await expect(page.getByText("2.50")).toHaveCount(0)
-  await expect(page.getByText("Sin consentimiento")).toHaveCount(2)
+  await expect(page.getByText("Sin consentimiento")).toHaveCount(3)
 })
 
 test("recepción no puede exportar los clientes", async ({ page }) => {

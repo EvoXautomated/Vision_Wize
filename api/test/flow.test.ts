@@ -84,10 +84,43 @@ describe('recorrido de una visita', () => {
     expect((await doctor.get('/visits/active').expect(200)).body[0]).not.toHaveProperty('frame');
   });
 
+  it('la vendedora y la nota de la visita se ven en la ficha', async () => {
+    // Una ficha sin vendedora pasa a ser de la que se pone en su visita; la que ya tiene una la conserva.
+    const libre = await client({ firstName: 'Libre' });
+    const v = (await reception.post('/visits', { clientId: libre.id }).expect(201)).body;
+    await luz.get(`/clients/${libre.id}`).expect(404);
+    await reception.patch(`/visits/${v.id}`, { sellerId: api.ids.luz, notes: 'Quiere progresivos' }).expect(200);
+    expect((await luz.get(`/clients/${libre.id}`).expect(200)).body.seller).toMatchObject({ id: api.ids.luz });
+    await reception.patch(`/visits/${v.id}`, { sellerId: api.ids.ana }).expect(200);
+    expect((await owner.get(`/clients/${libre.id}`).expect(200)).body.seller).toMatchObject({ id: api.ids.luz });
+    // La nota sale en el historial, bajo los datos de la visita.
+    const timeline = (await owner.get(`/clients/${libre.id}/timeline`).expect(200)).body as { type: string; detail: string }[];
+    expect(timeline.find((i) => i.type === 'visit')?.detail).toBe(`Vendedora: ${TEAM.ana.fullName}\nQuiere progresivos`);
+    await owner.post(`/visits/${v.id}/status`, { status: 'cancelled' }).expect(201);
+  });
+
   it('solo el dueño devuelve una visita a un paso anterior', async () => {
     const back = await reception.post(`/visits/${visitId}/status`, { status: 'exam' }).expect(403);
     expect(back.body.message).toBe('Solo el dueño puede devolver una visita a un paso anterior');
     await ana.post(`/visits/${visitId}/status`, { status: 'volando' }).expect(400);
+  });
+
+  it('los lentes van al laboratorio: sigue en «Hoy», no se avisa y el cliente puede volver', async () => {
+    const denied = await doctor.post(`/visits/${visitId}/status`, { status: 'lab' }).expect(403);
+    expect(denied.body.message).toBe('Tu rol no puede pasar la visita a ese estado');
+    await reception.post(`/visits/${visitId}/status`, { status: 'lab' }).expect(403);
+    const v = (await ana.post(`/visits/${visitId}/status`, { status: 'lab' }).expect(201)).body;
+    expect(v).toMatchObject({ status: 'lab', readyAt: null });
+    expect((await ana.get('/visits/active').expect(200)).body.map((x: { id: string }) => x.id)).toContain(visitId);
+    expect(await messages(c.id, 'ready')).toHaveLength(0);
+    expect(await titles(ana, c.id)).toContain('Visita: En laboratorio');
+    // Ya no está en la tienda: se le puede abrir otra visita mientras tanto.
+    const back = await client({ firstName: 'Vuelve' });
+    const first = (await reception.post('/visits', { clientId: back.id }).expect(201)).body;
+    await owner.post(`/visits/${first.id}/status`, { status: 'lab' }).expect(201);
+    await reception.post('/visits', { clientId: back.id }).expect(201);
+    // Solo el dueño la devuelve a venta.
+    await ana.post(`/visits/${visitId}/status`, { status: 'sale' }).expect(403);
   });
 
   it('al estar listos los lentes se avisa al cliente, una sola vez', async () => {
@@ -128,7 +161,7 @@ describe('recorrido de una visita', () => {
     const forAna = (await ana.get(`/clients/${c.id}/timeline`).expect(200)).body as { type: string; title: string; detail?: string }[];
     const all = forAna.map((i) => i.title);
     expect(all).toEqual(expect.arrayContaining(['Llegó a la tienda', 'Visita: Examen', 'Visita: Venta', 'Visita: Lentes listos', 'Visita: Entregado', 'Visita: Cancelada']));
-    expect(forAna.find((i) => i.type === 'visit')?.detail).toBe(`Examen: ${today()} · Montura: Ray-Ban RB5154 · Vendedora: ${TEAM.ana.fullName}`);
+    expect(forAna.find((i) => i.type === 'visit')?.detail).toBe(`Examen: ${today()} · Montura: Ray-Ban RB5154 · Vendedora: ${TEAM.ana.fullName}\nAntirreflejo`);
     expect(all.some((t) => t.startsWith('Visita: cambió') && t.includes('montura'))).toBe(true);
     expect(all.some((t) => t.startsWith('Lentes listos (sms) · modo prueba'))).toBe(true);
 

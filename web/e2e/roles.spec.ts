@@ -29,7 +29,8 @@ test("el médico pone la fecha del examen pero no ve la montura; la vendedora s�
   await expect(sheet.getByText("Solo la fecha. El sistema no guarda graduaciones ni diagnósticos.")).toBeVisible()
   await expect(sheet.getByLabel("Montura elegida o comprada")).toHaveCount(0)
   await expect(sheet.getByRole("button", { name: "Lentes listos" })).toBeDisabled()
-  await sheet.getByRole("button", { name: "Cerrar" }).click()
+  // Hay dos: el del pie y la X de la esquina.
+  await sheet.getByRole("button", { name: "Cerrar" }).first().click()
 
   // Carmen es clienta de Ana: ella anota la montura, pero no la fecha del examen.
   await switchUser(page, TEAM.seller)

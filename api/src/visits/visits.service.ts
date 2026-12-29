@@ -16,11 +16,12 @@ export const FLOW: VisitStatus[] = [
   VisitStatus.reception,
   VisitStatus.exam,
   VisitStatus.sale,
+  VisitStatus.lab,
   VisitStatus.ready,
   VisitStatus.delivered,
 ];
 
-/** Visitas en curso dentro de la tienda: mientras haya una, no se abre otra. */
+/** Visitas en curso dentro de la tienda: mientras haya una, no se abre otra. Con los lentes en el laboratorio el cliente ya se fue. */
 const IN_SHOP: VisitStatus[] = [VisitStatus.reception, VisitStatus.exam, VisitStatus.sale];
 
 const visitInclude = {
@@ -87,7 +88,7 @@ export class VisitsService {
       where: {
         client: visible,
         OR: [
-          { status: { in: [VisitStatus.reception, VisitStatus.exam, VisitStatus.sale, VisitStatus.ready] } },
+          { status: { in: [VisitStatus.reception, VisitStatus.exam, VisitStatus.sale, VisitStatus.lab, VisitStatus.ready] } },
           { statusAt: { gte: start } },
         ],
       },
@@ -149,8 +150,9 @@ export class VisitsService {
   }
 
   /**
-   * El equipo atiende la visita de una ficha autorregistrada: la confirma, y si
-   * no tenía vendedora pasa a ser de la de la visita (deja de verse para las demás).
+   * El equipo atiende la visita: una ficha sin vendedora pasa a ser de la de la
+   * visita (las demás vendedoras dejan de verla), y si era autorregistrada queda
+   * confirmada.
    */
   private async adopt(
     tx: Prisma.TransactionClient,
@@ -159,9 +161,8 @@ export class VisitsService {
     user: AuthUser,
     now: Date,
   ) {
-    if (!client.selfRegisteredAt) return;
     const data: Prisma.ClientUncheckedUpdateInput = {};
-    if (!client.confirmedAt) data.confirmedAt = now;
+    if (client.selfRegisteredAt && !client.confirmedAt) data.confirmedAt = now;
     if (!client.sellerId && sellerId) data.sellerId = sellerId;
     if (!Object.keys(data).length) return;
     await tx.client.update({ where: { id: client.id }, data });

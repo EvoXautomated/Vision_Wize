@@ -59,23 +59,41 @@ function VisitForm({ visit, onOpenChange }: { visit: Visit; onOpenChange: (o: bo
   const [frame, setFrame] = useState(visit.frame ?? "")
   const [sellerId, setSellerId] = useState(visit.seller?.id ?? "")
   const [notes, setNotes] = useState(visit.notes ?? "")
-  const status = useVisitStatus()
+
+  const dirty = examDate !== (visit.examDate ?? "") || frame !== (visit.frame ?? "") || sellerId !== (visit.seller?.id ?? "") || notes !== (visit.notes ?? "")
+  const patch = () => {
+    const body: Record<string, unknown> = { sellerId: sellerId || null, notes }
+    if (can("exam.write")) body.examDate = examDate || null
+    if (can("sales.read")) body.frame = frame
+    return api<Visit>(`/visits/${visit.id}`, "PATCH", body)
+  }
+  const refresh = (v: Visit) => {
+    qc.invalidateQueries({ queryKey: ["today"] })
+    qc.invalidateQueries({ queryKey: ["client", v.client.id] })
+    onOpenChange(false)
+  }
 
   const save = useMutation({
-    mutationFn: () => {
-      const body: Record<string, unknown> = { sellerId: sellerId || null, notes }
-      if (can("exam.write")) body.examDate = examDate || null
-      if (can("sales.read")) body.frame = frame
-      return api<Visit>(`/visits/${visit.id}`, "PATCH", body)
-    },
+    mutationFn: patch,
     onSuccess: (v) => {
-      qc.invalidateQueries({ queryKey: ["today"] })
-      qc.invalidateQueries({ queryKey: ["client", v.client.id] })
       toast.success(t.visits.saved)
-      onOpenChange(false)
+      refresh(v)
     },
     onError: (e) => toast.error(e.message),
   })
+  // Cambiar de estado cierra el cuadro: lo escrito se guarda antes, para que no se pierda.
+  const move = useMutation({
+    mutationFn: async (status: VisitStatus) => {
+      if (dirty) await patch()
+      return api<Visit>(`/visits/${visit.id}/status`, "POST", { status })
+    },
+    onSuccess: (v) => {
+      toast.success(t.visits.statusChanged(v.client.fullName, t.common.visit[v.status]))
+      refresh(v)
+    },
+    onError: (e) => toast.error(e.message),
+  })
+  const busy = save.isPending || move.isPending
 
   if (!user) return null
   const sellers = users.data?.filter((u) => u.active && (u.role === "seller" || u.role === "owner")) ?? []
@@ -96,8 +114,9 @@ function VisitForm({ visit, onOpenChange }: { visit: Visit; onOpenChange: (o: bo
             return (
               <button
                 key={s}
-                disabled={!enabled || status.isPending}
-                onClick={() => status.mutate({ id: visit.id, status: s }, { onSuccess: () => onOpenChange(false) })}
+                type="button"
+                disabled={!enabled || busy}
+                onClick={() => move.mutate(s)}
                 className={cn(
                   "h-9 rounded-full border px-3 text-sm transition",
                   current && "border-primary bg-primary text-primary-foreground",
@@ -134,7 +153,7 @@ function VisitForm({ visit, onOpenChange }: { visit: Visit; onOpenChange: (o: bo
 
         <DialogFooter>
           <Button variant="outline" size="lg" onClick={() => onOpenChange(false)}>{t.common.close}</Button>
-          <Button size="lg" disabled={save.isPending} onClick={() => save.mutate()}>{t.common.save}</Button>
+          <Button size="lg" disabled={busy} onClick={() => save.mutate()}>{t.common.save}</Button>
         </DialogFooter>
       </DialogContent>
   )

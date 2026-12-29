@@ -18,12 +18,14 @@ export class KioskRegistrationDto {
   @ApiPropertyOptional() @IsOptional() @IsString() @MaxLength(120) source?: string;
   /** Casillas marcadas. Sin marcar no retira un consentimiento anterior. */
   @ApiPropertyOptional() @IsOptional() @IsBoolean() smsConsent?: boolean;
+  @ApiPropertyOptional() @IsOptional() @IsBoolean() smsPromoConsent?: boolean;
   @ApiPropertyOptional() @IsOptional() @IsBoolean() emailConsent?: boolean;
   /**
    * Texto legal que la pantalla mostraba junto a cada casilla marcada. La API
    * solo lo compara con el vigente (409 si no coincide); guarda siempre el suyo.
    */
   @ApiPropertyOptional() @IsOptional() @IsString() @MaxLength(2000) smsConsentText?: string;
+  @ApiPropertyOptional() @IsOptional() @IsString() @MaxLength(2000) smsPromoConsentText?: string;
   @ApiPropertyOptional() @IsOptional() @IsString() @MaxLength(2000) emailConsentText?: string;
 }
 

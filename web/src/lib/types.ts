@@ -1,5 +1,5 @@
 export type Role = "owner" | "reception" | "doctor" | "seller"
-export type VisitStatus = "reception" | "exam" | "sale" | "ready" | "delivered" | "cancelled"
+export type VisitStatus = "reception" | "exam" | "sale" | "lab" | "ready" | "delivered" | "cancelled"
 export type ContactPref = "sms" | "email" | "call" | "none"
 export type ConsentSource = "checkin" | "edit" | "import" | "web" | "kiosk"
 export type AppointmentStatus = "scheduled" | "confirmed" | "arrived" | "no_show" | "cancelled"
@@ -41,6 +41,12 @@ export interface Client {
   smsConsentAt: string | null
   smsConsentText?: string | null
   smsConsentSource?: ConsentSource | null
+  /** Promociones por SMS: consentimiento aparte del de avisos de la óptica. */
+  smsPromoConsentAt: string | null
+  smsPromoConsentText?: string | null
+  smsPromoConsentSource?: ConsentSource | null
+  /** Idioma de sus mensajes. */
+  lang: "es" | "en"
   emailConsentAt: string | null
   emailConsentText?: string | null
   emailConsentSource?: ConsentSource | null
@@ -70,7 +76,7 @@ export interface Registration {
   outcome: "created" | "matched" | "possible_duplicate"
   needsReview: boolean
   /** Lo que espera confirmación; los consentimientos llegan solo si viajan con el cambio. */
-  pending: { phone?: string; email?: string; smsConsent?: boolean; emailConsent?: boolean; resubscribe?: boolean }
+  pending: { phone?: string; email?: string; smsConsent?: boolean; smsPromoConsent?: boolean; emailConsent?: boolean; resubscribe?: boolean }
   /** Ficha candidata; null si no hay o si este usuario no puede verla. */
   duplicateOf: { id: string; fullName: string } | null
 }
@@ -126,7 +132,7 @@ export interface CallItem {
 }
 
 export interface Settings {
-  business: { name: string; phone: string; email: string; address: string; website: string; googleReviewUrl: string }
+  business: { name: string; phone: string; email: string; address: string; website: string; googleReviewUrl: string; privacyUrl: string; termsUrl: string }
   examReminderMonths: number
   secondReminderDays: number
   appointmentMinutes: number
@@ -137,6 +143,8 @@ export interface Settings {
     signature: string
     smsPlainText: boolean
     templates: Record<string, string>
+    /** Los mismos textos en inglés, para los clientes con ese idioma. */
+    templatesEn: Record<string, string>
   }
   permissions: Partial<Record<string, Role[]>>
 }
@@ -179,9 +187,20 @@ export interface Device {
   current: boolean
 }
 
+/** Cada consentimiento se da por separado: avisos de la óptica por SMS, promociones por SMS y correos. */
+export type ConsentKind = "sms" | "smsPromo" | "email"
+export const CONSENT_KINDS: ConsentKind[] = ["sms", "smsPromo", "email"]
+
+export interface LegalLinks {
+  privacyUrl: string
+  termsUrl: string
+}
+
 /** Lo que necesita la pantalla del quiosco (`GET /kiosk/config`), en el idioma pedido. Ningún dato de clientes. */
 export interface KioskConfig {
   shop: string
-  consent: { sms: string; email: string }
+  consent: Record<ConsentKind, string>
+  /** Enlaces que se muestran junto a las casillas ("" si la óptica aún no los puso). */
+  legal: LegalLinks
   sources: string[]
 }

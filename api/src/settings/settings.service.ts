@@ -18,6 +18,9 @@ export const DEFAULT_SETTINGS = {
     address: '',
     website: '',
     googleReviewUrl: '',
+    /** Enlaces que se muestran donde el cliente da su consentimiento (registro A2P). */
+    privacyUrl: '',
+    termsUrl: '',
   },
   /** Meses entre el último examen y el recordatorio de revisión. */
   examReminderMonths: 12,
@@ -41,7 +44,8 @@ export const DEFAULT_SETTINGS = {
     /** SMS sin tildes (GSM-7): 160 caracteres por SMS en vez de 70. El correo las conserva. */
     smsPlainText: true,
     sendToHour: 20,
-    signature: 'Mi Óptica',
+    /** Nombre con el que se firman los mensajes y el consentimiento. Vacía: el nombre de la óptica. */
+    signature: '',
     /** Textos con variables {nombre}, {optica}, {fecha}, {hora}, {telefono}, {resena}. */
     templates: {
       exam_reminder: 'Hola {nombre}, ya le toca su revisión de la vista en {optica}. ¿Le damos cita? Llame al {telefono}.',
@@ -52,6 +56,17 @@ export const DEFAULT_SETTINGS = {
       welcome: 'Hola {nombre}, gracias por visitarnos en {optica}. Para lo que necesite, estamos al {telefono}.',
       birthday: '¡Feliz cumpleaños, {nombre}! Todo el equipo de {optica} le desea un gran día.',
       review: 'Hola {nombre}, gracias por confiar en {optica}. ¿Nos deja su opinión en Google? {resena}',
+    } as Record<string, string>,
+    /** Los mismos textos en inglés, para los clientes con ese idioma en su ficha. Mismas variables. */
+    templatesEn: {
+      exam_reminder: 'Hi {nombre}, it’s time for your eye exam at {optica}. Shall we book you in? Call {telefono}.',
+      exam_reminder_2: 'Hi {nombre}, your eye exam at {optica} is still due. Call {telefono} to book it.',
+      appt_confirmation: 'Hi {nombre}, your appointment at {optica} is on {fecha} at {hora}. To change it, call {telefono}.',
+      appt_reminder: 'Hi {nombre}, a reminder of your appointment tomorrow, {fecha} at {hora}, at {optica}.',
+      ready: 'Hi {nombre}, your glasses are ready! You can pick them up at {optica}.',
+      welcome: 'Hi {nombre}, thank you for visiting {optica}. If you need anything, call us at {telefono}.',
+      birthday: 'Happy birthday, {nombre}! Everyone at {optica} wishes you a great day.',
+      review: 'Hi {nombre}, thank you for choosing {optica}. Would you leave us a Google review? {resena}',
     } as Record<string, string>,
   },
   /** Modo registro del iPad: opciones de «¿Cómo nos conoció?». */
