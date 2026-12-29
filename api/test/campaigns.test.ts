@@ -9,7 +9,8 @@ const DAY = 86_400_000;
 
 type Body = Record<string, unknown>;
 const client = async (key: string, data: Body) => {
-  id[key] = (await owner.post('/clients', { firstName: key, lastName: 'Campaña', ...data }).expect(201)).body.id;
+  // Las campañas por SMS salen con el permiso de promociones: quien da el de SMS aquí da los dos, salvo que se diga otra cosa.
+  id[key] = (await owner.post('/clients', { firstName: key, lastName: 'Campaña', ...(data.smsConsent ? { smsPromoConsent: true } : {}), ...data }).expect(201)).body.id;
 };
 const preview = async (segment: Body, channel = 'sms') => (await owner.post('/campaigns/preview', { channel, segment }).expect(200)).body;
 /**

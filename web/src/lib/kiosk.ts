@@ -1,4 +1,5 @@
 import { useSyncExternalStore } from "react"
+import { CONSENT_KINDS, type ConsentKind } from "./types"
 
 const KIOSK_KEY = "optica.kiosk"
 
@@ -98,15 +99,17 @@ export interface KioskDraft {
   birthYear: string
   source: string
   smsConsent: boolean
+  smsPromoConsent: boolean
   emailConsent: boolean
   /** Texto legal que se veía junto a cada casilla al marcarla ("" sin marcar): la API lo compara con el vigente. */
   smsConsentText: string
+  smsPromoConsentText: string
   emailConsentText: string
 }
 
 export const EMPTY_DRAFT: KioskDraft = {
   firstName: "", lastName: "", phone: "", email: "", birthDay: "", birthMonth: "", birthYear: "", source: "",
-  smsConsent: false, emailConsent: false, smsConsentText: "", emailConsentText: "",
+  smsConsent: false, smsPromoConsent: false, emailConsent: false, smsConsentText: "", smsPromoConsentText: "", emailConsentText: "",
 }
 
 /** Los mismos topes que la API (`KioskRegistrationDto`). */
@@ -194,15 +197,19 @@ export function stepOfErrors(e: KioskErrors): KioskFormStep | null {
  * Marca o desmarca una casilla y apunta el texto legal que se veía al marcarla
  * (el que se manda con el registro). Sin el dato, la casilla no puede quedar marcada.
  */
-export function withConsent(d: KioskDraft, kind: "sms" | "email", checked: boolean, shown: string | undefined): KioskDraft {
+export function withConsent(d: KioskDraft, kind: ConsentKind, checked: boolean, shown: string | undefined): KioskDraft {
   const on = checked && !!shown
-  return kind === "sms"
-    ? { ...d, smsConsent: on, smsConsentText: on ? shown : "" }
-    : { ...d, emailConsent: on, emailConsentText: on ? shown : "" }
+  return { ...d, [`${kind}Consent`]: on, [`${kind}ConsentText`]: on ? shown : "" }
 }
 
-/** Las dos casillas sin marcar (el texto legal cambió o se cambió de idioma). */
-export const withoutConsents = (d: KioskDraft): KioskDraft => ({ ...d, smsConsent: false, emailConsent: false, smsConsentText: "", emailConsentText: "" })
+/** Todas las casillas sin marcar (el texto legal cambió o se cambió de idioma). */
+export const withoutConsents = (d: KioskDraft): KioskDraft => CONSENT_KINDS.reduce((draft, kind) => withConsent(draft, kind, false, undefined), d)
+
+/** Una dirección como se escribe para leerla: sin «https://» ni la barra final. */
+export const bareUrl = (url: string) => url.trim().replace(/^https?:\/\//i, "").replace(/\/$/, "")
+
+/** El dato sin el que una casilla no puede marcarse: las dos de SMS, el teléfono. */
+export const consentNeeds = (kind: ConsentKind): "phone" | "email" => (kind === "email" ? "email" : "phone")
 
 /** Qué hacer cuando la API rechaza el registro. */
 export type KioskFailure =
@@ -232,7 +239,15 @@ export function kioskBody(d: KioskDraft, today: string): Record<string, unknown>
   return {
     firstName: d.firstName.trim(),
     lastName: d.lastName.trim(),
-    ...(phone ? { phone, smsConsent: d.smsConsent, ...(d.smsConsent ? { smsConsentText: d.smsConsentText } : {}) } : {}),
+    ...(phone
+      ? {
+          phone,
+          smsConsent: d.smsConsent,
+          ...(d.smsConsent ? { smsConsentText: d.smsConsentText } : {}),
+          smsPromoConsent: d.smsPromoConsent,
+          ...(d.smsPromoConsent ? { smsPromoConsentText: d.smsPromoConsentText } : {}),
+        }
+      : {}),
     ...(email ? { email, emailConsent: d.emailConsent, ...(d.emailConsent ? { emailConsentText: d.emailConsentText } : {}) } : {}),
     ...(birthDate ? { birthDate } : {}),
     ...(d.source ? { source: d.source } : {}),

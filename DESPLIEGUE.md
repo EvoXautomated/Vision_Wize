@@ -72,7 +72,11 @@ Debe servirse por `https` para que el iPad la instale como app («Añadir a pant
 
 **Twilio (SMS)**
 
-- Registro **A2P 10DLC** de la marca y la campaña: sin él los operadores de EE. UU. bloquean los SMS. Tarda días; conviene empezarlo ya.
+- Registro **A2P 10DLC** de la marca y la campaña: sin él los operadores de EE. UU. bloquean los SMS. Tarda días; conviene empezarlo ya. Antes de enviarlo:
+  - En *Ajustes → La óptica*, el nombre de la marca registrada y los enlaces a la política de privacidad y a los términos: públicos y en el mismo dominio que la web de la óptica. En *Ajustes → Mensajes*, la firma vacía o igual a la marca.
+  - La política debe decir que los números móviles no se comparten con terceros, la frecuencia de los mensajes y que pueden aplicar tarifas.
+  - El registro se hace en el iPad y Twilio no puede abrirlo: subir capturas de sus pantallas a una dirección pública y ponerla en la descripción del consentimiento.
+  - Comprobar en Twilio que el número responde a HELP y a STOP.
 - En el número o el Messaging Service, *A message comes in* → `POST {PUBLIC_API_URL}/v1/public/twilio/inbound`. El estado de entrega llega solo.
 
 **Resend (correo)**

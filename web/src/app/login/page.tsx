@@ -100,6 +100,7 @@ export default function LoginPage() {
         )}
         <div className="w-96 max-w-full"><ThemeSwitch /></div>
         <div className="w-52 max-w-full"><LanguageSwitch /></div>
+        <p className="basis-full text-center text-xs text-muted-foreground">{t.shell.builtBy}</p>
       </footer>
     </main>
   )

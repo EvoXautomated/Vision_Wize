@@ -2,6 +2,7 @@
 export const es = {
   nav: { today: "Hoy", clients: "Clientes", agenda: "Agenda", calls: "Por llamar", campaigns: "Campañas", panel: "Panel", settings: "Ajustes" },
   mainNav: "Secciones",
+  builtBy: "Desarrollado por EvoX",
   pendingCalls: (n: number) => `${n} por llamar`,
   userMenu: "Menú de usuario",
   switchUser: "Cambiar de usuario",
@@ -24,6 +25,7 @@ export const es = {
 export const en: typeof es = {
   nav: { today: "Today", clients: "Clients", agenda: "Schedule", calls: "To call", campaigns: "Campaigns", panel: "Dashboard", settings: "Settings" },
   mainNav: "Sections",
+  builtBy: "Built by EvoX",
   pendingCalls: (n) => `${n} to call`,
   userMenu: "User menu",
   switchUser: "Switch user",

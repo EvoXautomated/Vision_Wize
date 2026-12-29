@@ -21,6 +21,7 @@ export type { RegistrationJson } from './registration-json.js';
 /** Campos de cada canal: el dato y su consentimiento. */
 const CHANNELS = [
   { key: 'phone', consent: 'smsConsent', at: 'smsConsentAt', text: 'smsConsentText', source: 'smsConsentSource' },
+  { key: 'phone', consent: 'smsPromoConsent', at: 'smsPromoConsentAt', text: 'smsPromoConsentText', source: 'smsPromoConsentSource' },
   { key: 'email', consent: 'emailConsent', at: 'emailConsentAt', text: 'emailConsentText', source: 'emailConsentSource' },
 ] as const;
 

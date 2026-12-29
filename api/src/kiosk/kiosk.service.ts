@@ -1,7 +1,8 @@
 import { BadRequestException, ConflictException, HttpException, HttpStatus, Injectable } from '@nestjs/common';
 import { AuditService, diff } from '../audit/audit.service.js';
 import { DevicesService } from '../auth/devices.service.js';
-import { ClientsService, consentData, searchKeyOf } from '../clients/clients.service.js';
+import { ClientsService, type ConsentGiven, consentData, searchKeyOf } from '../clients/clients.service.js';
+import { CONSENT_KINDS, type ConsentKind } from '../common/consent.js';
 import type { Lang } from '../common/error-i18n.js';
 import { normalizeEmail, normalizePhone, toDate, ymd } from '../common/normalize.js';
 import {
@@ -24,6 +25,7 @@ export interface PendingChanges {
   phone?: string;
   email?: string;
   smsConsent?: PendingConsent;
+  smsPromoConsent?: PendingConsent;
   emailConsent?: PendingConsent;
   resubscribe?: true;
 }
@@ -64,6 +66,8 @@ export class KioskService {
     return {
       shop: business.name,
       consent: await this.clients.consentTexts(lang),
+      // Enlaces que deben verse donde el cliente acepta (vacíos hasta que la óptica los ponga en Ajustes).
+      legal: await this.clients.legalLinks(),
       sources: kiosk.sources,
     };
   }
@@ -84,7 +88,7 @@ export class KioskService {
     if (phone && (phone.length < 11 || phone.length > 15)) throw new BadRequestException('Teléfono no válido');
     const email = normalizeEmail(dto.email);
     if (!phone && !email) throw new BadRequestException('Escriba un teléfono o un correo');
-    if ((dto.smsConsent && !phone) || (dto.emailConsent && !email)) {
+    if (((dto.smsConsent || dto.smsPromoConsent) && !phone) || (dto.emailConsent && !email)) {
       throw new BadRequestException('Falta el dato para ese aviso');
     }
     const searchKey = searchKeyOf(firstName, lastName);
@@ -96,7 +100,7 @@ export class KioskService {
     const source = dto.source?.trim() || null;
     const texts = await this.clients.consentTexts(lang);
     // Se guarda el texto que genera la API, y solo si es el mismo que el cliente vio al marcar la casilla.
-    if ((dto.smsConsent && dto.smsConsentText !== texts.sms) || (dto.emailConsent && dto.emailConsentText !== texts.email)) {
+    if (CONSENT_KINDS.some((kind) => dto[`${kind}Consent`] && dto[`${kind}ConsentText`] !== texts[kind])) {
       throw new ConflictException({
         message: 'El texto del consentimiento cambió. Revíselo y vuelva a aceptar.',
         code: CONSENT_CHANGED,
@@ -128,12 +132,14 @@ export class KioskService {
       );
 
       // La baja vale por canal: un teléfono o correo dado de baja en cualquier ficha no recibe consentimiento.
-      const blocked = {
-        sms: !!dto.smsConsent && !!phone && (await this.unsubscribed(tx, { phone })),
+      const phoneOut = !!phone && (dto.smsConsent || dto.smsPromoConsent) && (await this.unsubscribed(tx, { phone }));
+      const blocked: Record<ConsentKind, boolean> = {
+        sms: !!dto.smsConsent && !!phoneOut,
+        smsPromo: !!dto.smsPromoConsent && !!phoneOut,
         email: !!dto.emailConsent && !!email && (await this.unsubscribed(tx, { email })),
       };
       const pending: PendingChanges = {};
-      if (blocked.sms || blocked.email) pending.resubscribe = true;
+      if (blocked.sms || blocked.smsPromo || blocked.email) pending.resubscribe = true;
       const via = { via: 'kiosk', deviceId };
 
       if (match.kind === 'same') {
@@ -150,7 +156,11 @@ export class KioskService {
       }
 
       const consent = consentData(
-        { sms: !!dto.smsConsent && !blocked.sms, email: !!dto.emailConsent && !blocked.email },
+        {
+          sms: !!dto.smsConsent && !blocked.sms,
+          smsPromo: !!dto.smsPromoConsent && !blocked.smsPromo,
+          email: !!dto.emailConsent && !blocked.email,
+        },
         null,
         texts,
         ConsentSource.kiosk,
@@ -167,6 +177,7 @@ export class KioskService {
           source,
           contactPref: phone ? ContactPref.sms : ContactPref.email,
           selfRegisteredAt: now,
+          lang, // el idioma que eligió en el iPad es el de sus mensajes
           ...consent,
         },
       });
@@ -174,6 +185,7 @@ export class KioskService {
       await this.audit.log(null, 'client', client.id, 'create', {
         ...via,
         smsConsent: !!consent.smsConsentAt,
+        smsPromoConsent: !!consent.smsPromoConsentAt,
         emailConsent: !!consent.emailConsentAt,
         ...(duplicateOfId ? { duplicateOfId } : {}),
       }, tx);
@@ -204,9 +216,9 @@ export class KioskService {
     client: Client,
     dto: KioskRegistrationDto,
     input: { phone: string | null; email: string | null; birthDate: Date | null; source: string | null },
-    blocked: { sms: boolean; email: boolean },
+    blocked: Record<ConsentKind, boolean>,
     pending: PendingChanges,
-    texts: { sms: string; email: string },
+    texts: Record<ConsentKind, string>,
     now: Date,
   ): Prisma.ClientUncheckedUpdateInput {
     const data: Prisma.ClientUncheckedUpdateInput = {};
@@ -220,26 +232,28 @@ export class KioskService {
       pending[key] = typed;
       return 'pending';
     };
-    const channels = {
-      sms: channel(input.phone, client.phone, 'phone'),
+    const byPhone = channel(input.phone, client.phone, 'phone');
+    const channels: Record<ConsentKind, Channel> = {
+      sms: byPhone,
+      smsPromo: byPhone,
       email: channel(input.email, client.email, 'email'),
     };
     if (input.birthDate && !client.birthDate) data.birthDate = input.birthDate;
     if (input.source && !client.source) data.source = input.source;
 
     // El quiosco no revierte una baja: queda como aviso para el personal.
-    if (client.unsubscribedAt && (dto.smsConsent || dto.emailConsent)) {
+    if (client.unsubscribedAt && CONSENT_KINDS.some((kind) => dto[`${kind}Consent`])) {
       pending.resubscribe = true;
       return data;
     }
-    const given: { sms?: boolean; email?: boolean } = {};
-    for (const kind of ['sms', 'email'] as const) {
-      const wanted = kind === 'sms' ? dto.smsConsent : dto.emailConsent;
-      const has = kind === 'sms' ? client.smsConsentAt : client.emailConsentAt;
+    const given: ConsentGiven = {};
+    for (const kind of CONSENT_KINDS) {
+      const wanted = dto[`${kind}Consent`];
+      const has = client[`${kind}ConsentAt`];
       if (!wanted || blocked[kind]) continue;
       // Con un dato nuevo, el consentimiento viaja con él aunque la ficha tuviera uno (era para el dato anterior).
       if (channels[kind] === 'pending') {
-        pending[kind === 'sms' ? 'smsConsent' : 'emailConsent'] = { at: now.toISOString(), text: texts[kind] };
+        pending[`${kind}Consent`] = { at: now.toISOString(), text: texts[kind] };
       } else if (!has) {
         given[kind] = true;
       }

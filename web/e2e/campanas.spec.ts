@@ -18,7 +18,7 @@ test("el dueño prepara una campaña por SMS, la prueba y la envía", async ({ p
   await editor.getByRole("button", { name: "SMS", exact: true }).click()
 
   // Grupo: de las etiquetadas VIP solo María tiene permiso de SMS.
-  await editor.getByRole("button", { name: "VIP", exact: true }).click()
+  await editor.getByRole("group", { name: "Con alguna de estas etiquetas" }).getByRole("button", { name: "VIP", exact: true }).click()
   const preview = editor.locator('p[aria-live="polite"]')
   await expect(preview).toContainText("1 cliente lo recibirá")
   await expect(preview).toContainText("María")

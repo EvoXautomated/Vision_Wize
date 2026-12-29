@@ -112,7 +112,8 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         </div>
       </header>
       <WeakPinNotice />
-      <main key={path} className={cn("mx-auto w-full max-w-6xl flex-1 px-4 pt-6 pb-16 sm:px-6", fadeIn)}>{children}</main>
+      <main key={path} className={cn("mx-auto w-full max-w-6xl flex-1 px-4 pt-6 pb-10 sm:px-6", fadeIn)}>{children}</main>
+      <footer className="mx-auto w-full max-w-6xl px-4 pb-[max(1rem,env(safe-area-inset-bottom))] text-center text-xs text-muted-foreground sm:px-6">{t.shell.builtBy}</footer>
     </div>
   )
 }

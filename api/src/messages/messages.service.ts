@@ -2,6 +2,7 @@ import { Injectable, Logger, NotFoundException } from '@nestjs/common';
 import { Cron, CronExpression } from '@nestjs/schedule';
 import { AlertsService, errorLine } from '../alerts/alerts.service.js';
 import { createHmac, timingSafeEqual } from 'node:crypto';
+import type { Lang } from '../common/error-i18n.js';
 import { toDate, ymd } from '../common/normalize.js';
 import { SHOP_TZ, shopDate } from '../common/tz.js';
 import {
@@ -30,6 +31,17 @@ const MARKETING: MessageKind[] = [
   MessageKind.campaign,
 ];
 
+/**
+ * SMS que no son avisos de su atención (citas, revisiones, lentes listos): piden
+ * el consentimiento de promociones, que el cliente da aparte.
+ */
+const SMS_PROMO: MessageKind[] = [
+  MessageKind.welcome,
+  MessageKind.birthday,
+  MessageKind.review,
+  MessageKind.campaign,
+];
+
 /** Si no se le puede escribir, van a la lista «por llamar». */
 const CALL_FALLBACK: MessageKind[] = [
   MessageKind.exam_reminder,
@@ -37,30 +49,48 @@ const CALL_FALLBACK: MessageKind[] = [
   MessageKind.ready,
 ];
 
-const SUBJECTS: Partial<Record<MessageKind, string>> = {
-  exam_reminder: 'Es hora de su revisión de la vista',
-  exam_reminder_2: 'Su revisión de la vista sigue pendiente',
-  appt_confirmation: 'Su cita está confirmada',
-  appt_reminder: 'Recordatorio de su cita',
-  ready: 'Sus lentes están listos',
-  welcome: 'Gracias por su visita',
-  birthday: '¡Feliz cumpleaños!',
-  review: '¿Qué tal sus lentes nuevos?',
+const SUBJECTS: Record<Lang, Partial<Record<MessageKind, string>>> = {
+  es: {
+    exam_reminder: 'Es hora de su revisión de la vista',
+    exam_reminder_2: 'Su revisión de la vista sigue pendiente',
+    appt_confirmation: 'Su cita está confirmada',
+    appt_reminder: 'Recordatorio de su cita',
+    ready: 'Sus lentes están listos',
+    welcome: 'Gracias por su visita',
+    birthday: '¡Feliz cumpleaños!',
+    review: '¿Qué tal sus lentes nuevos?',
+  },
+  en: {
+    exam_reminder: 'It’s time for your eye exam',
+    exam_reminder_2: 'Your eye exam is still due',
+    appt_confirmation: 'Your appointment is confirmed',
+    appt_reminder: 'Appointment reminder',
+    ready: 'Your glasses are ready',
+    welcome: 'Thank you for your visit',
+    birthday: 'Happy birthday!',
+    review: 'How are your new glasses?',
+  },
 };
+
+/** Idioma de los mensajes de un cliente (`Client.lang`); lo que no sea inglés es español. */
+export const clientLang = (c: { lang?: string | null } | null | undefined): Lang => (c?.lang === 'en' ? 'en' : 'es');
+const DATE_LOCALE: Record<Lang, string> = { es: 'es-US', en: 'en-US' };
 
 /** Una petición de reseña como mucho cada tanto, aunque recoja varios pedidos. */
 const REVIEW_EVERY_DAYS = 365;
 
-const fmtDate = (d: Date) =>
-  d.toLocaleDateString('es-US', { timeZone: SHOP_TZ, weekday: 'long', day: 'numeric', month: 'long' });
-const fmtTime = (d: Date) =>
-  d.toLocaleTimeString('es-US', { timeZone: SHOP_TZ, hour: 'numeric', minute: '2-digit' });
+const fmtDate = (d: Date, lang: Lang) =>
+  d.toLocaleDateString(DATE_LOCALE[lang], { timeZone: SHOP_TZ, weekday: 'long', day: 'numeric', month: 'long' });
+const fmtTime = (d: Date, lang: Lang) =>
+  d.toLocaleTimeString(DATE_LOCALE[lang], { timeZone: SHOP_TZ, hour: 'numeric', minute: '2-digit' });
 
 const shopHour = (d = new Date()) =>
   Number(new Intl.DateTimeFormat('en-US', { timeZone: SHOP_TZ, hour: 'numeric', hourCycle: 'h23' }).format(d));
 
 /** Causa de un fallo sin el texto del proveedor, que puede traer el teléfono o el correo. */
 export const failureCause = (error?: string) => (error ?? 'Error desconocido').split(':')[0].slice(0, 60);
+
+type ConsentState = Pick<Client, 'unsubscribedAt' | 'smsConsentAt' | 'smsPromoConsentAt' | 'emailConsentAt'>;
 
 export interface EnqueueInput {
   client: Client;
@@ -88,12 +118,19 @@ export class MessagesService {
 
   // ───────────── Canal y texto ─────────────
 
+  /** Si hoy tiene dado el permiso que pide este tipo de mensaje por este canal. */
+  private permitted(client: ConsentState, channel: Channel, kind: MessageKind) {
+    if (MARKETING.includes(kind) && client.unsubscribedAt) return false;
+    if (channel === Channel.sms) return !!(SMS_PROMO.includes(kind) ? client.smsPromoConsentAt : client.smsConsentAt);
+    // El correo de servicio (cita, lentes listos) no necesita consentimiento de marketing.
+    return !!client.emailConsentAt || !MARKETING.includes(kind);
+  }
+
   /** Canal por el que se le puede escribir, o el motivo por el que no. */
   channelFor(client: Client, kind: MessageKind): { channel: Channel; to: string | null } | { skip: string } {
     if (MARKETING.includes(kind) && client.unsubscribedAt) return { skip: 'El cliente se dio de baja' };
-    const sms = client.phone && client.smsConsentAt ? client.phone : null;
-    // El correo de servicio (cita, lentes listos) no necesita consentimiento de marketing.
-    const email = client.email && (client.emailConsentAt || !MARKETING.includes(kind)) ? client.email : null;
+    const sms = client.phone && this.permitted(client, Channel.sms, kind) ? client.phone : null;
+    const email = client.email && this.permitted(client, Channel.email, kind) ? client.email : null;
     const order: Channel[] =
       client.contactPref === ContactPref.email ? [Channel.email, Channel.sms]
         : client.contactPref === ContactPref.sms ? [Channel.sms, Channel.email]
@@ -125,9 +162,11 @@ export class MessagesService {
     const { client, kind } = input;
     const { messages } = await this.settings.all();
     const target = this.channelFor(client, kind);
-    const template = input.body ?? messages.templates[kind] ?? '';
+    // La plantilla y el asunto, en el idioma del cliente; el texto propio de una campaña va tal cual.
+    const lang = clientLang(client);
+    const template = input.body ?? (lang === 'en' ? messages.templatesEn : messages.templates)[kind] ?? '';
     const body = await this.render(template, client, input.vars);
-    const subject = input.subject ?? SUBJECTS[kind] ?? null;
+    const subject = input.subject ?? SUBJECTS[lang][kind] ?? null;
     try {
       return await this.prisma.message.create({
         data: {
@@ -174,10 +213,21 @@ export class MessagesService {
       kind: MessageKind.appt_confirmation,
       // Si se mueve la cita, se confirma la nueva hora.
       dedupeKey: `apptc:${a.id}:${a.startsAt.toISOString()}`,
-      vars: { fecha: fmtDate(a.startsAt), hora: fmtTime(a.startsAt) },
+      vars: { fecha: fmtDate(a.startsAt, clientLang(a.client)), hora: fmtTime(a.startsAt, clientLang(a.client)) },
     });
     if (m) await this.prisma.appointment.update({ where: { id: a.id }, data: { confirmationSentAt: new Date() } });
     await this.flush();
+  }
+
+  /** La cita se canceló o cambió de hora: sus avisos que seguían en cola ya no salen. */
+  async dropAppointmentNotices(appointmentId: string, reason: string) {
+    await this.prisma.message.updateMany({
+      where: {
+        status: MessageStatus.queued,
+        OR: [{ dedupeKey: { startsWith: `apptc:${appointmentId}:` } }, { dedupeKey: { startsWith: `apptr:${appointmentId}:` } }],
+      },
+      data: { status: MessageStatus.skipped, error: reason },
+    });
   }
 
   /** Recordatorio 24 h antes, para citas de entre 20 y 28 horas desde ahora. */
@@ -197,7 +247,7 @@ export class MessagesService {
         client: a.client,
         kind: MessageKind.appt_reminder,
         dedupeKey: `apptr:${a.id}:${a.startsAt.toISOString()}`,
-        vars: { fecha: fmtDate(a.startsAt), hora: fmtTime(a.startsAt) },
+        vars: { fecha: fmtDate(a.startsAt, clientLang(a.client)), hora: fmtTime(a.startsAt, clientLang(a.client)) },
       });
       await this.prisma.appointment.update({ where: { id: a.id }, data: { reminderSentAt: new Date() } });
     }
@@ -325,7 +375,14 @@ export class MessagesService {
     if (!force && (hour < messages.sendFromHour || hour >= messages.sendToHour)) return 0;
     const queued = await this.prisma.message.findMany({
       where: { status: MessageStatus.queued, channel: { in: [Channel.email, Channel.sms] } },
-      include: { client: { select: { unsubscribedAt: true, deletedAt: true } } },
+      include: {
+        client: {
+          select: {
+            unsubscribedAt: true, deletedAt: true, lang: true, phone: true, contactPref: true,
+            smsConsentAt: true, smsPromoConsentAt: true, emailConsentAt: true,
+          },
+        },
+      },
       take: 100,
       orderBy: { createdAt: 'asc' },
     });
@@ -345,7 +402,19 @@ export class MessagesService {
         });
         continue;
       }
-      const smsText = MARKETING.includes(m.kind) ? `${m.body} Resp. STOP para darse de baja.` : m.body;
+      // O retiró el permiso de ese canal: no sale. Si era un aviso que no puede perderse, queda para llamarle.
+      if (m.client && !this.permitted(m.client, m.channel, m.kind)) {
+        const call = CALL_FALLBACK.includes(m.kind) && m.client.phone && m.client.contactPref !== ContactPref.none;
+        await this.prisma.message.update({
+          where: { id: m.id },
+          data: call
+            ? { status: MessageStatus.queued, sentAt: null, channel: Channel.call, to: m.client.phone }
+            : { status: MessageStatus.skipped, sentAt: null, error: 'Retiró el permiso antes del envío' },
+        });
+        continue;
+      }
+      const lang = clientLang(m.client);
+      const smsText = MARKETING.includes(m.kind) ? `${m.body} ${lang === 'en' ? 'Reply STOP to unsubscribe.' : 'Resp. STOP para darse de baja.'}` : m.body;
       const smsBody = messages.smsPlainText ? toGsm(smsText) : smsText;
       // Un corte de red no debe dejar el mensaje como enviado ni parar la tanda.
       const res: SendResult = await (m.channel === Channel.sms
@@ -354,7 +423,7 @@ export class MessagesService {
             m.to!,
             m.subject ?? business.name,
             m.body,
-            this.emailFooter(m.clientId, business.name),
+            this.emailFooter(m.clientId, business.name, lang),
             m.clientId && MARKETING.includes(m.kind) ? this.unsubscribeUrl(m.clientId) : undefined,
           )
       ).catch((e) => ({ ok: false, error: `Sin conexión con el proveedor: ${errorLine(e)}` }));
@@ -389,9 +458,9 @@ export class MessagesService {
     return `${base}/v1/public/unsubscribe/${clientId}/${this.unsubscribeSig(clientId)}`;
   }
 
-  private emailFooter(clientId: string | null, name: string) {
+  private emailFooter(clientId: string | null, name: string, lang: Lang = 'es') {
     if (!clientId) return name;
-    return `${name}\nPara no recibir más correos: ${this.unsubscribeUrl(clientId)}`;
+    return `${name}\n${lang === 'en' ? 'To stop receiving emails' : 'Para no recibir más correos'}: ${this.unsubscribeUrl(clientId)}`;
   }
 
   unsubscribeSig(clientId: string) {
@@ -405,8 +474,15 @@ export class MessagesService {
     if (expected.length !== got.length || !timingSafeEqual(expected, got)) throw new NotFoundException();
   }
 
-  async unsubscribe(clientId: string, sig: string) {
-    this.checkUnsubscribeLink(clientId, sig);
+  async unsubscribe(linkId: string, sig: string) {
+    this.checkUnsubscribeLink(linkId, sig);
+    // Si la ficha del enlace se unió a otra, la baja es para la que queda.
+    let clientId = linkId;
+    for (let hops = 0; hops < 10; hops++) {
+      const c = await this.prisma.client.findUnique({ where: { id: clientId }, select: { mergedIntoId: true } });
+      if (!c?.mergedIntoId) break;
+      clientId = c.mergedIntoId;
+    }
     const done = await this.prisma.client.updateMany({
       where: { id: clientId, unsubscribedAt: null },
       data: { unsubscribedAt: new Date() },

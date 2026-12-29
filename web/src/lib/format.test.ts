@@ -51,6 +51,11 @@ describe("recorrido de la visita", () => {
     }
     expect(VISIT_TARGETS.owner).toEqual(all)
     expect(VISIT_TARGETS.doctor).not.toContain("ready")
+    // «En laboratorio» va entre la venta y los lentes listos, y lo marca quien vende.
+    expect(VISIT_FLOW.indexOf("lab")).toBe(VISIT_FLOW.indexOf("sale") + 1)
+    expect(VISIT_FLOW.indexOf("ready")).toBe(VISIT_FLOW.indexOf("lab") + 1)
+    expect(VISIT_TARGETS.seller).toContain("lab")
+    expect(VISIT_TARGETS.reception).not.toContain("lab")
     expect(VISIT_TARGETS.seller).not.toContain("exam")
   })
 })

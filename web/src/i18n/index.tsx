@@ -29,7 +29,9 @@ function formatters(locale: Locale) {
       const [h, m] = hhmm.split(":").map(Number)
       return format(new Date(2000, 0, 1, h, m), p.time, l)
     },
-    ago: (iso: string) => formatDistanceToNowStrict(new Date(iso), { ...l, addSuffix: true }),
+    /** «hace 5 minutos». Menos de un minuto (o un reloj del iPad algo atrasado) es «hace un momento», no «en 0 segundos». */
+    ago: (iso: string, now = Date.now()) =>
+      now - new Date(iso).getTime() < 60_000 ? MESSAGES[locale].common.justNow : formatDistanceToNowStrict(new Date(iso), { ...l, addSuffix: true }),
     number: (n: number) => n.toLocaleString(locale === "es" ? "es-US" : "en-US"),
   }
 }

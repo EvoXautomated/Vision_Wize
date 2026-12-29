@@ -1,5 +1,5 @@
 import { expect, type Page, test } from "@playwright/test"
-import { choose, column, enterKiosk, login, openClient, openSection, registerClient, stamp, TEAM, toast } from "./helpers"
+import { choose, column, dialog, enterKiosk, login, openClient, openSection, registerClient, stamp, TEAM, toast } from "./helpers"
 
 /*
  * Modo registro: el cliente se registra solo en el iPad. La API limita el
@@ -25,8 +25,8 @@ async function fillForm(page: Page, data: { firstName: string; lastName: string;
 /** Las tres pantallas completas, con el SMS aceptado, hasta «Gracias». */
 async function signUp(page: Page, data: { firstName: string; lastName: string; phone: string; email?: string }) {
   await fillForm(page, data)
-  await page.getByRole("checkbox", { name: "Quiero recibir mensajes de texto" }).click()
-  await expect(page.getByRole("checkbox", { name: "Quiero recibir mensajes de texto" })).toBeChecked()
+  await page.getByRole("checkbox", { name: "Quiero avisos de la óptica por mensaje de texto" }).click()
+  await expect(page.getByRole("checkbox", { name: "Quiero avisos de la óptica por mensaje de texto" })).toBeChecked()
   await page.getByRole("button", { name: "Terminar registro" }).click()
   await expect(page.getByRole("heading", { name: `Gracias, ${data.firstName}.` })).toBeVisible()
 }
@@ -117,16 +117,67 @@ test("al unir un duplicado con otro teléfono, el número nuevo y su consentimie
   const notice = page.getByRole("region", { name: "El cliente escribió datos distintos al registrarse" })
   await expect(notice).toBeVisible()
   await expect(notice.getByText(/^Teléfono: .+ → .+$/)).toBeVisible()
-  await expect(notice.getByText("Aceptó recibir mensajes de texto")).toBeVisible()
+  await expect(notice.getByText("Aceptó recibir avisos de la óptica por mensaje de texto")).toBeVisible()
   await notice.getByRole("button", { name: "Aplicar cambios" }).click()
   await expect(toast(page, "Cambios aplicados")).toBeVisible()
   await expect(notice).toHaveCount(0)
 })
 
+test("avisos y promociones por SMS se aceptan por separado, con los enlaces legales a la vista", async ({ page }) => {
+  // El dueño pone los enlaces de privacidad y términos en Ajustes.
+  await login(page, TEAM.owner)
+  await openSection(page, "Ajustes")
+  await page.getByRole("tab", { name: "La óptica" }).click()
+  const panel = page.getByRole("tabpanel")
+  await panel.getByLabel("Enlace a la política de privacidad").fill("https://legal.example.com/privacidad")
+  await panel.getByLabel("Enlace a los términos y condiciones").fill("https://legal.example.com/terminos")
+  await panel.getByRole("button", { name: "Guardar" }).click()
+  await expect(toast(page, "Guardado")).toBeVisible()
+
+  await page.getByRole("button", { name: "Menú de usuario" }).click()
+  await page.getByRole("button", { name: "Modo registro" }).click()
+  await expect(page).toHaveURL(/\/registro$/)
+  const who = someone()
+  await fillForm(page, who)
+  // Los enlaces se leen junto a las casillas; no son enlaces que saquen del registro.
+  await expect(page.getByText("Política de privacidad: legal.example.com/privacidad")).toBeVisible()
+  await expect(page.getByText("Términos y condiciones: legal.example.com/terminos")).toBeVisible()
+  await settle(page)
+  // Se ven al llegar, sin desplazar la pantalla.
+  await expect(page.getByText("Términos y condiciones: legal.example.com/terminos")).toBeInViewport({ ratio: 1 })
+  await expect(page.getByRole("link")).toHaveCount(0)
+
+  // Tres casillas sin marcar; el cliente acepta solo las promociones.
+  const notices = page.getByRole("checkbox", { name: "Quiero avisos de la óptica por mensaje de texto" })
+  const promos = page.getByRole("checkbox", { name: "Quiero promociones por mensaje de texto" })
+  await expect(page.getByRole("checkbox")).toHaveCount(3)
+  await expect(notices).not.toBeChecked()
+  await expect(promos).not.toBeChecked()
+  await expect(page.getByText(/^Acepto recibir mensajes de texto de .+ con promociones y novedades/)).toBeVisible()
+  await promos.click()
+  const sent = page.waitForRequest((r) => r.url().includes("/kiosk/registrations") && r.method() === "POST")
+  await page.getByRole("button", { name: "Terminar registro" }).click()
+  const body = (await sent).postDataJSON()
+  expect(body).toMatchObject({ smsConsent: false, smsPromoConsent: true })
+  expect(body.smsPromoConsentText).toMatch(/con promociones y novedades/)
+  await expect(page.getByRole("heading", { name: `Gracias, ${who.firstName}.` })).toBeVisible()
+
+  // En la ficha, cada permiso en su fila.
+  await page.getByRole("button", { name: "Personal" }).click()
+  await login(page, TEAM.reception)
+  await openClient(page, `${who.firstName} ${who.lastName}`, who.lastName)
+  const row = (label: string) => page.locator("div").filter({ hasText: new RegExp(`^${label}`) }).last()
+  await expect(row("SMS · promociones")).toContainText("en el iPad de la tienda")
+  await expect(row("SMS · avisos")).toContainText("Sin consentimiento")
+  // En el formulario del equipo los enlaces sí se abren.
+  await page.getByRole("button", { name: "Editar" }).click()
+  await expect(dialog(page, "Editar ficha").getByRole("link", { name: "Política de privacidad" })).toHaveAttribute("href", "https://legal.example.com/privacidad")
+})
+
 test("si el texto legal cambió mientras tanto, se pide aceptar de nuevo", async ({ page }) => {
   await enterKiosk(page)
   await fillForm(page, someone())
-  const sms = page.getByRole("checkbox", { name: "Quiero recibir mensajes de texto" })
+  const sms = page.getByRole("checkbox", { name: "Quiero avisos de la óptica por mensaje de texto" })
   await sms.click()
   // La API contesta una vez que el texto que vio el cliente ya no es el vigente.
   const message = "El texto del consentimiento cambió. Revíselo y vuelva a aceptar."
@@ -254,7 +305,7 @@ test("un doble toque en «Continuar» del contacto no se salta «Un par de cosas
   await expect(page.getByRole("heading", { name: "Un par de cosas más", level: 1 })).toBeVisible()
   await settle(page)
   await expect(page.getByRole("heading", { name: "Un par de cosas más", level: 1 })).toBeVisible()
-  await expect(page.getByRole("checkbox", { name: "Quiero recibir mensajes de texto" })).toBeVisible()
+  await expect(page.getByRole("checkbox", { name: "Quiero avisos de la óptica por mensaje de texto" })).toBeVisible()
   expect(posts).toBe(0)
   // Un toque, ya quieta la pantalla, sí cuenta.
   await page.getByRole("button", { name: "Atrás" }).click()
@@ -558,4 +609,28 @@ for (const [width, height] of [[375, 812], [820, 1180], [1024, 768], [1180, 820]
 test("con «Aa» en un teléfono el mes se lee entero y nada se sale", async ({ page }) => {
   await page.setViewportSize({ width: 375, height: 812 })
   await walkFits(page, { large: true })
+})
+
+test("quien aceptó en inglés: el personal ve ese texto, rotulado como lo aceptado", async ({ page }) => {
+  const s = stamp()
+  await enterKiosk(page)
+  await page.getByRole("button", { name: "Continue in English" }).click()
+  await page.getByLabel("First name").fill("Mary")
+  await page.getByLabel("Last name").fill(`Ingles${s}`)
+  await page.getByRole("button", { name: "Continue", exact: true }).click()
+  await page.getByLabel("Mobile phone").fill(`786${s}`)
+  await settle(page)
+  await page.getByRole("button", { name: "Continue", exact: true }).click()
+  await settle(page)
+  await page.getByRole("checkbox", { name: "I want text message notices from the shop" }).click()
+  await page.getByRole("button", { name: "Finish sign-up" }).click()
+  await expect(page.getByRole("heading", { name: "Thank you, Mary." })).toBeVisible()
+
+  await login(page, TEAM.reception)
+  await openClient(page, `Mary Ingles${s}`, `Ingles${s}`)
+  await page.getByRole("button", { name: "Editar" }).click()
+  const form = dialog(page, "Editar ficha")
+  await expect(form.getByText(/^Texto que aceptó el cliente, en el idioma en que lo leyó: I agree to receive text messages/)).toBeVisible()
+  // Lo que aún no aceptó se le enseña en el idioma de la app.
+  await expect(form.getByText(/^Muéstraselo o léeselo: Acepto recibir mensajes de texto .+ con promociones/)).toBeVisible()
 })

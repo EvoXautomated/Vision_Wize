@@ -58,7 +58,7 @@ export class CampaignsService {
     // «No quiere avisos» y «prefiere llamada» quedan fuera aunque haya consentimiento.
     const wantsMessages = { contactPref: { in: [ContactPref.sms, ContactPref.email] }, unsubscribedAt: null };
     return channel === Channel.sms
-      ? { ...wantsMessages, phone: { not: null }, smsConsentAt: { not: null } }
+      ? { ...wantsMessages, phone: { not: null }, smsPromoConsentAt: { not: null } }
       : { ...wantsMessages, email: { not: null }, emailConsentAt: { not: null } };
   }
 

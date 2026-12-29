@@ -17,7 +17,7 @@ type Seed = Partial<Parameters<Api['prisma']['client']['create']>[0]['data']> & 
 /** Cliente con teléfono y permiso de SMS, salvo que se diga otra cosa. */
 const seed = (data: Seed) =>
   api.prisma.client.create({
-    data: { lastName: 'Mensajes', searchKey: `${data.firstName} mensajes`.toLowerCase(), phone: phone(), smsConsentAt: new Date(), ...data } as never,
+    data: { lastName: 'Mensajes', searchKey: `${data.firstName} mensajes`.toLowerCase(), phone: phone(), smsConsentAt: new Date(), smsPromoConsentAt: new Date(), ...data } as never,
   });
 /** Revisión vencida hace `days` días (examen de hace un año y esos días). */
 const examDue = (days: number) => ({ lastExamAt: dateAgo(365 + days), priorExamAt: dateAgo(365 + days), nextExamDue: dateAgo(days) });
@@ -115,6 +115,45 @@ describe('seguimiento automático', () => {
     await api.prisma.client.update({ where: { id: c.id }, data: { deletedAt: new Date() } });
   });
 
+  it('las promociones por SMS piden su propio permiso; los avisos de la óptica, el suyo', async () => {
+    const [, mm, dd] = shopDate().split('-');
+    const birthDate = toDate(`1988-${mm}-${dd}`);
+    const notices = await seed({ firstName: 'Avisos', smsPromoConsentAt: null, birthDate });
+    const promos = await seed({ firstName: 'Promos', smsConsentAt: null, birthDate });
+    await run();
+    await readyVisit(notices.id);
+    await readyVisit(promos.id);
+    expect((await of(notices.id, 'birthday'))[0]).toMatchObject({ status: 'skipped', error: 'Sin teléfono o correo con permiso' });
+    expect((await of(notices.id, 'ready'))[0]).toMatchObject({ channel: 'sms', status: 'sent' });
+    expect((await of(promos.id, 'birthday'))[0]).toMatchObject({ channel: 'sms', status: 'sent' });
+    // Sin permiso para avisos por SMS, «lentes listos» no sale por SMS: queda para llamarle.
+    expect((await of(promos.id, 'ready'))[0]).toMatchObject({ channel: 'call', status: 'queued' });
+  });
+
+  it('quien tiene la ficha en inglés recibe los mensajes en inglés', async () => {
+    const sms = await seed({ firstName: 'Mary', lang: 'en', ...examDue(1) });
+    const mail = await seed({ firstName: 'John', lang: 'en', contactPref: 'email', email: 'john.en@example.com', emailConsentAt: new Date(), ...examDue(1) });
+    await run();
+    const [m] = await of(sms.id, 'exam_reminder');
+    expect(m.body).toBe('Hi Mary, it\'s time for your eye exam at Mi Optica. Shall we book you in? Call . Reply STOP to unsubscribe.');
+    expect((await of(mail.id, 'exam_reminder'))[0]).toMatchObject({ channel: 'email', subject: 'It’s time for your eye exam' });
+
+    // La fecha y la hora de la cita, también en su idioma.
+    const startsAt = new Date(Date.now() + 5 * 86_400_000);
+    await reception.post('/appointments', { clientId: sms.id, startsAt: startsAt.toISOString() }).expect(201);
+    const [appt] = await of(sms.id, 'appt_confirmation');
+    const weekday = startsAt.toLocaleDateString('en-US', { weekday: 'long', timeZone: process.env.SHOP_TZ });
+    expect(appt.body).toMatch(new RegExp(`^Hi Mary, your appointment at Mi Optica is on ${weekday}, \\w+ \\d+ at \\d+:\\d\\d [AP]M\\.`));
+
+    // El dueño cambia el texto en inglés sin tocar el español.
+    await setMessages({ templatesEn: { ready: 'Hi {nombre}, come get your glasses.' } });
+    await readyVisit(sms.id);
+    expect((await of(sms.id, 'ready'))[0].body).toBe('Hi Mary, come get your glasses.');
+    const es = await seed({ firstName: 'Lista' });
+    await readyVisit(es.id);
+    expect((await of(es.id, 'ready'))[0].body).toMatch(/^Hola Lista, /);
+  });
+
   it('pide la reseña al día siguiente de la entrega, como mucho una al año', async () => {
     const c = await seed({ firstName: 'Reseña' });
     const recent = await seed({ firstName: 'Recién Entregada' });
@@ -149,6 +188,55 @@ describe('horario y textos', () => {
 
     const bad = await owner.put('/settings', { messages: { sendFromHour: 20, sendToHour: 9 } }).expect(400);
     expect(bad.body.message).toBe('El horario de envío debe empezar antes de terminar');
+    await setMessages();
+  });
+
+  it('si retira el permiso con mensajes en cola, no salen; «lentes listos» queda para llamarle', async () => {
+    const hour = Number(new Intl.DateTimeFormat('en-US', { timeZone: process.env.SHOP_TZ, hour: 'numeric', hourCycle: 'h23' }).format(new Date()));
+    await setMessages(hour < 12 ? { sendFromHour: hour + 1, sendToHour: 24 } : { sendFromHour: 0, sendToHour: hour });
+    const queue = (clientId: string, kind: string, channel: string, to: string) =>
+      api.prisma.message.create({ data: { clientId, kind, channel, to, body: 'En cola', status: 'queued' } as never });
+    const notices = await seed({ firstName: 'Retira Avisos' });
+    const promos = await seed({ firstName: 'Retira Promos' });
+    const mail = await seed({ firstName: 'Retira Correo', email: 'retira@example.com', emailConsentAt: new Date() });
+    for (const c of [notices, promos]) for (const kind of ['campaign', 'appt_confirmation', 'ready']) await queue(c.id, kind, 'sms', c.phone!);
+    for (const kind of ['campaign', 'ready']) await queue(mail.id, kind, 'email', mail.email!);
+    await reception.patch(`/clients/${notices.id}`, { smsConsent: false }).expect(200);
+    await reception.patch(`/clients/${promos.id}`, { smsPromoConsent: false }).expect(200);
+    await reception.patch(`/clients/${mail.id}`, { emailConsent: false }).expect(200);
+
+    await run();
+    const gone = { status: 'skipped', sentAt: null, error: 'Retiró el permiso antes del envío' };
+    expect((await of(notices.id, 'campaign'))[0].status).toBe('sent');
+    expect((await of(notices.id, 'appt_confirmation'))[0]).toMatchObject(gone);
+    expect((await of(notices.id, 'ready'))[0]).toMatchObject({ channel: 'call', status: 'queued', to: notices.phone, sentAt: null });
+    expect((await of(promos.id, 'campaign'))[0]).toMatchObject(gone);
+    expect((await of(promos.id, 'appt_confirmation'))[0].status).toBe('sent');
+    expect((await of(mail.id, 'campaign'))[0]).toMatchObject(gone);
+    expect((await of(mail.id, 'ready'))[0].status).toBe('sent'); // el correo de servicio no pide permiso
+    await setMessages();
+  });
+
+  it('si la cita se cancela o se mueve, su aviso en cola ya no sale', async () => {
+    const hour = Number(new Intl.DateTimeFormat('en-US', { timeZone: process.env.SHOP_TZ, hour: 'numeric', hourCycle: 'h23' }).format(new Date()));
+    await setMessages(hour < 12 ? { sendFromHour: hour + 1, sendToHour: 24 } : { sendFromHour: 0, sendToHour: hour });
+    const inHours = (h: number) => new Date(Date.now() + h * 3_600_000).toISOString();
+
+    const cancelled = await seed({ firstName: 'Cancela' });
+    const a = (await reception.post('/appointments', { clientId: cancelled.id, startsAt: inHours(72) }).expect(201)).body;
+    expect((await of(cancelled.id, 'appt_confirmation'))[0].status).toBe('queued');
+    await reception.post(`/appointments/${a.id}/status`, { status: 'cancelled' }).expect(201);
+
+    const moved = await seed({ firstName: 'Mueve' });
+    const b = (await reception.post('/appointments', { clientId: moved.id, startsAt: inHours(72) }).expect(201)).body;
+    await reception.patch(`/appointments/${b.id}`, { startsAt: inHours(96) }).expect(200);
+
+    await run(); // «Revisar y enviar ahora» vacía la cola
+    expect(await of(cancelled.id, 'appt_confirmation')).toMatchObject([{ status: 'skipped', sentAt: null, error: 'La cita se canceló' }]);
+    expect(await of(moved.id, 'appt_confirmation')).toMatchObject([
+      { status: 'skipped', sentAt: null, error: 'La cita cambió de hora' },
+      { status: 'sent' },
+    ]);
     await setMessages();
   });
 
@@ -210,6 +298,20 @@ describe('correo y baja', () => {
     expect(await api.prisma.message.findUniqueOrThrow({ where: { id: queued.id } })).toMatchObject({ status: 'skipped', sentAt: null, error: 'Se dio de baja antes del envío' });
     await readyVisit(c.id);
     expect((await of(c.id, 'ready'))[0].status).toBe('sent');
+  });
+});
+
+describe('baja y fichas unidas', () => {
+  it('la baja por un enlace enviado a una ficha que luego se unió vale para la ficha que queda', async () => {
+    const sig = (id: string) => createHmac('sha256', 'integration-secret').update(id).digest('base64url').slice(0, 22);
+    const source = await seed({ firstName: 'Duplicada', email: 'unida@example.com', emailConsentAt: new Date() });
+    const target = await seed({ firstName: 'Buena', email: 'unida@example.com', emailConsentAt: new Date() });
+    await owner.post(`/clients/${target.id}/merge`, { sourceId: source.id }).expect(201);
+
+    await api.anon('post', `/public/unsubscribe/${source.id}/${sig(source.id)}`).expect(200);
+    expect((await api.prisma.client.findUniqueOrThrow({ where: { id: target.id } })).unsubscribedAt).toBeInstanceOf(Date);
+    const logs = await api.prisma.auditLog.findMany({ where: { entityId: target.id, action: 'update' } });
+    expect(logs).toMatchObject([{ actorId: null, changes: { unsubscribedAt: { to: 'enlace del correo' } } }]);
   });
 });
 
@@ -312,6 +414,7 @@ describe('proveedores (simulados)', () => {
     const stopped = await api.prisma.client.findUniqueOrThrow({ where: { id: c.id } });
     expect(stopped.unsubscribedAt).toBeInstanceOf(Date);
     expect(stopped.smsConsentAt).toBeNull();
+    expect(stopped.smsPromoConsentAt).toBeNull();
     await twilio('/public/twilio/inbound', { ...from, Body: 'BAJA' }).expect(201);
     const logs = await api.prisma.auditLog.findMany({ where: { entityId: c.id } });
     expect(logs).toHaveLength(1);
@@ -321,6 +424,42 @@ describe('proveedores (simulados)', () => {
     const back = await api.prisma.client.findUniqueOrThrow({ where: { id: c.id } });
     expect(back.unsubscribedAt).toBeNull();
     expect(back.smsConsentAt).toBeInstanceOf(Date);
+    expect(back.smsPromoConsentAt).toBeInstanceOf(Date);
+    const after = await api.prisma.auditLog.findMany({ where: { entityId: c.id }, orderBy: { createdAt: 'asc' } });
+    expect(after).toHaveLength(2);
+    expect(after[1]).toMatchObject({ actorId: null, changes: { unsubscribedAt: { to: 'respondió START por SMS' } } });
+  });
+
+  it('START o YES solo deshacen un STOP: no crean consentimiento ni quitan otra baja', async () => {
+    useTwilio();
+    const inbound = (c: { phone: string | null }, Body: string) =>
+      twilio('/public/twilio/inbound', { From: `+${c.phone}`, To: '+13055559999', Body }).expect(201);
+    const get = (id: string) => api.prisma.client.findUniqueOrThrow({ where: { id } });
+
+    // Responde «YES» a un recordatorio sin haber dado permiso: sigue sin él.
+    const never = await seed({ firstName: 'Nunca', smsConsentAt: null });
+    await inbound(never, 'YES');
+    expect(await get(never.id)).toMatchObject({ smsConsentAt: null, unsubscribedAt: null });
+    // Si además se había dado de baja con STOP, vuelve a como estaba: sin permiso de SMS.
+    await inbound(never, 'STOP');
+    await inbound(never, 'START');
+    expect(await get(never.id)).toMatchObject({ smsConsentAt: null, unsubscribedAt: null });
+
+    // La baja por el enlace del correo no se deshace por SMS.
+    const link = await seed({ firstName: 'Por Enlace', email: 'porenlace@example.com', emailConsentAt: new Date() });
+    const sig = createHmac('sha256', 'integration-secret').update(link.id).digest('base64url').slice(0, 22);
+    await api.anon('post', `/public/unsubscribe/${link.id}/${sig}`).expect(200);
+    await inbound(link, 'START');
+    expect((await get(link.id)).unsubscribedAt).toBeInstanceOf(Date);
+
+    // Una ficha borrada con el mismo teléfono no se toca.
+    const live = await seed({ firstName: 'Viva' });
+    const gone = await seed({ firstName: 'Borrada', phone: live.phone, smsConsentAt: null, deletedAt: new Date() });
+    await inbound(live, 'STOP');
+    await inbound(live, 'START');
+    expect((await get(live.id)).smsConsentAt).toBeInstanceOf(Date);
+    expect(await get(gone.id)).toMatchObject({ smsConsentAt: null });
+    expect((await get(gone.id)).unsubscribedAt).toBeInstanceOf(Date);
   });
 
   const svix = (body: string, { id = 'msg_1', at = Math.floor(Date.now() / 1000), secret = 'c2VjcmV0by1kZS1wcnVlYmE=' } = {}) => ({

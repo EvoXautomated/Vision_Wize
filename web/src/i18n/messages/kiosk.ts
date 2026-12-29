@@ -52,8 +52,11 @@ export const es = {
     birthDate: "Fecha no válida",
   },
   consent: {
-    sms: "Quiero recibir mensajes de texto",
+    sms: "Quiero avisos de la óptica por mensaje de texto",
+    smsPromo: "Quiero promociones por mensaje de texto",
     email: "Quiero recibir correos",
+    privacyPolicy: "Política de privacidad",
+    terms: "Términos y condiciones",
     needPhone: "Escriba un teléfono en el paso anterior",
     needEmail: "Escriba un correo en el paso anterior",
     privacy:
@@ -132,8 +135,11 @@ export const en: typeof es = {
     birthDate: "Invalid date",
   },
   consent: {
-    sms: "I want to receive text messages",
+    sms: "I want text message notices from the shop",
+    smsPromo: "I want promotions by text message",
     email: "I want to receive emails",
+    privacyPolicy: "Privacy policy",
+    terms: "Terms and conditions",
     needPhone: "Enter a phone number in the previous step",
     needEmail: "Enter an email in the previous step",
     privacy:

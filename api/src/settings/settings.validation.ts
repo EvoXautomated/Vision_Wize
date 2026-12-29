@@ -53,7 +53,7 @@ export function settingError(key: string, value: unknown): string | null {
   const def = DEFAULT_SETTINGS.messages;
   const unknown = extra(value, def);
   if (unknown.length) return `Ajuste de mensajes desconocido: ${unknown[0]}`;
-  const { enabled, sendFromHour, sendToHour, smsPlainText, signature, templates } = value;
+  const { enabled, sendFromHour, sendToHour, smsPlainText, signature, templates, templatesEn } = value;
   if (enabled !== undefined && (!isObj(enabled) || extra(enabled, def.enabled).length || Object.values(enabled).some((v) => typeof v !== 'boolean'))) {
     return 'Los mensajes activos no son válidos';
   }
@@ -65,8 +65,10 @@ export function settingError(key: string, value: unknown): string | null {
   if (from >= to) return 'El horario de envío debe empezar antes de terminar';
   if (smsPlainText !== undefined && typeof smsPlainText !== 'boolean') return 'smsPlainText debe ser verdadero o falso';
   if (signature !== undefined && !text(signature, 60)) return 'La firma debe ser un texto de hasta 60 caracteres';
-  if (templates !== undefined && (!isObj(templates) || extra(templates, def.templates).length || Object.values(templates).some((v) => !text(v, 1000)))) {
-    return 'Las plantillas deben ser textos de hasta 1000 caracteres';
+  for (const set of [templates, templatesEn]) {
+    if (set !== undefined && (!isObj(set) || extra(set, def.templates).length || Object.values(set).some((v) => !text(v, 1000)))) {
+      return 'Las plantillas deben ser textos de hasta 1000 caracteres';
+    }
   }
   return null;
 }

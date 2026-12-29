@@ -94,8 +94,8 @@ export class ClientsController {
   /** Textos que se muestran junto a las casillas de consentimiento (se guardan con él). */
   @Can('clients.read')
   @Get('consent-texts')
-  consentTexts(@Headers('accept-language') acceptLanguage: string | undefined) {
-    return this.clients.consentTexts(langOf(acceptLanguage));
+  async consentTexts(@Headers('accept-language') acceptLanguage: string | undefined) {
+    return { ...(await this.clients.consentTexts(langOf(acceptLanguage))), legal: await this.clients.legalLinks() };
   }
 
   @Can('clients.read')

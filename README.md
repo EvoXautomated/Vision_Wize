@@ -13,7 +13,7 @@ Sistema por fases para una óptica de una sola tienda: **CRM de clientes (Fase 1
 - **Ficha de cliente**: datos de contacto, cumpleaños, preferencia de aviso, consentimiento de SMS y correo con fecha, vendedora, etiquetas, notas y un historial con todo lo ocurrido.
 - **Sin duplicados**: búsqueda por nombre (sin acentos), teléfono, correo o etiqueta; aviso al registrar si ya existe, y unión de fichas sin perder historial (dueño y recepción).
 - **Modo registro**: el cliente se registra solo en el iPad de la tienda (ver más abajo).
-- **Visitas**: recepción → examen → venta → lentes listos → entregado, con la pantalla *Hoy*. De cada examen se guarda **solo la fecha**: ni graduaciones ni diagnósticos.
+- **Visitas**: recepción → examen → venta → en laboratorio → lentes listos → entregado, con la pantalla *Hoy*. De cada examen se guarda **solo la fecha**: ni graduaciones ni diagnósticos.
 - **Agenda**: citas por semana, con confirmación al agendar y recordatorio 24 h antes.
 - **Seguimiento automático**: revisión anual (con segundo aviso), «lentes listos», bienvenida y cumpleaños. Si se corrige la fecha del examen, el aviso se recalcula. Las bajas se respetan siempre. Los clientes sin SMS ni correo con permiso pasan a la lista *Por llamar*.
 - **Importación desde Excel/CSV** con un informe previo, y **exportación** a Excel (.xlsx) o CSV.

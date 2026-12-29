@@ -43,5 +43,5 @@ export const PERMISSIONS = Object.keys(DEFAULT_PERMISSIONS) as Permission[];
 export const VISIT_TARGETS: Record<Exclude<Role, 'owner'>, string[]> = {
   reception: ['exam', 'sale', 'delivered', 'cancelled'],
   doctor: ['exam', 'sale'],
-  seller: ['sale', 'ready', 'delivered', 'cancelled'],
+  seller: ['sale', 'lab', 'ready', 'delivered', 'cancelled'],
 };

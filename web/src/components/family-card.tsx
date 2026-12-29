@@ -83,7 +83,8 @@ export function FamilyCard({ client }: { client: Client }) {
         open={picking}
         onOpenChange={setPicking}
         title={t.pickTitle(client.firstName)}
-        onPick={(m) => (m.id === client.id ? toast.error(t.pickOther) : link.mutate(m.id))}
+        excludeId={client.id}
+        onPick={(m) => link.mutate(m.id)}
       />
     </Card>
   )

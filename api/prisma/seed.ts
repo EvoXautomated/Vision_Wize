@@ -68,6 +68,7 @@ async function main() {
         birthDate: p.birthDate,
         sellerId: p.sellerId,
         smsConsentAt: p.sms ? new Date() : null,
+        smsPromoConsentAt: p.sms ? new Date() : null,
         emailConsentAt: p.email ? new Date() : null,
         priorExamAt: prior,
         lastExamAt: prior,

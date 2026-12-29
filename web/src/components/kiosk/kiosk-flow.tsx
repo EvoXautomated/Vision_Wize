@@ -13,8 +13,8 @@ import { I18nScope, LOCALE_NAME, LOCALES, type Locale, useT } from "@/i18n"
 import { MESSAGES } from "@/i18n/dict"
 import { api, ApiError } from "@/lib/api"
 import { localYmd } from "@/lib/format"
-import { EMPTY_DRAFT, FORM_STEPS, type KioskDraft, type KioskErrors, type KioskFormStep, kioskBody, kioskErrors, kioskFailure, kioskStepErrors, kioskThemeStore, STEP_FIELDS, stepOfErrors, useKioskTheme, withConsent, withoutConsents } from "@/lib/kiosk"
-import type { KioskConfig } from "@/lib/types"
+import { consentNeeds, EMPTY_DRAFT, FORM_STEPS, type KioskDraft, type KioskErrors, type KioskFormStep, kioskBody, kioskErrors, kioskFailure, kioskStepErrors, kioskThemeStore, STEP_FIELDS, stepOfErrors, useKioskTheme, withConsent, withoutConsents } from "@/lib/kiosk"
+import { CONSENT_KINDS, type KioskConfig } from "@/lib/types"
 import { IDLE, useIdleReset } from "@/lib/use-idle-reset"
 import { useKeyboardInset } from "@/lib/use-keyboard-inset"
 import { cn } from "@/lib/utils"
@@ -130,11 +130,11 @@ function KioskFlowProvider({ children }: { children: React.ReactNode }) {
       setCore((s) => {
         let draft: KioskDraft = { ...s.draft, [key]: value }
         // Cada casilla guarda el texto legal que se veía al marcarla.
-        if (key === "smsConsent") draft = withConsent(draft, "sms", !!value, config.data?.consent.sms)
-        if (key === "emailConsent") draft = withConsent(draft, "email", !!value, config.data?.consent.email)
-        // Sin el dato, su casilla no puede quedar marcada.
-        if (!draft.phone.trim()) draft = withConsent(draft, "sms", false, undefined)
-        if (!draft.email.trim()) draft = withConsent(draft, "email", false, undefined)
+        for (const kind of CONSENT_KINDS) {
+          if (key === `${kind}Consent`) draft = withConsent(draft, kind, !!value, config.data?.consent[kind])
+          // Sin el dato, su casilla no puede quedar marcada.
+          if (!draft[consentNeeds(kind)].trim()) draft = withConsent(draft, kind, false, undefined)
+        }
         // Los errores se van según se corrigen; no aparecen nuevos (ni cambian) mientras se escribe.
         const now = kioskErrors(draft, localYmd())
         const errors: KioskErrors = Object.fromEntries(Object.entries(s.errors).filter(([k, v]) => now[k as keyof KioskErrors] === v))

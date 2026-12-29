@@ -31,7 +31,7 @@ interface Today {
   registrations: (Registration & { client: { id: string; fullName: string } })[]
 }
 
-const COLUMNS: VisitStatus[] = ["reception", "exam", "sale", "ready"]
+const COLUMNS: VisitStatus[] = ["reception", "exam", "sale", "lab", "ready"]
 
 export default function TodayPage() {
   const qc = useQueryClient()
@@ -84,8 +84,8 @@ export default function TodayPage() {
       </div>
 
       <QueryStatus query={today} label={t.today.queryLabel}>
-        {/* La forma del tablero: cuatro columnas. */}
-        <div className="grid gap-3 md:grid-cols-2 lg:grid-cols-4">
+        {/* La forma del tablero: cinco columnas. */}
+        <div className="grid gap-3 md:grid-cols-2 lg:grid-cols-5">
           {COLUMNS.map((col) => <Skeleton key={col} className="h-40 rounded-2xl" />)}
         </div>
       </QueryStatus>
@@ -108,7 +108,7 @@ export default function TodayPage() {
       )}
 
       {inShop && (
-      <div className="grid gap-3 md:grid-cols-2 lg:grid-cols-4">
+      <div className="grid gap-3 md:grid-cols-2 lg:grid-cols-5">
         {COLUMNS.map((col) => {
           const items = data?.visits.filter((v) => v.status === col) ?? []
           return (

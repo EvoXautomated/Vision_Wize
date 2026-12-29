@@ -14,11 +14,13 @@ import { useSession } from "@/lib/session"
 import type { Client } from "@/lib/types"
 
 /** Busca un cliente (o lo registra) y lo devuelve. */
-export function ClientPicker({ open, onOpenChange, title, onPick }: {
+export function ClientPicker({ open, onOpenChange, title, onPick, excludeId }: {
   open: boolean
   onOpenChange: (o: boolean) => void
   title: string
   onPick: (c: Client) => void
+  /** Ficha que no debe salir en los resultados (la que ya está abierta, al unir). */
+  excludeId?: string
 }) {
   const { can } = useSession()
   const t = useT().clients.picker
@@ -29,6 +31,8 @@ export function ClientPicker({ open, onOpenChange, title, onPick }: {
     queryFn: () => api<{ items: Client[] }>(`/clients?limit=8&q=${encodeURIComponent(q)}`),
     enabled: open && q.trim().length >= 2,
   })
+
+  const items = results.data?.items.filter((c) => c.id !== excludeId)
 
   const pick = (c: Client) => {
     onPick(c)
@@ -41,7 +45,8 @@ export function ClientPicker({ open, onOpenChange, title, onPick }: {
 
   return (
     <>
-      <Dialog open={open} onOpenChange={change}>
+      {/* Solo se busca y se elige: no hay nada que perder al tocar fuera. */}
+      <Dialog open={open} onOpenChange={change} disablePointerDismissal={false}>
         <DialogContent className="sm:max-w-lg">
           <DialogHeader><DialogTitle>{title}</DialogTitle></DialogHeader>
           <div className="relative">
@@ -50,7 +55,7 @@ export function ClientPicker({ open, onOpenChange, title, onPick }: {
             <Input autoFocus type="search" name="q" autoComplete="off" aria-label={t.searchLabel} className="pl-9" placeholder={t.searchPlaceholder} value={q} onChange={(e) => setQ(e.target.value)} />
           </div>
           <ul className="grid max-h-80 gap-1 overflow-y-auto">
-            {results.data?.items.map((c) => (
+            {items?.map((c) => (
               <li key={c.id}>
                 <button onClick={() => pick(c)} className="flex w-full items-center justify-between rounded-lg p-3 text-left hover:bg-muted">
                   <span className="font-medium">{c.fullName}</span>
@@ -58,7 +63,7 @@ export function ClientPicker({ open, onOpenChange, title, onPick }: {
                 </button>
               </li>
             ))}
-            {results.data?.items.length === 0 && <li className="p-3 text-sm text-muted-foreground">{t.noMatch(q)}</li>}
+            {items?.length === 0 && <li className="p-3 text-sm text-muted-foreground">{t.noMatch(q)}</li>}
           </ul>
           {can("clients.write") && (
             <Button variant="outline" size="lg" onClick={() => setCreating(true)}>

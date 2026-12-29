@@ -8,16 +8,17 @@ import { toast } from "sonner"
 import { DateField } from "@/components/date-field"
 import { SelectField } from "@/components/select-field"
 import { FormField } from "@/components/form-field"
+import { GuardedDialog, useDialogGuard, useUnsavedChanges } from "@/components/guarded-dialog"
 import { Button } from "@/components/ui/button"
-import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog"
+import { DialogContent, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog"
 import { Input } from "@/components/ui/input"
 import { Switch } from "@/components/ui/switch"
-import { useFormat, useLocale, useT } from "@/i18n"
+import { LOCALE_NAME, LOCALES, useFormat, useLocale, useT } from "@/i18n"
 import type { Messages } from "@/i18n/dict"
 import { api, ApiError } from "@/lib/api"
 import { formatPhone, localYmd } from "@/lib/format"
 import { useSession } from "@/lib/session"
-import type { Client, ContactPref, User } from "@/lib/types"
+import type { Client, ConsentKind, ContactPref, LegalLinks, User } from "@/lib/types"
 
 interface FormState {
   firstName: string
@@ -27,7 +28,9 @@ interface FormState {
   birthDate: string
   address: string
   contactPref: ContactPref
+  lang: Client["lang"]
   smsConsent: boolean
+  smsPromoConsent: boolean
   emailConsent: boolean
   sellerId: string
   tags: string
@@ -37,7 +40,7 @@ interface FormState {
 
 const empty: FormState = {
   firstName: "", lastName: "", phone: "", email: "", birthDate: "", address: "",
-  contactPref: "sms", smsConsent: false, emailConsent: false, sellerId: "", tags: "", source: "", priorExamAt: "",
+  contactPref: "sms", lang: "es", smsConsent: false, smsPromoConsent: false, emailConsent: false, sellerId: "", tags: "", source: "", priorExamAt: "",
 }
 
 const fromClient = (c: Client): FormState => ({
@@ -48,7 +51,9 @@ const fromClient = (c: Client): FormState => ({
   birthDate: c.birthDate ?? "",
   address: c.address ?? "",
   contactPref: c.contactPref,
+  lang: c.lang,
   smsConsent: !!c.smsConsentAt,
+  smsPromoConsent: !!c.smsPromoConsentAt,
   emailConsent: !!c.emailConsentAt,
   sellerId: c.seller?.id ?? "",
   tags: c.tags.map((t) => t.name).join(", "),
@@ -65,27 +70,29 @@ interface ClientDialogProps {
 /** Alta de cliente. Mientras se escribe avisa si ya existe alguien parecido. */
 export function NewClientDialog({ open, onOpenChange, onSaved }: ClientDialogProps) {
   return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
-      {open && <NewClientForm onClose={() => onOpenChange(false)} onSaved={onSaved} />}
-    </Dialog>
+    <GuardedDialog open={open} onOpenChange={onOpenChange}>
+      {open && <NewClientForm onSaved={onSaved} />}
+    </GuardedDialog>
   )
 }
 
 /** Edición de la ficha de un cliente. */
 export function EditClientDialog({ open, onOpenChange, client, onSaved }: ClientDialogProps & { client: Client }) {
   return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
-      {open && <EditClientForm key={client.id} client={client} onClose={() => onOpenChange(false)} onSaved={onSaved} />}
-    </Dialog>
+    <GuardedDialog open={open} onOpenChange={onOpenChange}>
+      {open && <EditClientForm key={client.id} client={client} onSaved={onSaved} />}
+    </GuardedDialog>
   )
 }
 
 // ───────────── Lo que comparten el alta y la edición ─────────────
 
-/** Estado del formulario: datos, errores por campo y validación al enviar. */
+/** Estado del formulario: datos, errores por campo y validación al enviar. Avisa al diálogo de los cambios sin guardar. */
 function useClientDraft(initial: FormState) {
   const messages = useT().clients.form.errors
+  const [start] = useState(initial)
   const [f, setF] = useState(initial)
+  useUnsavedChanges((Object.keys(start) as (keyof FormState)[]).some((k) => f[k] !== start[k]))
   const [errors, setErrors] = useState<FieldErrors>({})
   const form = useRef<HTMLFormElement>(null)
   const set = <K extends keyof FormState>(k: K, v: FormState[K]) => setF((s) => ({ ...s, [k]: v }))
@@ -112,7 +119,9 @@ function clientBody(f: FormState, canSetExam: boolean) {
     birthDate: f.birthDate || null,
     address: f.address,
     contactPref: f.contactPref,
+    lang: f.lang,
     smsConsent: f.smsConsent,
+    smsPromoConsent: f.smsPromoConsent,
     emailConsent: f.emailConsent,
     sellerId: f.sellerId || null,
     tags: f.tags.split(",").map((t) => t.trim()).filter(Boolean),
@@ -134,13 +143,13 @@ const duplicatesOf = (e: Error) =>
   e instanceof ApiError && e.status === 409 && Array.isArray(e.body.duplicates) ? (e.body.duplicates as Client[]) : null
 
 interface ClientFieldsProps extends Pick<Draft, "f" | "set" | "errors"> {
-  smsHint?: string
-  emailHint?: string
+  /** Bajo cada casilla: cuándo se dio el consentimiento (en la edición). */
+  hints?: Partial<Record<ConsentKind, string>>
   /** Texto que vio el cliente cuando dio su consentimiento (en la edición). */
-  given?: { sms?: string | null; email?: string | null }
+  given?: Partial<Record<ConsentKind, string | null>>
 }
 
-function ClientFields({ f, set, errors, smsHint, emailHint, given }: ClientFieldsProps) {
+function ClientFields({ f, set, errors, hints, given }: ClientFieldsProps) {
   const { can } = useSession()
   const all = useT()
   const t = all.clients.form
@@ -148,10 +157,18 @@ function ClientFields({ f, set, errors, smsHint, emailHint, given }: ClientField
   // El texto legal lo da la API: el mismo que se guarda con el consentimiento.
   const texts = useQuery({
     queryKey: ["consent-texts", locale],
-    queryFn: () => api<{ sms: string; email: string }>("/clients/consent-texts"),
-    staleTime: Infinity,
+    queryFn: () => api<Record<ConsentKind, string> & { legal: LegalLinks }>("/clients/consent-texts"),
+    staleTime: 5 * 60_000,
   })
-  const legal = (kind: "sms" | "email", checked: boolean) => (checked && given?.[kind]) || texts.data?.[kind]
+  // Ya aceptado: el texto que leyó entonces, tal cual. Si no, el vigente, para enseñárselo.
+  const legal = (kind: ConsentKind, checked: boolean) => {
+    const accepted = checked && given?.[kind]
+    return accepted ? { note: t.consent.acceptedLabel, text: accepted } : { note: t.consent.shownLabel, text: texts.data?.[kind] }
+  }
+  const links = [
+    { label: t.consent.privacyPolicy, url: texts.data?.legal.privacyUrl.trim() },
+    { label: t.consent.terms, url: texts.data?.legal.termsUrl.trim() },
+  ].filter((l) => l.url)
   const users = useQuery({ queryKey: ["users"], queryFn: () => api<User[]>("/users") })
   const sellers = users.data?.filter((u) => u.active && (u.role === "seller" || u.role === "owner")) ?? []
   return (
@@ -168,6 +185,9 @@ function ClientFields({ f, set, errors, smsHint, emailHint, given }: ClientField
       <FormField label={t.contactPref}>
         <SelectField name="contactPref" value={f.contactPref} onValueChange={(v) => set("contactPref", v)} options={(Object.keys(all.common.contact) as ContactPref[]).map((k) => ({ value: k, label: all.common.contact[k] }))} />
       </FormField>
+      <FormField label={t.lang}>
+        <SelectField name="lang" value={f.lang} onValueChange={(v) => set("lang", v)} options={LOCALES.map((l) => ({ value: l, label: LOCALE_NAME[l] }))} />
+      </FormField>
       <FormField label={t.tags}><Input name="tags" autoComplete="off" placeholder={t.tagsPlaceholder} value={f.tags} onChange={(e) => set("tags", e.target.value)} /></FormField>
       <FormField label={t.source}><Input name="source" autoComplete="off" value={f.source} onChange={(e) => set("source", e.target.value)} /></FormField>
       {can("exam.write") && (
@@ -179,8 +199,17 @@ function ClientFields({ f, set, errors, smsHint, emailHint, given }: ClientField
           <p className="text-sm font-medium">{t.consent.title}</p>
           <p className="text-xs text-muted-foreground">{t.consent.optional}</p>
         </div>
-        <Consent checked={f.smsConsent} onChange={(v) => set("smsConsent", v)} label={t.consent.sms} hint={smsHint} legal={legal("sms", f.smsConsent)} />
-        <Consent checked={f.emailConsent} onChange={(v) => set("emailConsent", v)} label={t.consent.email} hint={emailHint} legal={legal("email", f.emailConsent)} />
+        {/* Cada permiso se pregunta y se guarda por separado. */}
+        <Consent checked={f.smsConsent} onChange={(v) => set("smsConsent", v)} label={t.consent.sms} hint={hints?.sms ?? t.consent.smsHint} legal={legal("sms", f.smsConsent)} />
+        <Consent checked={f.smsPromoConsent} onChange={(v) => set("smsPromoConsent", v)} label={t.consent.smsPromo} hint={hints?.smsPromo} legal={legal("smsPromo", f.smsPromoConsent)} />
+        <Consent checked={f.emailConsent} onChange={(v) => set("emailConsent", v)} label={t.consent.email} hint={hints?.email} legal={legal("email", f.emailConsent)} />
+        {links.length > 0 && (
+          <p className="flex flex-wrap gap-x-4 gap-y-1 text-xs">
+            {links.map((l) => (
+              <a key={l.label} href={l.url} target="_blank" rel="noreferrer" className="rounded-sm text-primary underline outline-none focus-visible:ring-3 focus-visible:ring-ring/50">{l.label}</a>
+            ))}
+          </p>
+        )}
       </div>
     </>
   )
@@ -214,14 +243,14 @@ function DuplicatesNotice({ dups, onOpenFile }: { dups: Client[]; onOpenFile: ()
 }
 
 interface ClientFormProps {
-  onClose: () => void
   onSaved?: (c: Client) => void
 }
 
 // ───────────── Alta ─────────────
 
-function NewClientForm({ onClose, onSaved }: ClientFormProps) {
+function NewClientForm({ onSaved }: ClientFormProps) {
   const { can } = useSession()
+  const { close: onClose, requestClose } = useDialogGuard()
   const all = useT()
   const t = all.clients.form
   const { f, set, errors, form, check } = useClientDraft(empty)
@@ -266,10 +295,10 @@ function NewClientForm({ onClose, onSaved }: ClientFormProps) {
     <DialogContent className="max-h-[92dvh] overflow-y-auto sm:max-w-2xl">
       <DialogHeader><DialogTitle>{t.newTitle}</DialogTitle></DialogHeader>
       <form ref={form} noValidate className="grid gap-4 sm:grid-cols-2" onSubmit={(e) => { e.preventDefault(); submit(false) }}>
-        <ClientFields f={f} set={set} errors={errors} smsHint={t.consent.dateSaved} />
+        <ClientFields f={f} set={set} errors={errors} />
         <DuplicatesNotice dups={dups} onOpenFile={onClose} />
         <DialogFooter className="sm:col-span-2">
-          <Button type="button" variant="outline" size="lg" onClick={onClose}>{all.common.cancel}</Button>
+          <Button type="button" variant="outline" size="lg" onClick={requestClose}>{all.common.cancel}</Button>
           {dups.length > 0 ? (
             <Button type="button" size="lg" variant="secondary" disabled={save.isPending} onClick={() => submit(true)}>
               {t.duplicates.registerAnyway}
@@ -285,8 +314,9 @@ function NewClientForm({ onClose, onSaved }: ClientFormProps) {
 
 // ───────────── Edición ─────────────
 
-function EditClientForm({ client, onClose, onSaved }: ClientFormProps & { client: Client }) {
+function EditClientForm({ client, onSaved }: ClientFormProps & { client: Client }) {
   const { can } = useSession()
+  const { close: onClose, requestClose } = useDialogGuard()
   const all = useT()
   const t = all.clients.form
   const fmt = useFormat()
@@ -318,13 +348,12 @@ function EditClientForm({ client, onClose, onSaved }: ClientFormProps & { client
           f={f}
           set={set}
           errors={errors}
-          smsHint={consentDate(client.smsConsentAt) ?? t.consent.dateSaved}
-          emailHint={consentDate(client.emailConsentAt)}
-          given={{ sms: client.smsConsentText, email: client.emailConsentText }}
+          hints={{ sms: consentDate(client.smsConsentAt), smsPromo: consentDate(client.smsPromoConsentAt), email: consentDate(client.emailConsentAt) }}
+          given={{ sms: client.smsConsentText, smsPromo: client.smsPromoConsentText, email: client.emailConsentText }}
         />
         <DuplicatesNotice dups={dups} onOpenFile={onClose} />
         <DialogFooter className="sm:col-span-2">
-          <Button type="button" variant="outline" size="lg" onClick={onClose}>{all.common.cancel}</Button>
+          <Button type="button" variant="outline" size="lg" onClick={requestClose}>{all.common.cancel}</Button>
           <Button type="submit" size="lg" disabled={save.isPending}>{save.isPending ? all.common.saving : all.common.save}</Button>
         </DialogFooter>
       </form>
@@ -350,11 +379,10 @@ interface ConsentProps {
   label: string
   hint?: string
   /** Aviso legal que se muestra al cliente y se guarda con su consentimiento. */
-  legal?: string
+  legal: { note: string; text?: string }
 }
 
 function Consent({ checked, onChange, label, hint, legal }: ConsentProps) {
-  const t = useT().clients.form.consent
   return (
     <div className="grid gap-2">
       <label className="flex items-center justify-between gap-3">
@@ -364,9 +392,9 @@ function Consent({ checked, onChange, label, hint, legal }: ConsentProps) {
         </span>
         <Switch checked={checked} onCheckedChange={onChange} />
       </label>
-      {legal && (
+      {legal.text && (
         <p className="rounded-md bg-muted/60 p-2.5 text-xs leading-relaxed text-pretty text-muted-foreground">
-          <span className="font-medium text-foreground">{t.shownLabel}</span> {legal}
+          <span className="font-medium text-foreground">{legal.note}</span> {legal.text}
         </p>
       )}
     </div>

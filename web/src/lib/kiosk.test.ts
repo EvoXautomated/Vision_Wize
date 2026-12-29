@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from "vitest"
 import { MESSAGES } from "@/i18n/dict"
-import { birthDateOf, EMPTY_DRAFT, formatPhone, kioskBody, kioskErrors, kioskFailure, kioskStepErrors, kioskStore, kioskThemeStore, sourceLabel, stepOfErrors, useKiosk, useKioskTheme, withConsent, withoutConsents } from "./kiosk"
+import { bareUrl, birthDateOf, consentNeeds, EMPTY_DRAFT, formatPhone, kioskBody, kioskErrors, kioskFailure, kioskStepErrors, kioskStore, kioskThemeStore, sourceLabel, stepOfErrors, useKiosk, useKioskTheme, withConsent, withoutConsents } from "./kiosk"
 
 // `useKiosk` es un `useSyncExternalStore`: se capturan sus argumentos para probar la suscripción.
 const store$ = vi.hoisted(() => ({ args: [] as unknown[] }))
@@ -192,9 +192,22 @@ describe("casillas de consentimiento", () => {
     expect(withConsent(EMPTY_DRAFT, "email", true, undefined)).toMatchObject({ emailConsent: false, emailConsentText: "" })
   })
 
-  it("withoutConsents desmarca las dos", () => {
-    const both = withConsent(withConsent(EMPTY_DRAFT, "sms", true, "a"), "email", true, "b")
-    expect(withoutConsents(both)).toMatchObject({ smsConsent: false, emailConsent: false, smsConsentText: "", emailConsentText: "" })
+  it("las promociones por SMS se marcan aparte de los avisos", () => {
+    const promo = withConsent(EMPTY_DRAFT, "smsPromo", true, "Acepto promociones")
+    expect(promo).toMatchObject({ smsPromoConsent: true, smsPromoConsentText: "Acepto promociones", smsConsent: false, smsConsentText: "" })
+    expect(consentNeeds("sms")).toBe("phone")
+    expect(consentNeeds("smsPromo")).toBe("phone")
+    expect(consentNeeds("email")).toBe("email")
+  })
+
+  it("withoutConsents desmarca todas", () => {
+    const all = withConsent(withConsent(withConsent(EMPTY_DRAFT, "sms", true, "a"), "email", true, "b"), "smsPromo", true, "c")
+    expect(withoutConsents(all)).toEqual(EMPTY_DRAFT)
+  })
+
+  it("bareUrl deja la dirección como se lee", () => {
+    expect(bareUrl(" https://legal.example.com/privacidad/ ")).toBe("legal.example.com/privacidad")
+    expect(bareUrl("legal.example.com")).toBe("legal.example.com")
   })
 })
 
@@ -249,7 +262,15 @@ describe("kioskBody", () => {
   it("cada casilla marcada lleva el texto que se vio; sin marcar, ninguno", () => {
     const d = { ...EMPTY_DRAFT, firstName: "Ana", lastName: "Pérez", phone: "3055550101", email: "ana@example.com" }
     expect(kioskBody(withConsent(d, "sms", true, "Acepto SMS"), TODAY)).toEqual({
-      firstName: "Ana", lastName: "Pérez", phone: "3055550101", smsConsent: true, smsConsentText: "Acepto SMS", email: "ana@example.com", emailConsent: false,
+      firstName: "Ana", lastName: "Pérez", phone: "3055550101", smsConsent: true, smsConsentText: "Acepto SMS", smsPromoConsent: false, email: "ana@example.com", emailConsent: false,
+    })
+    // Las promociones van aparte, con su propio texto.
+    expect(kioskBody(withConsent(d, "smsPromo", true, "Acepto promociones"), TODAY)).toMatchObject({
+      smsConsent: false, smsPromoConsent: true, smsPromoConsentText: "Acepto promociones",
+    })
+    // Sin teléfono no viaja ninguna de las dos casillas de SMS.
+    expect(kioskBody({ ...withConsent(d, "smsPromo", true, "x"), phone: "" }, TODAY)).toEqual({
+      firstName: "Ana", lastName: "Pérez", email: "ana@example.com", emailConsent: false,
     })
   })
 
@@ -259,6 +280,7 @@ describe("kioskBody", () => {
       lastName: "Pérez",
       phone: "3055550101",
       smsConsent: false,
+      smsPromoConsent: false,
       birthDate: "1985-04-12",
       source: "Google",
     })

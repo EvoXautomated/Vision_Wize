@@ -39,7 +39,7 @@ import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import { Textarea } from "@/components/ui/textarea"
-import { useFormat, useT } from "@/i18n"
+import { LOCALE_NAME, useFormat, useT } from "@/i18n"
 import { api, ApiError } from "@/lib/api"
 import { formatPhone } from "@/lib/format"
 import { useSession } from "@/lib/session"
@@ -72,6 +72,8 @@ export default function ClientPage() {
 
   // Con una visita en curso (la abre también el registro del iPad) no hay «Llegó»: se muestra por dónde va.
   const current = visits.data?.find((v) => IN_SHOP.includes(v.status))
+  // Monturas de sus visitas, de la más reciente a la más antigua (la API solo las da a quien ve ventas).
+  const frames = visits.data?.filter((v) => v.frame?.trim() && v.status !== "cancelled") ?? []
 
   // Ficha unida a otra: redirige a la que quedó.
   useEffect(() => {
@@ -155,7 +157,9 @@ export default function ClientPage() {
               <Row label={t.contact.address} value={c.address} />
               <Row label={t.contact.contactPref} value={all.common.contact[c.contactPref]} />
               <Row label={t.contact.sms} value={consent(c.smsConsentAt, c.smsConsentSource)} />
+              <Row label={t.contact.smsPromo} value={consent(c.smsPromoConsentAt, c.smsPromoConsentSource)} />
               <Row label={t.contact.email} value={consent(c.emailConsentAt, c.emailConsentSource)} />
+              <Row label={t.contact.lang} value={LOCALE_NAME[c.lang]} />
               <Row label={t.contact.seller} value={c.seller?.fullName ?? t.contact.unassigned} />
               <Row label={t.contact.source} value={c.source} />
               <Row label={t.contact.since} value={fmt.day(c.createdAt.slice(0, 10))} />
@@ -172,6 +176,21 @@ export default function ClientPage() {
               <p className="text-xs text-muted-foreground">{t.exam.hint}</p>
             </CardContent>
           </Card>
+          {frames.length > 0 && (
+            <Card>
+              <CardHeader><CardTitle>{t.frames}</CardTitle></CardHeader>
+              <CardContent>
+                <ul className="grid gap-2 text-sm">
+                  {frames.map((v) => (
+                    <li key={v.id} className="flex justify-between gap-3">
+                      <span className="min-w-0 break-words">{v.frame}</span>
+                      <span className="shrink-0 text-muted-foreground">{fmt.day(v.createdAt.slice(0, 10))}</span>
+                    </li>
+                  ))}
+                </ul>
+              </CardContent>
+            </Card>
+          )}
           <FamilyCard client={c} />
         </div>
 
@@ -245,7 +264,8 @@ export default function ClientPage() {
         open={mergePick}
         onOpenChange={setMergePick}
         title={t.merge.pickTitle}
-        onPick={(s) => (s.id === c.id ? toast.error(t.merge.pickOther) : setMergeSource(s))}
+        excludeId={c.id}
+        onPick={setMergeSource}
       />
 
       <AlertDialog open={!!mergeSource} onOpenChange={(o) => !o && setMergeSource(null)}>

@@ -228,20 +228,23 @@ function CampaignEditor({ campaign, sellers, onClose }: { campaign: Campaign | n
 
         <fieldset className="grid gap-3 rounded-lg border p-3">
           <legend className="px-1 text-sm font-medium">{t.editor.who}</legend>
-          {!!tags.data?.length && (
-            <div className="flex flex-wrap gap-2">
-              {tags.data.map((tag) => (
+          <div className="grid gap-1.5">
+            <p id="campaign-tags" className="text-sm font-medium">{t.editor.tags}</p>
+            {tags.data?.length === 0 && <p className="text-sm text-muted-foreground">{t.editor.noTags}</p>}
+            <div role="group" aria-labelledby="campaign-tags" className="flex flex-wrap gap-2">
+              {tags.data?.map((tag) => (
                 <button
                   key={tag.id}
                   type="button"
+                  aria-pressed={!!segment.tags?.includes(tag.name)}
                   onClick={() => toggleTag(tag.name)}
-                  className={cn("h-9 rounded-full border px-3 text-sm", segment.tags?.includes(tag.name) ? "border-primary bg-primary text-primary-foreground" : "hover:bg-muted")}
+                  className={cn("h-11 rounded-full border px-4 text-sm", segment.tags?.includes(tag.name) ? "border-primary bg-primary text-primary-foreground" : "hover:bg-muted")}
                 >
                   {tag.name}
                 </button>
               ))}
             </div>
-          )}
+          </div>
           <div className="grid gap-3 sm:grid-cols-2">
             <FormField label={t.editor.seller}>
               <SelectField

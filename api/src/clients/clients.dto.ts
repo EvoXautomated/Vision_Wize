@@ -6,6 +6,7 @@ import {
   IsBoolean,
   IsEmail,
   IsEnum,
+  IsIn,
   IsInt,
   IsObject,
   IsOptional,
@@ -32,6 +33,10 @@ export class CreateClientDto {
   @ApiPropertyOptional({ enum: ContactPref }) @IsOptional() @IsEnum(ContactPref) contactPref?: ContactPref;
   /** true: el cliente acepta SMS ahora (se guarda la fecha). false: lo retira. */
   @ApiPropertyOptional() @IsOptional() @IsBoolean() smsConsent?: boolean;
+  /** Promociones por SMS: consentimiento aparte del de avisos de la óptica. */
+  @ApiPropertyOptional() @IsOptional() @IsBoolean() smsPromoConsent?: boolean;
+  /** Idioma de los mensajes al cliente. */
+  @ApiPropertyOptional({ enum: ['es', 'en'] }) @IsOptional() @IsIn(['es', 'en']) lang?: 'es' | 'en';
   @ApiPropertyOptional() @IsOptional() @IsBoolean() emailConsent?: boolean;
   @ApiPropertyOptional() @IsOptional() @IsBoolean() unsubscribed?: boolean;
   @ApiPropertyOptional() @IsOptional() @IsString() sellerId?: string | null;

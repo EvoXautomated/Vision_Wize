@@ -3,14 +3,14 @@ import type { Role, VisitStatus } from "./types"
 
 // Los textos (roles, estados…) están en `@/i18n` (`t.common`), y las fechas en `useFormat()`.
 
-export const VISIT_FLOW: VisitStatus[] = ["reception", "exam", "sale", "ready", "delivered"]
+export const VISIT_FLOW: VisitStatus[] = ["reception", "exam", "sale", "lab", "ready", "delivered"]
 
 /** Estados a los que puede mover cada rol (igual que en la API). */
 export const VISIT_TARGETS: Record<Role, VisitStatus[]> = {
-  owner: ["reception", "exam", "sale", "ready", "delivered", "cancelled"],
+  owner: ["reception", "exam", "sale", "lab", "ready", "delivered", "cancelled"],
   reception: ["exam", "sale", "delivered", "cancelled"],
   doctor: ["exam", "sale"],
-  seller: ["sale", "ready", "delivered", "cancelled"],
+  seller: ["sale", "lab", "ready", "delivered", "cancelled"],
 }
 
 /** 13055550101 → (305) 555-0101 */
