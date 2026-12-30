@@ -139,12 +139,14 @@ test("avisos y promociones por SMS se aceptan por separado, con los enlaces lega
   await expect(page).toHaveURL(/\/registro$/)
   const who = someone()
   await fillForm(page, who)
-  // Los enlaces se leen junto a las casillas; no son enlaces que saquen del registro.
-  await expect(page.getByText("Política de privacidad: legal.example.com/privacidad")).toBeVisible()
-  await expect(page.getByText("Términos y condiciones: legal.example.com/terminos")).toBeVisible()
+  // Los enlaces se leen una sola vez, debajo de las casillas; no son enlaces que saquen del registro.
+  const terms = page.getByText("Términos: visionwize.com/terms-of-use", { exact: true })
+  const privacy = page.getByText("Privacidad: visionwize.com/privacy-policy", { exact: true })
+  await expect(terms).toHaveCount(1)
+  await expect(privacy).toHaveCount(1)
   await settle(page)
-  // Se ven al llegar, sin desplazar la pantalla.
-  await expect(page.getByText("Términos y condiciones: legal.example.com/terminos")).toBeInViewport({ ratio: 1 })
+  const below = async (a: typeof terms, b: typeof terms) => (await a.boundingBox())!.y > (await b.boundingBox())!.y
+  expect(await below(terms, page.getByRole("checkbox").last())).toBe(true)
   await expect(page.getByRole("link")).toHaveCount(0)
 
   // Tres casillas sin marcar; el cliente acepta solo las promociones.

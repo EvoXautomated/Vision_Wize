@@ -37,8 +37,8 @@ describe('ajustes', () => {
     const logs = await api.prisma.auditLog.findMany({ where: { entity: 'setting' } });
     expect(logs.map((l) => l.entityId).sort()).toEqual(['business', 'messages', 'secondReminderDays']);
     expect(logs.every((l) => l.actorId === api.ids.owner)).toBe(true);
-    // La firma nueva sale en el texto de consentimiento.
-    expect((await reception.get('/clients/consent-texts').expect(200)).body.email).toContain('Óptica Central');
+    // El consentimiento lleva siempre la marca registrada en Twilio, no el nombre de Ajustes.
+    expect((await reception.get('/clients/consent-texts').expect(200)).body.email).toContain('Visionwize Optical');
   });
 
   it('los enlaces de privacidad y términos llegan a donde se pide el consentimiento', async () => {
@@ -47,11 +47,6 @@ describe('ajustes', () => {
     await owner.put('/settings', { business: { ...business, ...legal } }).expect(200);
     const shown = (await reception.get('/clients/consent-texts').expect(200)).body;
     expect(shown.legal).toEqual(legal);
-    // Sin firma propia, el consentimiento lleva el nombre de la óptica; con ella, el mismo que firma los mensajes.
-    await owner.put('/settings', { messages: { signature: '' } }).expect(200);
-    expect((await reception.get('/clients/consent-texts').expect(200)).body.sms).toMatch(/^Acepto recibir mensajes de texto de Óptica Central sobre/);
-    await owner.put('/settings', { messages: { signature: 'Central' } }).expect(200);
-    expect((await reception.get('/clients/consent-texts').expect(200)).body.sms).toMatch(/^Acepto recibir mensajes de texto de Central sobre/);
     expect((await api.kiosk('get', '/kiosk/config').expect(200)).body.legal).toEqual(legal);
     await owner.put('/settings', { messages: { templatesEn: { inventada: 'x' } } }).expect(400);
     await owner.put('/settings', { business }).expect(200);

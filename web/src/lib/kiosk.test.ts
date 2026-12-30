@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from "vitest"
 import { MESSAGES } from "@/i18n/dict"
-import { bareUrl, birthDateOf, consentNeeds, EMPTY_DRAFT, formatPhone, kioskBody, kioskErrors, kioskFailure, kioskStepErrors, kioskStore, kioskThemeStore, sourceLabel, stepOfErrors, useKiosk, useKioskTheme, withConsent, withoutConsents } from "./kiosk"
+import { birthDateOf, consentLinks, consentNeeds, consentParts, EMPTY_DRAFT, formatPhone, kioskBody, kioskErrors, kioskFailure, kioskStepErrors, kioskStore, kioskThemeStore, sourceLabel, stepOfErrors, useKiosk, useKioskTheme, withConsent, withoutConsents } from "./kiosk"
 
 // `useKiosk` es un `useSyncExternalStore`: se capturan sus argumentos para probar la suscripción.
 const store$ = vi.hoisted(() => ({ args: [] as unknown[] }))
@@ -205,9 +205,13 @@ describe("casillas de consentimiento", () => {
     expect(withoutConsents(all)).toEqual(EMPTY_DRAFT)
   })
 
-  it("bareUrl deja la dirección como se lee", () => {
-    expect(bareUrl(" https://legal.example.com/privacidad/ ")).toBe("legal.example.com/privacidad")
-    expect(bareUrl("legal.example.com")).toBe("legal.example.com")
+  it("consentParts separa los enlaces legales, que van en la última línea", () => {
+    expect(consentParts("Acepto SMS.\nTérminos: a.com/t · Privacidad: a.com/p")).toEqual({ body: "Acepto SMS.", links: ["Términos: a.com/t", "Privacidad: a.com/p"] })
+    expect(consentParts("Acepto correos.")).toEqual({ body: "Acepto correos.", links: [] })
+    expect(consentParts(undefined)).toEqual({ body: "", links: [] })
+    const links = "Términos: a.com/t · Privacidad: a.com/p"
+    expect(consentLinks({ sms: `Avisos.\n${links}`, smsPromo: `Promos.\n${links}`, email: "Correos." })).toEqual(["Términos: a.com/t", "Privacidad: a.com/p"])
+    expect(consentLinks(undefined)).toEqual([])
   })
 })
 

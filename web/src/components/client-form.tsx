@@ -16,6 +16,7 @@ import { Switch } from "@/components/ui/switch"
 import { LOCALE_NAME, LOCALES, useFormat, useLocale, useT } from "@/i18n"
 import type { Messages } from "@/i18n/dict"
 import { api, ApiError } from "@/lib/api"
+import { consentLinks, consentParts } from "@/lib/kiosk"
 import { formatPhone, localYmd } from "@/lib/format"
 import { useSession } from "@/lib/session"
 import type { Client, ConsentKind, ContactPref, LegalLinks, User } from "@/lib/types"
@@ -163,12 +164,17 @@ function ClientFields({ f, set, errors, hints, given }: ClientFieldsProps) {
   // Ya aceptado: el texto que leyó entonces, tal cual. Si no, el vigente, para enseñárselo.
   const legal = (kind: ConsentKind, checked: boolean) => {
     const accepted = checked && given?.[kind]
-    return accepted ? { note: t.consent.acceptedLabel, text: accepted } : { note: t.consent.shownLabel, text: texts.data?.[kind] }
+    return accepted ? { note: t.consent.acceptedLabel, text: accepted } : { note: t.consent.shownLabel, text: consentParts(texts.data?.[kind]).body }
   }
-  const links = [
+  // Una sola vez para todas: los de Ajustes o, si no hay, los del texto («Términos: dirección»).
+  const ownLinks = [
     { label: t.consent.privacyPolicy, url: texts.data?.legal.privacyUrl.trim() },
     { label: t.consent.terms, url: texts.data?.legal.termsUrl.trim() },
   ].filter((l) => l.url)
+  const links = ownLinks.length ? ownLinks : consentLinks(texts.data).map((link) => {
+    const [label, address] = link.split(": ")
+    return { label, url: `https://${address}` }
+  })
   const users = useQuery({ queryKey: ["users"], queryFn: () => api<User[]>("/users") })
   const sellers = users.data?.filter((u) => u.active && (u.role === "seller" || u.role === "owner")) ?? []
   return (
@@ -393,7 +399,7 @@ function Consent({ checked, onChange, label, hint, legal }: ConsentProps) {
         <Switch checked={checked} onCheckedChange={onChange} />
       </label>
       {legal.text && (
-        <p className="rounded-md bg-muted/60 p-2.5 text-xs leading-relaxed text-pretty text-muted-foreground">
+        <p className="rounded-md bg-muted/60 p-2.5 text-xs leading-relaxed text-pretty whitespace-pre-line text-muted-foreground">
           <span className="font-medium text-foreground">{legal.note}</span> {legal.text}
         </p>
       )}

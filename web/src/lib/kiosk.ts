@@ -205,8 +205,15 @@ export function withConsent(d: KioskDraft, kind: ConsentKind, checked: boolean, 
 /** Todas las casillas sin marcar (el texto legal cambió o se cambió de idioma). */
 export const withoutConsents = (d: KioskDraft): KioskDraft => CONSENT_KINDS.reduce((draft, kind) => withConsent(draft, kind, false, undefined), d)
 
-/** Una dirección como se escribe para leerla: sin «https://» ni la barra final. */
-export const bareUrl = (url: string) => url.trim().replace(/^https?:\/\//i, "").replace(/\/$/, "")
+/** El texto de una casilla y, aparte, sus enlaces legales, que la API pone en la última línea separados por « · ». */
+export function consentParts(text = ""): { body: string; links: string[] } {
+  const [body, links] = text.split("\n")
+  return { body, links: links ? links.split(" · ") : [] }
+}
+
+/** Los enlaces legales de todas las casillas, sin repetir: en pantalla van una sola vez. */
+export const consentLinks = (texts?: Partial<Record<ConsentKind, string>>): string[] =>
+  [...new Set(CONSENT_KINDS.flatMap((kind) => consentParts(texts?.[kind]).links))]
 
 /** El dato sin el que una casilla no puede marcarse: las dos de SMS, el teléfono. */
 export const consentNeeds = (kind: ConsentKind): "phone" | "email" => (kind === "email" ? "email" : "phone")
