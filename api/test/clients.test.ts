@@ -49,11 +49,11 @@ describe('alta de clientes', () => {
 
   it('guarda el texto de consentimiento en el idioma de la app', async () => {
     const res = await reception.post('/clients', { firstName: 'John', lastName: 'Smith', emailConsent: true, email: 'john@example.com' }).set('accept-language', 'en').expect(201);
-    expect(res.body.emailConsentText).toMatch(/^I agree to receive emails from Mi Óptica/);
+    expect(res.body.emailConsentText).toMatch(/^I agree to receive emails from Visionwize Optical/);
     const texts = await reception.get('/clients/consent-texts').expect(200);
-    expect(texts.body.sms).toMatch(/Responda STOP para darse de baja, HELP para recibir ayuda$/);
+    expect(texts.body.sms).toMatch(/Responda STOP para darse de baja, HELP para recibir ayuda\. Términos: /);
     const en = await reception.get('/clients/consent-texts').set('accept-language', 'en-US,en;q=0.9').expect(200);
-    expect(en.body.sms).toMatch(/Reply STOP to opt out, HELP for help$/);
+    expect(en.body.sms).toMatch(/Reply STOP to opt out, HELP for help\. Terms: /);
     // Junto a los textos van los enlaces legales que puso el dueño.
     expect(texts.body.legal).toEqual({ privacyUrl: '', termsUrl: '' });
   });
@@ -63,7 +63,7 @@ describe('alta de clientes', () => {
     expect(c).toMatchObject({ smsPromoConsentAt: null, lang: 'es' });
     const on = (await reception.patch(`/clients/${c.id}`, { smsPromoConsent: true, lang: 'en' }).expect(200)).body;
     expect(on).toMatchObject({ smsPromoConsentSource: 'edit', lang: 'en', smsConsentSource: 'checkin' });
-    expect(on.smsPromoConsentText).toMatch(/^Acepto recibir mensajes de texto de Mi Óptica con promociones/);
+    expect(on.smsPromoConsentText).toMatch(/^Acepto recibir mensajes de texto de Visionwize Optical con promociones/);
     const off = (await reception.patch(`/clients/${c.id}`, { smsConsent: false }).expect(200)).body;
     expect(off).toMatchObject({ smsConsentAt: null, smsPromoConsentSource: 'edit' });
     await reception.patch(`/clients/${c.id}`, { lang: 'fr' }).expect(400);

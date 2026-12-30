@@ -70,8 +70,8 @@ describe('configuración del quiosco', () => {
     // Tres permisos, cada uno con su texto: avisos de la óptica, promociones y correos.
     expect(Object.keys(res.body.consent).sort()).toEqual(['email', 'sms', 'smsPromo']);
     expect(res.body.consent.sms).toMatch(/^Acepto recibir mensajes de texto de Visionwize Optical sobre mis citas/);
-    expect(res.body.consent.smsPromo).toMatch(/^Acepto recibir mensajes de texto de Mi Óptica con promociones/);
-    expect(res.body.consent.email).toMatch(/^Acepto recibir correos de Mi Óptica/);
+    expect(res.body.consent.smsPromo).toMatch(/^Acepto recibir mensajes de texto de Visionwize Optical con promociones/);
+    expect(res.body.consent.email).toMatch(/^Acepto recibir correos de Visionwize Optical/);
     // Twilio pide que cada texto de SMS diga cómo pedir ayuda y cómo darse de baja.
     for (const kind of ['sms', 'smsPromo']) {
       expect(res.body.consent[kind]).toMatch(/HELP para recibir ayuda/);

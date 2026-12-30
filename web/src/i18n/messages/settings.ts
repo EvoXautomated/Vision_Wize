@@ -83,7 +83,7 @@ export const es = {
     plainSms: "Enviar los SMS sin tildes",
     plainSmsHint: "Un SMS sin tildes admite 160 caracteres; con una sola tilde, 70. Así cada aviso cuesta 1 SMS en vez de 2. El correo conserva las tildes.",
     signature: "Firma de los mensajes",
-    signatureHint: "Es el nombre que ve el cliente en los mensajes y en el consentimiento. Debe coincidir con la marca registrada en Twilio. Vacía, se usa el nombre de la óptica.",
+    signatureHint: "Es el nombre que ve el cliente en los mensajes. Debe coincidir con la marca registrada en Twilio. Vacía, se usa el nombre de la óptica.",
     /** Los nombres entre llaves son los que entiende el servidor: no se traducen. */
     templatesLang: "Idioma de los textos",
     templatesLangHint: "Cada cliente recibe los mensajes en el idioma de su ficha: el que eligió en el iPad o el que pongas al editarla.",
@@ -243,7 +243,7 @@ export const en: typeof es = {
     plainSms: "Send texts without accents",
     plainSmsHint: "A text without accents fits 160 characters; with even one accent, 70. This way each notification costs 1 text instead of 2. Emails keep their accents.",
     signature: "Message signature",
-    signatureHint: "The name clients see in messages and in the consent text. It must match the brand registered with Twilio. If empty, your business name is used.",
+    signatureHint: "The name clients see in messages. It must match the brand registered with Twilio. If empty, your business name is used.",
     templatesLang: "Template language",
     templatesLangHint: "Each client gets messages in the language on their record: the one they chose on the iPad, or the one you set when editing it.",
     variables:

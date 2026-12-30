@@ -65,7 +65,7 @@ export class KioskService {
     const { business, kiosk } = await this.settings.all();
     return {
       shop: business.name,
-      consent: await this.clients.consentTexts(lang),
+      consent: this.clients.consentTexts(lang),
       // Enlaces que deben verse donde el cliente acepta (vacíos hasta que la óptica los ponga en Ajustes).
       legal: await this.clients.legalLinks(),
       sources: kiosk.sources,
@@ -98,7 +98,7 @@ export class KioskService {
       throw new BadRequestException('Fecha con formato aaaa-mm-dd');
     }
     const source = dto.source?.trim() || null;
-    const texts = await this.clients.consentTexts(lang);
+    const texts = this.clients.consentTexts(lang);
     // Se guarda el texto que genera la API, y solo si es el mismo que el cliente vio al marcar la casilla.
     if (CONSENT_KINDS.some((kind) => dto[`${kind}Consent`] && dto[`${kind}ConsentText`] !== texts[kind])) {
       throw new ConflictException({

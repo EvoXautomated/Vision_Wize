@@ -329,9 +329,8 @@ export class ClientsService {
   // ───────────── Alta y edición ─────────────
 
   /** Textos de consentimiento que se muestran junto a las casillas. */
-  async consentTexts(lang: Lang) {
-    const { business, messages } = await this.settings.all();
-    return consentTexts(messages.signature || business.name, lang);
+  consentTexts(lang: Lang) {
+    return consentTexts(lang);
   }
 
   /** Enlaces a la política de privacidad y a los términos, para mostrarlos donde se acepta. */
@@ -362,7 +361,7 @@ export class ClientsService {
     const consent = consentData(
       { sms: dto.smsConsent, smsPromo: dto.smsPromoConsent, email: dto.emailConsent },
       null,
-      await this.consentTexts(lang),
+      this.consentTexts(lang),
       ConsentSource.checkin,
     );
     const client = await this.prisma.$transaction(async (tx) => {
@@ -437,7 +436,7 @@ export class ClientsService {
       Object.assign(data, consentData(
         { sms: dto.smsConsent, smsPromo: dto.smsPromoConsent, email: dto.emailConsent },
         before,
-        await this.consentTexts(lang),
+        this.consentTexts(lang),
         ConsentSource.edit,
         now,
       ));

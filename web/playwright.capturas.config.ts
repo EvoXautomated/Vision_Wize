@@ -6,7 +6,7 @@ import base from "./playwright.config"
  * real con datos ficticios. Dejan en docs/twilio/sms-consent la página lista
  * para subir a la web de la óptica:
  *
- *   PRIVACY_URL=https://… TERMS_URL=https://… npx playwright test -c playwright.capturas.config.ts
+ *   npx playwright test -c playwright.capturas.config.ts
  */
 const ipad = { ...devices["Desktop Chrome"], viewport: { width: 1180, height: 820 }, deviceScaleFactor: 2 }
 

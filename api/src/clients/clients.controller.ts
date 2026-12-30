@@ -95,7 +95,7 @@ export class ClientsController {
   @Can('clients.read')
   @Get('consent-texts')
   async consentTexts(@Headers('accept-language') acceptLanguage: string | undefined) {
-    return { ...(await this.clients.consentTexts(langOf(acceptLanguage))), legal: await this.clients.legalLinks() };
+    return { ...this.clients.consentTexts(langOf(acceptLanguage)), legal: await this.clients.legalLinks() };
   }
 
   @Can('clients.read')

@@ -5,8 +5,6 @@ import { login, openSection, TEAM, toast } from "../e2e/helpers"
 
 const BRAND = "Visionwize Optical"
 const OUT = path.resolve(process.cwd(), "../docs/twilio/sms-consent")
-const PRIVACY = process.env.PRIVACY_URL ?? ""
-const TERMS = process.env.TERMS_URL ?? ""
 
 const settle = (page: Page) => page.evaluate(() => Promise.all(document.getAnimations()
   .filter((a) => Number(a.effect?.getComputedTiming().endTime) < 2_000)
@@ -26,8 +24,6 @@ test("capturas del consentimiento por SMS", async ({ page }) => {
   await page.getByRole("tab", { name: "La óptica" }).click()
   const panel = page.getByRole("tabpanel")
   await panel.getByLabel("Nombre de la óptica").fill(BRAND)
-  await panel.getByLabel("Enlace a la política de privacidad").fill(PRIVACY)
-  await panel.getByLabel("Enlace a los términos y condiciones").fill(TERMS)
   await panel.getByRole("button", { name: "Guardar" }).click()
   await expect(toast(page, "Guardado")).toBeVisible()
 
@@ -58,8 +54,6 @@ test("capturas del consentimiento por SMS", async ({ page }) => {
   await expect(sms).toBeChecked()
   await shot("3-consent-checked.png")
 
-  const legal = [[PRIVACY, "Privacy policy"], [TERMS, "Terms and conditions"]]
-    .filter(([url]) => url).map(([url, label]) => `<a href="${escape(url)}">${label}</a>`).join(" · ")
   const step = (n: number, title: string, text: string, file: string, alt: string) =>
     `<section>\n<h2>${n}. ${title}</h2>\n<p>${text}</p>\n<a href="${file}"><img src="${file}" alt="${alt}"></a>\n</section>`
   writeFileSync(path.join(OUT, "index.html"), `<!doctype html>
@@ -82,7 +76,8 @@ a { color: inherit; }
 <h1>How customers agree to receive text messages from ${BRAND}</h1>
 <p>Customers sign up in person, on an iPad at our store. Text messages are optional: the boxes start unchecked, and consent is not required to sign up or to buy anything. This is the text customers agree to:</p>
 <blockquote>${escape(consent)}</blockquote>
-${legal ? `<p>${legal}</p>\n` : ""}${step(1, "The customer enters their mobile number", "The screenshots use sample details.", "1-phone-number.png", "Sign-up screen with the mobile phone field")}
+<p><a href="https://visionwize.com/terms-of-use">Terms of use</a> · <a href="https://visionwize.com/privacy-policy">Privacy policy</a></p>
+${step(1, "The customer enters their mobile number", "The screenshots use sample details.", "1-phone-number.png", "Sign-up screen with the mobile phone field")}
 ${step(2, "The customer reads each option", "Every box is unchecked. Promotional texts have their own separate box.", "2-consent-unchecked.png", "Consent screen with three unchecked boxes and their full text")}
 ${step(3, "The customer checks the box to agree", "We only text customers who agree. They can reply STOP at any time to opt out, or HELP for help.", "3-consent-checked.png", "Consent screen with the text message box checked")}
 </main>
