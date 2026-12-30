@@ -211,6 +211,10 @@ export function consentParts(text = ""): { body: string; links: string[] } {
   return { body, links: links ? links.split(" · ") : [] }
 }
 
+/** Los enlaces legales de todas las casillas, sin repetir: en pantalla van una sola vez. */
+export const consentLinks = (texts?: Partial<Record<ConsentKind, string>>): string[] =>
+  [...new Set(CONSENT_KINDS.flatMap((kind) => consentParts(texts?.[kind]).links))]
+
 /** El dato sin el que una casilla no puede marcarse: las dos de SMS, el teléfono. */
 export const consentNeeds = (kind: ConsentKind): "phone" | "email" => (kind === "email" ? "email" : "phone")
 

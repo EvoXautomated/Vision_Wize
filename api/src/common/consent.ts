@@ -20,7 +20,7 @@ export type ConsentKind = (typeof CONSENT_KINDS)[number];
 const BRAND = 'Visionwize Optical';
 const TERMS = 'visionwize.com/terms-of-use';
 const PRIVACY = 'visionwize.com/privacy-policy';
-// En su propia línea: la app los pinta debajo del texto, dentro de la casilla.
+// En su propia línea: la app los separa y los pinta una sola vez, debajo de las casillas.
 const LINKS_ES = `\nTérminos: ${TERMS} · Privacidad: ${PRIVACY}`;
 const LINKS_EN = `\nTerms: ${TERMS} · Privacy: ${PRIVACY}`;
 
