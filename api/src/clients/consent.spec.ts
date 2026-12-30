@@ -26,10 +26,7 @@ describe('consentData', () => {
       smsPromoConsentText: null,
       smsPromoConsentSource: null,
     });
-    // Cada texto dice lo suyo: los avisos no hablan de promociones.
-    expect(texts.sms).not.toMatch(/promoci/i);
     expect(texts.smsPromo).toMatch(/promociones/);
-    expect(consentTexts('Sol', 'en').sms).not.toMatch(/promotion/i);
   });
 
   it('no es obligatorio: sin casillas no guarda nada', () => {
@@ -51,13 +48,20 @@ describe('consentData', () => {
 });
 
 describe('consentTexts', () => {
-  it('el aviso de SMS lleva la óptica, tarifas y STOP', () => {
-    expect(texts.sms).toContain('Óptica Sol');
-    expect(texts.sms).toMatch(/tarifas/);
-    expect(texts.sms).toMatch(/STOP/);
-    expect(consentTexts('Óptica Sol', 'en').sms).toMatch(/Reply HELP for help or STOP/);
+  it('el aviso de SMS es, letra por letra, el registrado en Twilio', () => {
+    expect(consentTexts('Óptica Sol', 'en').sms).toBe(
+      'I agree to receive text messages from Visionwize Optical about my appointments, orders and occasional offers. Message frequency varies. Msg & data rates may apply. Reply STOP to opt out, HELP for help',
+    );
+    expect(texts.sms).toBe(
+      'Acepto recibir mensajes de texto de Visionwize Optical sobre mis citas, pedidos y ofertas ocasionales. La frecuencia de los mensajes varía. Pueden aplicarse tarifas de mensajes y datos. Responda STOP para darse de baja, HELP para recibir ayuda',
+    );
+  });
+  it('el de promociones lleva la óptica, tarifas y STOP', () => {
+    expect(texts.smsPromo).toContain('Óptica Sol');
+    expect(texts.smsPromo).toMatch(/tarifas/);
+    expect(texts.smsPromo).toMatch(/STOP/);
   });
   it('sin nombre de óptica usa uno genérico', () => {
-    expect(consentTexts('  ').sms).toContain('la óptica');
+    expect(consentTexts('  ').smsPromo).toContain('la óptica');
   });
 });

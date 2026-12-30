@@ -69,11 +69,14 @@ describe('configuración del quiosco', () => {
     expect(res.body.legal).toEqual({ privacyUrl: '', termsUrl: '' });
     // Tres permisos, cada uno con su texto: avisos de la óptica, promociones y correos.
     expect(Object.keys(res.body.consent).sort()).toEqual(['email', 'sms', 'smsPromo']);
-    expect(res.body.consent.sms).toMatch(/^Acepto recibir mensajes de texto de Mi Óptica sobre mi atención/);
+    expect(res.body.consent.sms).toMatch(/^Acepto recibir mensajes de texto de Visionwize Optical sobre mis citas/);
     expect(res.body.consent.smsPromo).toMatch(/^Acepto recibir mensajes de texto de Mi Óptica con promociones/);
     expect(res.body.consent.email).toMatch(/^Acepto recibir correos de Mi Óptica/);
     // Twilio pide que cada texto de SMS diga cómo pedir ayuda y cómo darse de baja.
-    for (const kind of ['sms', 'smsPromo']) expect(res.body.consent[kind]).toMatch(/HELP para recibir ayuda o STOP para darse de baja/);
+    for (const kind of ['sms', 'smsPromo']) {
+      expect(res.body.consent[kind]).toMatch(/HELP para recibir ayuda/);
+      expect(res.body.consent[kind]).toMatch(/STOP para darse de baja/);
+    }
     expect(res.body.sources).toHaveLength(5);
     const en = await api.kiosk('get', '/kiosk/config').set('accept-language', 'en').expect(200);
     expect(en.body.consent.sms).toMatch(/^I agree to receive text messages/);
@@ -113,7 +116,7 @@ describe('alta desde el quiosco', () => {
       firstName: 'María', lastName: 'González', phone: '13055550101', email: 'maria@example.com',
       contactPref: 'sms', smsConsentSource: 'kiosk', emailConsentAt: null, confirmedAt: null, sellerId: null,
     });
-    expect(c.smsConsentText).toMatch(/^Acepto recibir mensajes de texto de Mi Óptica/);
+    expect(c.smsConsentText).toMatch(/^Acepto recibir mensajes de texto de Visionwize Optical/);
     expect(c.smsConsentAt).not.toBeNull();
     expect(c.selfRegisteredAt).not.toBeNull();
     expect(c.birthDate?.toISOString().slice(0, 10)).toBe('1985-04-12');

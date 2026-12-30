@@ -12,13 +12,21 @@ import type { Lang } from './error-i18n.js';
 export const CONSENT_KINDS = ['sms', 'smsPromo', 'email'] as const;
 export type ConsentKind = (typeof CONSENT_KINDS)[number];
 
+/**
+ * Texto registrado en Twilio (A2P 10DLC): tiene que coincidir letra por letra,
+ * así que lleva la marca fija y no el nombre de Ajustes. No cambiarlo aquí sin
+ * cambiarlo también en Twilio. El español es su traducción.
+ */
+const SMS_EN =
+  'I agree to receive text messages from Visionwize Optical about my appointments, orders and occasional offers. ' +
+  'Message frequency varies. Msg & data rates may apply. Reply STOP to opt out, HELP for help';
+const SMS_ES =
+  'Acepto recibir mensajes de texto de Visionwize Optical sobre mis citas, pedidos y ofertas ocasionales. ' +
+  'La frecuencia de los mensajes varía. Pueden aplicarse tarifas de mensajes y datos. Responda STOP para darse de baja, HELP para recibir ayuda';
 
 const TEXTS = {
   es: {
-    sms: (shop: string) =>
-      `Acepto recibir mensajes de texto de ${shop} sobre mi atención: recordatorios de citas y de revisiones, y el aviso de que mis lentes están listos. ` +
-      'Frecuencia variable. Pueden aplicar tarifas de mensajes y datos. Responda HELP para recibir ayuda o STOP para darse de baja. ' +
-      'Aceptar no es condición para ninguna compra.',
+    sms: () => SMS_ES,
     smsPromo: (shop: string) =>
       `Acepto recibir mensajes de texto de ${shop} con promociones y novedades. ` +
       'Frecuencia variable. Pueden aplicar tarifas de mensajes y datos. Responda HELP para recibir ayuda o STOP para darse de baja. ' +
@@ -28,10 +36,7 @@ const TEXTS = {
       'Puede darse de baja en cualquier momento con el enlace de cada correo.',
   },
   en: {
-    sms: (shop: string) =>
-      `I agree to receive text messages from ${shop} about my care: appointment and eye exam reminders, and the notice that my glasses are ready. ` +
-      'Message frequency varies. Message and data rates may apply. Reply HELP for help or STOP to unsubscribe. ' +
-      'Consent is not a condition of any purchase.',
+    sms: () => SMS_EN,
     smsPromo: (shop: string) =>
       `I agree to receive text messages from ${shop} with promotions and news. ` +
       'Message frequency varies. Message and data rates may apply. Reply HELP for help or STOP to unsubscribe. ' +
@@ -45,5 +50,5 @@ const TEXTS = {
 /** Textos en el idioma de la app (el mismo que ve quien registra al cliente). */
 export function consentTexts(shop: string, lang: Lang = 'es'): Record<ConsentKind, string> {
   const name = shop.trim() || (lang === 'en' ? 'the optical shop' : 'la óptica');
-  return { sms: TEXTS[lang].sms(name), smsPromo: TEXTS[lang].smsPromo(name), email: TEXTS[lang].email(name) };
+  return { sms: TEXTS[lang].sms(), smsPromo: TEXTS[lang].smsPromo(name), email: TEXTS[lang].email(name) };
 }

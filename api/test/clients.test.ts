@@ -41,7 +41,7 @@ describe('alta de clientes', () => {
       seller: null, source: 'Vecina', lastExamAt: null, nextExamDue: null,
     });
     expect(c.smsConsentAt).toEqual(expect.any(String));
-    expect(c.smsConsentText).toMatch(/^Acepto recibir mensajes de texto de Mi Óptica/);
+    expect(c.smsConsentText).toMatch(/^Acepto recibir mensajes de texto de Visionwize Optical/);
     expect(c.tags.map((t: { name: string }) => t.name).sort()).toEqual(['Niño', 'VIP']);
     const log = await api.prisma.auditLog.findFirstOrThrow({ where: { entityId: c.id, action: 'create' } });
     expect(log).toMatchObject({ actorId: api.ids.reception, changes: { smsConsent: true, emailConsent: false } });
@@ -51,9 +51,9 @@ describe('alta de clientes', () => {
     const res = await reception.post('/clients', { firstName: 'John', lastName: 'Smith', emailConsent: true, email: 'john@example.com' }).set('accept-language', 'en').expect(201);
     expect(res.body.emailConsentText).toMatch(/^I agree to receive emails from Mi Óptica/);
     const texts = await reception.get('/clients/consent-texts').expect(200);
-    expect(texts.body.sms).toMatch(/Responda HELP para recibir ayuda o STOP/);
+    expect(texts.body.sms).toMatch(/Responda STOP para darse de baja, HELP para recibir ayuda$/);
     const en = await reception.get('/clients/consent-texts').set('accept-language', 'en-US,en;q=0.9').expect(200);
-    expect(en.body.sms).toMatch(/Reply HELP for help or STOP/);
+    expect(en.body.sms).toMatch(/Reply STOP to opt out, HELP for help$/);
     // Junto a los textos van los enlaces legales que puso el dueño.
     expect(texts.body.legal).toEqual({ privacyUrl: '', termsUrl: '' });
   });
