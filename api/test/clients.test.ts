@@ -51,9 +51,9 @@ describe('alta de clientes', () => {
     const res = await reception.post('/clients', { firstName: 'John', lastName: 'Smith', emailConsent: true, email: 'john@example.com' }).set('accept-language', 'en').expect(201);
     expect(res.body.emailConsentText).toMatch(/^I agree to receive emails from Visionwize Optical/);
     const texts = await reception.get('/clients/consent-texts').expect(200);
-    expect(texts.body.sms).toMatch(/Responda STOP para darse de baja, HELP para recibir ayuda\. Términos: /);
+    expect(texts.body.sms).toMatch(/Responda STOP para darse de baja, HELP para recibir ayuda\.\nTérminos: /);
     const en = await reception.get('/clients/consent-texts').set('accept-language', 'en-US,en;q=0.9').expect(200);
-    expect(en.body.sms).toMatch(/Reply STOP to opt out, HELP for help\. Terms: /);
+    expect(en.body.sms).toMatch(/Reply STOP to opt out, HELP for help\.\nTerms: /);
     // Junto a los textos van los enlaces legales que puso el dueño.
     expect(texts.body.legal).toEqual({ privacyUrl: '', termsUrl: '' });
   });

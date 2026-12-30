@@ -393,7 +393,7 @@ function Consent({ checked, onChange, label, hint, legal }: ConsentProps) {
         <Switch checked={checked} onCheckedChange={onChange} />
       </label>
       {legal.text && (
-        <p className="rounded-md bg-muted/60 p-2.5 text-xs leading-relaxed text-pretty text-muted-foreground">
+        <p className="rounded-md bg-muted/60 p-2.5 text-xs leading-relaxed text-pretty whitespace-pre-line text-muted-foreground">
           <span className="font-medium text-foreground">{legal.note}</span> {legal.text}
         </p>
       )}

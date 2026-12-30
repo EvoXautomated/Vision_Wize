@@ -6,7 +6,7 @@ import { Button } from "@/components/ui/button"
 import { Checkbox } from "@/components/ui/checkbox"
 import { press } from "@/components/ui/motion"
 import { useT } from "@/i18n"
-import { bareUrl, consentNeeds, sourceLabel } from "@/lib/kiosk"
+import { consentNeeds, consentParts, sourceLabel } from "@/lib/kiosk"
 import { CONSENT_KINDS } from "@/lib/types"
 import { useBusyLabel } from "@/lib/use-busy-label"
 import { cn } from "@/lib/utils"
@@ -36,7 +36,6 @@ export function KioskExtras() {
         </div>
         {/* Cada permiso se da por separado: avisos de la óptica, promociones y correos. */}
         <div className="grid gap-3">
-          <LegalLinks />
           {CONSENT_KINDS.map((kind) => (
             <ConsentChoice
               key={kind}
@@ -63,30 +62,6 @@ export function KioskExtras() {
   )
 }
 
-/**
- * Dónde leer la política de privacidad y los términos: encima de las casillas, para que se vean sin desplazar.
- * Van escritos y no como enlaces: el iPad está en modo registro y no debe salir de él.
- */
-function LegalLinks() {
-  const { meta: { config } } = useKioskFlow()
-  const c = useT().kiosk.consent
-  const links = [
-    { label: c.privacyPolicy, url: config?.legal?.privacyUrl },
-    { label: c.terms, url: config?.legal?.termsUrl },
-  ].filter((l) => l.url?.trim())
-  if (!links.length) return null
-  return (
-    <p className="text-[1.0625rem] leading-relaxed break-words text-muted-foreground">
-      {links.map((l, i) => (
-        <span key={l.label}>
-          {i > 0 && " · "}
-          {l.label}: <span translate="no" className="text-foreground">{bareUrl(l.url!)}</span>
-        </span>
-      ))}
-    </p>
-  )
-}
-
 /** «¿Cómo nos conoció?», unido a la etiqueta de su `StepField`. */
 function SourceSelect({ options }: { options: { value: string; label: string }[] }) {
   const { state: { draft }, actions: { update } } = useKioskFlow()
@@ -95,7 +70,7 @@ function SourceSelect({ options }: { options: { value: string; label: string }[]
 }
 
 /**
- * Una casilla con su texto legal: toda la tarjeta es la zona de toque.
+ * Una casilla con su texto legal y, debajo, los enlaces a términos y privacidad: toda la tarjeta es la zona de toque.
  * Sin el dato (`missing`) queda deshabilitada y dice qué falta.
  */
 function ConsentChoice({ label, legal, checked, onChange, missing }: {
@@ -106,6 +81,7 @@ function ConsentChoice({ label, legal, checked, onChange, missing }: {
   missing?: string
 }) {
   const id = useId()
+  const { body, links } = consentParts(legal)
   return (
     <label
       className={cn(
@@ -125,7 +101,15 @@ function ConsentChoice({ label, legal, checked, onChange, missing }: {
       <span className="grid min-w-0 gap-2">
         <span id={`${id}-label`} className={cn("text-lg leading-snug font-medium", missing && "text-muted-foreground")}>{label}</span>
         {missing && <span id={`${id}-missing`} className="text-lg leading-snug text-foreground">{missing}</span>}
-        <span id={`${id}-legal`} className="text-[1.0625rem] leading-relaxed text-pretty text-muted-foreground">{legal}</span>
+        <span id={`${id}-legal`} className="grid gap-2 text-[1.0625rem] leading-relaxed text-muted-foreground">
+          <span className="text-pretty">{body}</span>
+          {/* Escritos y no como enlaces: el iPad está en modo registro y no debe salir de él. */}
+          {links.length > 0 && (
+            <span translate="no" className="flex flex-wrap gap-x-6 gap-y-1 text-foreground">
+              {links.map((link) => <span key={link} className="min-w-0 break-words">{link}</span>)}
+            </span>
+          )}
+        </span>
       </span>
     </label>
   )

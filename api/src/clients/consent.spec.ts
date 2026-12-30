@@ -51,22 +51,22 @@ describe('consentTexts', () => {
   const en = consentTexts('en');
   it('el aviso de SMS es, letra por letra, el de la campaña de Twilio', () => {
     expect(en.sms).toBe(
-      'I agree to receive text messages from Visionwize Optical about my appointments, orders and occasional offers. Message frequency varies. Msg & data rates may apply. Reply STOP to opt out, HELP for help. Terms: visionwize.com/terms-of-use · Privacy: visionwize.com/privacy-policy',
+      'I agree to receive text messages from Visionwize Optical about my appointments, orders and occasional offers. Message frequency varies. Msg & data rates may apply. Reply STOP to opt out, HELP for help.\nTerms: visionwize.com/terms-of-use · Privacy: visionwize.com/privacy-policy',
     );
     expect(texts.sms).toBe(
-      'Acepto recibir mensajes de texto de Visionwize Optical sobre mis citas, pedidos y ofertas ocasionales. La frecuencia de los mensajes varía. Pueden aplicarse tarifas de mensajes y datos. Responda STOP para darse de baja, HELP para recibir ayuda. Términos: visionwize.com/terms-of-use · Privacidad: visionwize.com/privacy-policy',
+      'Acepto recibir mensajes de texto de Visionwize Optical sobre mis citas, pedidos y ofertas ocasionales. La frecuencia de los mensajes varía. Pueden aplicarse tarifas de mensajes y datos. Responda STOP para darse de baja, HELP para recibir ayuda.\nTérminos: visionwize.com/terms-of-use · Privacidad: visionwize.com/privacy-policy',
     );
   });
   it('los tres llevan la marca; los de SMS, además, tarifas, HELP, STOP y los enlaces legales', () => {
     for (const text of [...Object.values(texts), ...Object.values(en)]) expect(text).toContain('Visionwize Optical');
     for (const text of [texts.sms, texts.smsPromo]) {
       expect(text).toMatch(/tarifas.*HELP|tarifas.*STOP/);
-      expect(text).toMatch(/Términos: visionwize\.com\/terms-of-use · Privacidad: visionwize\.com\/privacy-policy$/);
+      expect(text).toMatch(/\nTérminos: visionwize\.com\/terms-of-use · Privacidad: visionwize\.com\/privacy-policy$/);
     }
     for (const text of [en.sms, en.smsPromo]) {
       expect(text).toMatch(/HELP/);
       expect(text).toMatch(/STOP/);
-      expect(text).toMatch(/Terms: visionwize\.com\/terms-of-use · Privacy: visionwize\.com\/privacy-policy$/);
+      expect(text).toMatch(/\nTerms: visionwize\.com\/terms-of-use · Privacy: visionwize\.com\/privacy-policy$/);
     }
   });
 });

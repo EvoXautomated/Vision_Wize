@@ -46,7 +46,7 @@ test("capturas del consentimiento por SMS", async ({ page }) => {
   await expect(boxes).toHaveCount(3)
   for (const box of await boxes.all()) await expect(box).not.toBeChecked()
   const sms = page.getByRole("checkbox", { name: "I want text message notices from the shop" })
-  const consent = (await page.getByText(/^I agree to receive text messages from .+ appointments/).textContent())!
+  const consent = (await page.getByText(/^I agree to receive text messages from .+ appointments/).last().textContent())!
   // Más alta que el iPad: en la tienda se desplaza, aquí se ve entera de una vez.
   await page.setViewportSize({ width: 1180, height: 1180 })
   await shot("2-consent-unchecked.png")
